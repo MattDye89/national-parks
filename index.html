@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>National parks 2027 planner</title>
+<meta name="claude:search" content="Interactive national park road trip planner for 2027. Drag parks into order in a list, on a trip board or by tapping a US map, compare trip options, change dates and stays, and see each park's highlights, busy season, closures, passes and permits, with a booking checklist and calendar. Brown park-sign header, green map, modern app layout. Also a route planner and itinerary builder.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%235a3517'/%3E%3Cpath d='M4 25 13 9l5 8 3-4 7 12z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><div class="wrap bar1"><h1>National parks 2027</h1><nav id="nav" aria-label="Views"><a href="#plan">Plan</a><a href="#board">Board</a><a href="#bookings">Bookings</a><a href="#compare">Compare</a><a href="#calendar">Calendar</a></nav><span id="sync" role="status">Loading</span></div>
+<div class="wrap bar2"><div id="opts" role="group" aria-label="Trip options"></div><div class="row acts"><button class="hb" id="undo">Undo</button><button class="hb" id="redo">Redo</button><button class="hb" id="menub" aria-expanded="false" aria-controls="menu">Save and share</button><div id="menu" hidden><button id="copy">Save as a new option</button><button id="reset">Reset option</button><button id="share">Copy share link</button><button id="exp">Download backup file</button><button id="impb">Load backup file</button><button id="ics">Download for your calendar</button><input type="file" id="imp" accept=".json,application/json" hidden></div></div></div></header>
+<main>
+<section id="v-plan" class="wrap"><div class="plan"><div id="side"><div id="tabs"></div><div id="list"></div></div>
+<div id="right"><div id="mapbox"><svg id="map" role="img" aria-label="Map of the selected route"></svg>
+<div id="mtools"><button class="b" id="ordb">Pick order on map</button><button class="b" id="short">Shortest order</button></div>
+<div id="zoom"><button class="b" data-z=".6" aria-label="Zoom in">+</button><button class="b" data-z="1.6" aria-label="Zoom out">−</button><button class="b" data-z="0">Fit</button></div>
+<div id="bar" hidden><span id="bart"></span><button class="b go" id="bargo">Use this order</button><button class="b" id="barx">Cancel</button></div></div>
+<div id="figs"></div><article id="park" aria-live="polite"></article></div></div>
+<p class="m foot">Map lines join stops in order and don't trace actual roads. Miles and hours are estimates. When you change the order, new legs are figured from distance and can run low around water and mountains, so check them with Directions.</p></section>
+<section id="v-board" class="wrap" hidden><h2>Arrange your trips</h2><p class="m">Drag parks between trips or up and down within one. Dates, miles and driving days update as you drop. With a keyboard, focus a grip and use the arrow keys.</p><div id="board"></div></section>
+<section id="v-bookings" class="wrap" hidden><div id="book"></div></section>
+<section id="v-compare" class="wrap" hidden><h2>How the options compare</h2><div id="cmp"></div><div class="two"><div><h3>Longest drives on this option</h3><div id="longs"></div></div><div><h3>What to watch on this option</h3><ul id="watch"></ul></div></div><h3>Assumptions behind the numbers</h3><p class="m">These are placeholders, so enter your own figures. Costs leave out flights, rental cars, ferries and tours.</p><div id="set"></div></section>
+<section id="v-calendar" class="wrap" hidden><h2 id="calt"></h2><p class="m">Solid days are at a stop. Outlined days are driving only. Click a day to open that stop.</p><div id="cal"></div></section>
+</main>
+<dialog id="add" aria-labelledby="addt"><h2 id="addt">Add a stop</h2><div class="stack"><label>Search parks and towns<input id="q" autocomplete="off" placeholder="Moab, Badlands, Nashville"></label><div id="hits"></div><button class="b" id="pick">Or choose a point on the map</button><div class="addrow"><label>Trip<select id="at"></select></label><label>Position<select id="ap"></select></label><label>Days<input id="ad" type="number" min="1" max="60" value="1"></label></div><p class="m" id="addn"></p><div class="row"><button class="b go" id="addgo" disabled>Add stop</button><button class="b" id="addx">Cancel</button></div></div></dialog>
+<dialog id="linkd" aria-labelledby="lt"><h2 id="lt">Share link</h2><div class="stack"><p>Anyone who opens this link gets a copy of this option, including dates, notes and confirmation numbers. Their edits won't change yours.</p><textarea id="linkt" rows="4" readonly></textarea><div class="row"><button class="b go" id="linkc">Copy link</button><button class="b" id="linkx">Close</button></div></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="geo.js"></script><script src="data.js"></script><script src="info.js"></script><script src="calc.js"></script><script src="app.js"></script>
+</body></html>

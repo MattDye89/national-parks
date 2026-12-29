@@ -5,7 +5,10 @@ const md=d=>F(d,{month:'short',day:'numeric'}),dow=d=>F(d,{weekday:'short'}),mon
 const span=(a,b)=>a===b?md(a):mon(a)===mon(b)?md(a)+'–'+new Date(b*DAY).getUTCDate():md(a)+'–'+md(b);
 let SET={mpg:25,gas:3.3,bed:190,food:110,max:10,local:25};
 const rad=x=>x*Math.PI/180;
+// Google road results for this visit only. They are never written to storage.
+const ROADS={on:false,leg:{}},rk=(a,b)=>`${a.lat},${a.lon}>${b.lat},${b.lon}`;
 function leg(a,b){
+  const g=ROADS.on&&ROADS.leg[rk(a,b)];if(g?.mi>=0)return {mi:g.mi,hr:g.hr,est:false};
   const k=LEGS[a.id+'-'+b.id]||LEGS[b.id+'-'+a.id];
   if(k)return {mi:k[0],hr:k[1],est:false};
   const h=Math.sin(rad(b.lat-a.lat)/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(rad(b.lon-a.lon)/2)**2;

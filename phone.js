@@ -1,5 +1,5 @@
 // Everything that makes the site behave like an app on a phone: the tab bar, updates, uploads that resume, and protected storage.
-const APPV='parks27-27';   // must match V in sw.js and the version line in index.html
+const APPV='parks27-28';   // must match V in sw.js and the version line in index.html
 const STAND=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 document.documentElement.classList.toggle('app',STAND);
 // iOS reads the status bar setting only when the icon is added. A tall top inset means this icon has the old setting.
@@ -33,7 +33,7 @@ function wake(){
   const gone=away?Date.now()-away:0;away=0;
   if(CLOUD&&!fb)cloud();else if(live&&gone>6e4&&!hbusy&&!busy)fb?.wake?.();
   if(live){clearTimeout(hubPush.t);if(UP.size||hdirty.size)hubPush();if(dirty.size)flush()}
-  if(gone>9e5)reg?.update().catch(()=>{});alerts();pendUI();fillPlaces();
+  if(gone>9e5)reg?.update().catch(()=>{});alerts();facts();pendUI();fillPlaces();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){away=Date.now();lock(false);if(dirty.size)local()}else wake()});
 addEventListener('pageshow',e=>{if(e.persisted)wake()});addEventListener('online',()=>wake());addEventListener('offline',()=>pendUI());

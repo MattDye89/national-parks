@@ -1,5 +1,5 @@
 // Keeps the planner working without a signal. Online, it always fetches the newest files first.
-const C='parks27-3',FILES=['./','index.html','style.css','geo.js','data.js','info.js','art.js','calc.js','app.js'];
+const C='parks27-8',FILES=['./','index.html','style.css','geo.js','data.js','info.js','hikes.js','far.js','art.js','calc.js','sync.js','firebase-config.js','hub.js','app.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

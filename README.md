@@ -1,6 +1,6 @@
-# National parks 2027 planner
+# National Park Hub
 
-A static site for planning park road trips. There is nothing to build or install.
+A private, shared home for your national park travel: progress map, travel log with photos, past and upcoming trips, reservations, park details with live alerts, and a driving planner. It's a static site, so there is nothing to build or install.
 
 ## Put it on GitHub Pages
 
@@ -14,23 +14,49 @@ A static site for planning park road trips. There is nothing to build or install
 
 On a free GitHub plan, Pages needs a public repository, and the site itself is open to anyone with the address. The starting plans in `data.js` include dates when you'd be away from home. Dates, notes and confirmation numbers you add later stay in your own browser. They leave it only if you send a share link or backup file.
 
-## Words the planner uses
+## The sections
 
-- A **trip** is a whole year's plan. Trips sit across the top, where you can add, delete and compare them.
-- A **leg** is one outing within a trip, from leaving home to getting back.
-- **Free Draft** is a scratch map. Click parks to build a route, then save it as a trip.
+- **Home** shows the next trip, your progress, dates to book, park alerts and the latest log entry.
+- **Parks** has all 64 parks, with your visits, notes and photos. A park counts as visited once it's in the log, a past trip or a finished plan. You can also mark one by hand.
+- **Trips** holds upcoming, possible and past trips, plus the driving planner. A trip has one or more **legs**. The planner covers the lower 48.
+- **Travel log** entries carry parks, a place, a date, a trip and photos, and you can search all of it.
+- **Bookings** has your reservations, and the passes and permits each trip needs.
+- **Settings** has the Park Service key, backups, the calendar file and driving limits.
 
 ## How saving works
 
-- Changes save automatically in the browser you're using.
-- **Save a copy as a new trip** keeps a separate version you can compare.
-- **Copy share link** puts one whole trip inside a link. Opening it adds a copy on that device.
-- **Download backup file** and **Load backup file** move every trip between devices. The free draft stays in its own browser.
-- Two people don't see each other's changes live. Send a new link or file after a big change.
+- Everything saves on your device first, even without a signal, and is shared when you reconnect and are signed in.
+- Photos are shrunk to about 1,600 pixels before saving. Keep your originals. Firestore's free allowance is 1 GiB, or very roughly 3,000 photos.
+- **Settings > Download a full backup** puts plans, log, photos, past trips, reservations and notes in one file.
+
+## Live sharing with Firebase
+
+1. Fill in `firebase-config.js` with your web app's config from the Firebase console.
+2. In Firebase Authentication, turn on Google sign-in and add `YOUR-NAME.github.io` to the authorized domains.
+3. Create a Firestore database in production mode and publish these rules with your two Google addresses in lowercase:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['first@gmail.com', 'second@gmail.com'];
+    }
+  }
+}
+```
+
+Keep the real addresses in the Firebase console only. This file is public in your repository.
+
+Edits are combined stop by stop. If both people change the same detail of the same stop at the same moment, the last save wins. Changes made offline are combined when you reconnect.
+
+When you upload a newer copy of this site, leave out its blank `firebase-config.js` so yours stays in place.
 
 ## Google roads (optional)
 
-Without a key, **Google roads** can open any route in Google Maps, 10 drives at a time. With your own key, the planner swaps in a Google map and uses real roads, miles and drive times.
+Without a key, **Google roads** can open any route in Google Maps, 10 drives at a time. With your own key, the planner uses real roads, miles and drive times on a Google map styled to match. The dots, names and list stay the same.
 
 1. In Google Cloud, create a project and turn on billing. Google requires it even if you stay within the free monthly amount.
 2. Enable the **Maps JavaScript API** and the **Routes API**.
@@ -45,11 +71,16 @@ The key stays in your browser. Never add it to these files, because a public rep
 | File | What it holds |
 |---|---|
 | `info.js` | Highlights, crowds, closures, fees, permits and booking links for each park |
+| `hikes.js` | Well-known hikes with approximate round trips, and AllTrails links |
+| `far.js` | The 12 parks in Alaska, Hawaii and the territories |
+| `hub.js` | Home, travel log, photos, past trips, reservations and live alerts |
 | `art.js` | The original scene for each park, drawn in code |
 | `data.js` | Park locations, good seasons, starting plans, and miles and hours between parks |
-| `calc.js` | Date and distance math, plus date warnings such as the Isle Royale ferry calendar |
-| `app.js` | The interface |
-| `style.css` | Colors and layout |
+| `calc.js` | Starting settings, date, distance and flight math, plus date warnings such as the Isle Royale ferry calendar |
+| `firebase-config.js` | Your Firebase project's public config |
+| `sync.js` | Combines two people's edits and talks to Firebase |
+| `app.js` | The driving planner, bookings, parks page and saving |
+| `style.css` | Colors and layout. The main colors are at the top |
 | `sw.js` | Lets the site open without a signal after the first visit |
 
 Park facts were checked December 29, 2026. Confirm closures and permit rules at nps.gov before booking. When you update facts, also change the date at the top of `info.js`.

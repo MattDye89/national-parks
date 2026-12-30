@@ -1,0 +1,270 @@
+// Everything beyond the driving planner: home page, travel log, photos, past trips, reservations and live park alerts.
+// Each item is its own document, saved on this device first and then shared, so it works without a signal.
+const HUB={log:{},stays:{},past:{},parks:{}},COLL=Object.keys(HUB),HB={},hdirty=new Set(),hpush=new Set();
+const today=()=>iso(Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/DAY)),tday=()=>toD(today()),okDate=v=>/^(19|20)\d\d-\d\d-\d\d$/.test(v)&&!isNaN(toD(v));
+const longDate=d=>F(d,{weekday:'short',month:'long',day:'numeric',year:'numeric'}),dates=(a,b)=>{const y=d=>F(d,{year:'numeric'});return y(a)===y(b)?span(a,b)+', '+y(b):md(a)+', '+y(a)+' – '+md(b)+', '+y(b)};
+const str=(v,n)=>String(v??'').slice(0,n),web=v=>/^https:\/\/\S+$/.test(v||'')?str(v,500):'',pk=a=>[...new Set((Array.isArray(a)?a:[]).filter(k=>PARKS[k]))].slice(0,64),coord=(v,m)=>v!==null&&v!==''&&Number.isFinite(+v)&&Math.abs(+v)<=m?+(+v).toFixed(5):null;
+const KINDS=['Lodging','Campsite','Permit or tour','Ferry or boat','Rental car','Flight','Other'];
+const tidyHub=(c,id,v)=>{
+  if(!v||typeof v!=='object')return null;const o={id:key(id),at:num(v.at,0,1e15,0)};
+  if(c==='log'){if(!okDate(v.date))return null;return {...o,date:v.date,title:str(v.title,120),text:str(v.text,20000),parks:pk(v.parks),place:str(v.place,120),lat:coord(v.lat,90),lon:coord(v.lon,180),trip:v.trip?key(v.trip):'',by:str(v.by,40),photos:(Array.isArray(v.photos)?v.photos:[]).slice(0,40).filter(p=>/^[\w-]{1,80}$/.test(p?.id)).map(p=>({id:p.id,cap:str(p.cap,200)}))}}
+  if(c==='stays')return {...o,kind:KINDS.includes(v.kind)?v.kind:'Other',name:str(v.name,120)||'Reservation',park:PARKS[v.park]?v.park:'',trip:v.trip?key(v.trip):'',start:okDate(v.start)?v.start:today(),end:okDate(v.end)?v.end:'',conf:str(v.conf,80),cost:num(v.cost,0,1e6,0),cancel:okDate(v.cancel)?v.cancel:'',url:web(v.url),note:str(v.note,2000)};
+  if(c==='past'){if(!okDate(v.start))return null;return {...o,name:str(v.name,60)||'Past trip',start:v.start,end:okDate(v.end)&&v.end>=v.start?v.end:v.start,parks:pk(v.parks),url:web(v.url),note:str(v.note,5000)}}
+  return {...o,note:str(v.note,5000)};
+};
+
+/* ---------- storage on this device ---------- */
+const idb=(()=>{let p;const open=()=>p??=new Promise((ok,no)=>{const r=indexedDB.open('parks27hub',1);r.onupgradeneeded=()=>{r.result.createObjectStore('docs');r.result.createObjectStore('img')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+  const run=(s,m,f)=>open().then(d=>new Promise((ok,no)=>{const t=d.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)}));
+  return {get:(s,k)=>run(s,'readonly',o=>o.get(k)),put:(s,k,v)=>run(s,'readwrite',o=>o.put(v,k)),del:(s,k)=>run(s,'readwrite',o=>o.delete(k)),keys:s=>run(s,'readonly',o=>o.getAllKeys())}})();
+let nostore=false;const keepDoc=k=>{const [c,id]=k.split('/'),v=HUB[c][id];return (v||hdirty.has(k)?idb.put('docs',k,{v:v||null,b:HB[k]||null,d:hdirty.has(k)}):idb.del('docs',k)).catch(()=>{if(!nostore&&!live){nostore=true;toast('This browser blocks storage, so log entries last only until you close the page.')}})};
+async function hubLoad(){
+  try{for(const k of await idb.keys('docs')){const r=await idb.get('docs',k),[c,id]=k.split('/');if(!HUB[c]||!r)continue;const v=r.v&&tidyHub(c,id,r.v);if(v&&!HUB[c][id])HUB[c][id]=v;if(r.b)HB[k]=r.b;if(r.d)hdirty.add(k)}
+    for(const k of await idb.keys('img')){const r=await idb.get('img',k);if(r?.up==='hold')idb.del('img',k)}}catch{}
+  render();if(live)hubPush();
+}
+function hubSet(c,id,v){const k=c+'/'+id;if(v){v.at=Date.now();HUB[c][id]=tidyHub(c,id,v)}else delete HUB[c][id];hdirty.add(k);const p=keepDoc(k);render();clearTimeout(hubSet.t);if(live){sync('Saving');hubSet.t=setTimeout(hubPush,400)}else sync(CLOUD&&!user?'Saved here. Sign in to share':'Saved in this browser');return p}
+
+/* ---------- sharing ---------- */
+let hbusy=false;const soon=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Error('offline')),ms))]);
+async function hubPush(){
+  if(!live||!db)return;if(hbusy){hubPush.again=true;return}hbusy=true;let bad=false;
+  try{for(const k of await idb.keys('img')){const r=await idb.get('img',k);if(r?.up!==false)continue;try{await soon(db.update?db.update(k,()=>({d:r.d})):db.doc(k).set({d:r.d}),60000);await idb.put('img',k,{d:r.d,up:true})}catch{bad=true;break}}}catch{}
+  for(const k of [...hdirty]){const [c,id]=k.split('/'),mine=HUB[c][id]?cl(HUB[c][id]):null,b=HB[k];hdirty.delete(k);hpush.add(k);
+    try{let out=mine;
+      if(db.update)out=await soon(db.update(k,raw=>{const t=raw&&tidyHub(c,id,raw);if(!mine)return null;if(!t||b&&same(t,b))return mine;return tidyHub(c,id,joinHub(c,b,mine,t))||mine}),15000);
+      else if(mine)await db.doc(k).set(mine);else await db.doc(k).delete();
+      const now=HUB[c][id];if(out){HB[k]=cl(out);if(now&&!same(now,out))HUB[c][id]=same(now,mine)?cl(out):tidyHub(c,id,joinHub(c,mine,now,out))}else delete HB[k]}
+    catch(e){bad=true;hdirty.add(k);if(e?.code==='permission-denied'){toast('That could not be shared. Check that your Firestore rules cover the whole database.');hpush.delete(k);keepDoc(k);break}}
+    hpush.delete(k);keepDoc(k)}
+  hbusy=false;if(!dirty.size)sync(bad?'Saved here. Will share when connected':'All changes saved');
+  if(bad)hubPush.t=setTimeout(hubPush,10000);else if(hubPush.again){hubPush.again=false;hubPush()}
+}
+// Two notes for the same park, written apart, are both kept.
+const joinHub=(c,b,m,t)=>{const o=merge(b,m,t);if(c==='parks'&&!b&&m.note&&t.note&&m.note!==t.note)o.note=t.note+'\n'+m.note;return o};
+function hubListen(){for(const c of COLL)offs.push(db.collection(c).onSnapshot(s=>{
+  if(s.metadata?.fromCache&&CLOUD)return;const seen=new Set();let ch=false;
+  for(const d of s.docs){const k=c+'/'+d.id,v=tidyHub(c,d.id,d.data());seen.add(k);if(!v)continue;const b=HB[k],mine=HUB[c][d.id];
+    if(hdirty.has(k)||hpush.has(k)){if(mine){const n=tidyHub(c,d.id,joinHub(c,b,mine,v));if(!same(n,mine)){HUB[c][d.id]=n;ch=true}}}else if(!same(mine,v)){HUB[c][d.id]=v;ch=true}
+    HB[k]=v;keepDoc(k)}
+  for(const k of Object.keys(HB))if(k.startsWith(c+'/')&&!seen.has(k)&&!hdirty.has(k)&&!hpush.has(k)){const id=k.split('/')[1];for(const p of HUB[c][id]?.photos||[])dropImg(p.id,true);delete HB[k];delete HUB[c][id];keepDoc(k);ch=true}
+  if(ch&&!dg)render();if(hdirty.size)hubPush();
+},()=>{}))}
+
+/* ---------- photos ---------- */
+const JPG=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/,imgMem=new Map();let assets=null;
+const asset=id=>id.startsWith('a_'),dropImg=(id,local)=>{for(const s of ['thumbs/','photos/']){imgMem.delete(s+id);idb.del('img',s+id).catch(()=>{});if(!local&&live&&!asset(id))(db.update?db.update(s+id,()=>null):db.doc(s+id).delete()).catch(()=>{})}if(!local&&asset(id))assets?.delete(id.slice(2)).catch(()=>{})};
+async function imgGet(k){
+  const id=k.split('/')[1];if(asset(id))return '/_blob/'+encodeURIComponent(id.slice(2));if(imgMem.has(k))return imgMem.get(k);let d;try{d=(await idb.get('img',k))?.d}catch{}
+  if(!d&&live){try{const s=await db.doc(k).get();if(s.exists){d=s.data().d;if(JPG.test(d))idb.put('img',k,{d,up:true}).catch(()=>{})}}catch{}}
+  if(!JPG.test(d||''))return null;if(k.startsWith('thumbs/'))imgMem.set(k,d);return d;
+}
+const lazy=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;lazy.unobserve(e.target);const s=await imgGet(e.target.dataset.img);if(s)e.target.src=s;else e.target.closest('.ph')?.classList.add('none')}),{rootMargin:'200px'});
+const hydrate=()=>document.querySelectorAll('img[data-img]:not([src])').forEach(i=>lazy.observe(i));
+const thumb=(e,i)=>`<button class="ph" data-photo="${e.id}:${i}" aria-label="Open photo${e.photos[i].cap?': '+E(e.photos[i].cap):' '+(i+1)}"><img data-img="thumbs/${e.photos[i].id}" alt="${E(e.photos[i].cap)}"></button>`;
+// Reads the date and place a camera stored in a JPEG, when it kept them.
+async function exif(file){
+  try{const v=new DataView(await file.slice(0,262144).arrayBuffer());if(v.getUint16(0)!==0xFFD8)return {};let p=2;
+    while(p<v.byteLength-10){const m=v.getUint16(p),n=v.getUint16(p+2);if(m===0xFFE1&&v.getUint32(p+4)===0x45786966){const t=p+10,L=v.getUint16(t)===0x4949,u16=o=>v.getUint16(t+o,L),u32=o=>v.getUint32(t+o,L);
+        const dir=o=>{const r={};for(let i=0,c=u16(o);i<c;i++){const q=o+2+i*12;r[u16(q)]={n:u32(q+4),v:q+8}}return r},a=dir(u32(4)),out={},text=x=>{let s='';const o=x.n>4?u32(x.v):x.v;for(let i=0;i<x.n-1;i++)s+=String.fromCharCode(v.getUint8(t+o+i));return s};
+        if(a[0x8769]){const x=dir(u32(a[0x8769].v))[0x9003];const s=x&&text(x).slice(0,10).replace(/:/g,'-');if(okDate(s))out.date=s}
+        if(a[0x8825]){const g=dir(u32(a[0x8825].v)),deg=x=>{const o=u32(x.v),r=i=>u32(o+i*8)/(u32(o+i*8+4)||1);return r(0)+r(1)/60+r(2)/3600};if(g[2]&&g[4]){const la=deg(g[2])*(text(g[1])[0]==='S'?-1:1),lo=deg(g[4])*(text(g[3])[0]==='W'?-1:1);if((la||lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180)Object.assign(out,{lat:la,lon:lo})}}
+        return out}if((m&0xFF00)!==0xFF00)break;p+=2+n}}catch{}return {};
+}
+async function shrink(file){
+  const im=new Image(),u=URL.createObjectURL(file);im.src=u;try{await im.decode()}finally{setTimeout(()=>URL.revokeObjectURL(u),2000)}
+  const at=(max,q)=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)};
+  let full;for(const [m,q] of [[1600,.76],[1400,.68],[1200,.6],[900,.55]]){full=at(m,q);if(full.length<620000)break}return {full,small:at(340,.68)};
+}
+const nearPark=(la,lo)=>{const p={lat:la,lon:lo},k=Object.keys(PARKS).map(k=>[crow(PARKS[k],p),k]).sort((a,b)=>a[0]-b[0])[0];return k[0]<70?k[1]:null};
+
+/* ---------- what a park has ---------- */
+const entries=()=>Object.values(HUB.log).sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at),tripName=id=>P[id]&&!P[id].gone?P[id].name:HUB.past[id]?.name||'';
+const planSpan=p=>{const c=p.trips.filter(t=>t.stops.length).map(calc);return c.length?[Math.min(...c.map(x=>x.start)),Math.max(...c.map(x=>x.end))]:[lead(p),lead(p)]};
+function evidence(){EV.clear();const d=today();for(const e of Object.values(HUB.log))if(e.date<=d)e.parks.forEach(k=>EV.add(k));for(const t of Object.values(HUB.past))if(t.start<=d)t.parks.forEach(k=>EV.add(k));for(const p of plans())if(p.status==='done')p.trips.forEach(t=>t.stops.forEach(s=>PARKS[s.id]&&EV.add(s.id)))}
+function visits(id){
+  const v=[];for(const t of Object.values(HUB.past))if(t.parks.includes(id))v.push({d:toD(t.start),txt:dates(toD(t.start),toD(t.end)),n:t.name});
+  for(const p of plans())if(p.status==='done')p.trips.forEach(t=>calc(t).rows.forEach(r=>{if(r.s.id===id)v.push({d:r.a,txt:dates(r.a,r.b),n:p.name})}));return v.sort((a,b)=>b.d-a.d);
+}
+function parkMore(id){
+  const L=entries().filter(e=>e.parks.includes(id)),v=visits(id),ph=L.flatMap(e=>e.photos.map((_,i)=>thumb(e,i)));
+  return `<div class="pg mine"><div><h3>Your visits</h3>${v.length?`<ul>${v.map(x=>`<li>${E(x.txt)}: ${E(x.n)}</li>`).join('')}</ul>`:`<p class="m">${isSeen(id)?'Visited, with no trip saved yet.':'None yet.'}</p>`}<h3 style="margin-top:16px">From your log</h3>${L.length?`<ul>${L.slice(0,5).map(e=>`<li><button class="lk" data-entry="${e.id}">${E(e.title||e.place||'Log entry')}</button> <span class="m">${E(longDate(toD(e.date)))}</span></li>`).join('')}</ul>${L.length>5?`<p><button class="lk" data-logpark="${id}">See all ${L.length}</button></p>`:''}`:'<p class="m">No entries yet.</p>'}</div>
+  <div><label>For next time<textarea id="pn-${id}" data-pnote="${id}" rows="5" maxlength="5000" placeholder="Trails to try, where to stay, what you missed">${E(HUB.parks[id]?.note||'')}</textarea></label></div>${ph.length?`<div class="w"><h3>Photos</h3><div class="phs">${ph.slice(0,24).join('')}</div>${ph.length>24?`<p class="m">Showing 24 of ${ph.length}. The rest are in the log.</p>`:''}</div>`:''}</div>`;
+}
+
+/* ---------- live alerts from the National Park Service ---------- */
+const NA='parks27alerts',code=id=>id==='kica'||id==='sequ'?'seki':id;let AL={at:0,by:{}},alBusy=false,alErr='';const parkInfo={};
+try{const a=JSON.parse(localStorage.getItem(NA)||'null');if(a?.by)AL=a}catch{}
+const npsGet=async q=>{const r=await fetch('https://developer.nps.gov/api/v1/'+q+'&api_key='+encodeURIComponent(SET.nps));if(!r.ok)throw Error(r.status);return r.json()};
+async function alerts(force){
+  if(HOSTED||!SET.nps||alBusy||!force&&(Date.now()-AL.at<36e5||Date.now()-(alerts.tried||0)<3e5))return;alBusy=true;alErr='';alerts.tried=Date.now();
+  try{const by={},codes=[...new Set(Object.keys(PARKS).map(code))].join(',');let start=0,total=1;
+    while(start<total&&start<3000){const j=await npsGet(`alerts?parkCode=${codes}&limit=200&start=${start}`);total=+j.total||0;if(!j.data?.length)break;for(const a of j.data)(by[a.parkCode]??=[]).push({t:str(a.title,200),d:str(a.description,900),c:str(a.category,40),u:web(a.url)});start+=j.data.length}
+    AL={at:Date.now(),by};try{localStorage.setItem(NA,JSON.stringify(AL))}catch{}}
+  catch(e){alErr=/40[13]/.test(e.message)?'The Park Service did not accept the key. Check it in Settings.':/429/.test(e.message)?'Too many requests for now. Try again in an hour.':'Could not reach the Park Service. '+(AL.at?'Showing the last alerts saved here.':'')}
+  alBusy=false;render();
+}
+const rank=c=>/danger/i.test(c)?0:/clos/i.test(c)?1:/caution/i.test(c)?2:3,parkAlerts=id=>[...(AL.by[code(id)]||[])].sort((a,b)=>rank(a.c)-rank(b.c)),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<2?'just now':m<90?m+' minutes ago':m<2880?Math.round(m/60)+' hours ago':Math.round(m/1440)+' days ago'};
+const alertRow=(a,id)=>`<li><span class="tg ${rank(a.c)<2?'x':rank(a.c)===2?'w':''}">${E(a.c||'Notice')}</span> ${id?`<button class="lk" data-info="${id}">${E(PARKS[id].n)}</button>: `:''}<b>${E(a.t)}</b>${id?'':`<p>${E(a.d)}</p>`}${a.u&&!id?`<a href="${E(a.u)}" target="_blank" rel="noopener">More from the park</a>`:''}</li>`;
+const npsOff=()=>HOSTED?'Live alerts work on your own site. Claude blocks outside data here.':SET.nps?'':'<a href="#settings">Add a free Park Service key in Settings</a> to see live alerts.';
+function alertsFor(id){
+  if(HOSTED)return '';if(!SET.nps)return `<div class="w"><h3>Current alerts</h3><p class="m">${npsOff()}</p></div>`;
+  const L=parkAlerts(id),f=parkInfo[id];if(!f&&navigator.onLine){parkInfo[id]={};npsGet('parks?parkCode='+code(id)).then(j=>{parkInfo[id]=j.data?.[0]||{};render()}).catch(()=>{})}
+  const fees=(f?.entranceFees||[]).slice(0,6);
+  return `<div class="w"><h3>Current alerts</h3>${L.length?`<ul class="al">${L.slice(0,3).map(a=>alertRow(a)).join('')}</ul>${L.length>3?`<details><summary>${L.length-3} more</summary><ul class="al">${L.slice(3).map(a=>alertRow(a)).join('')}</ul></details>`:''}`:`<p>${AL.at?'None posted.':'Checking.'}</p>`}<p class="m">${alErr?E(alErr):AL.at?'From the National Park Service, checked '+ago(AL.at)+'.':''}</p>${fees.length?`<h3 style="margin-top:14px">Current entrance fees</h3><ul>${fees.map(x=>`<li>${E(str(x.title,120))}: $${E(str(x.cost,12))}</li>`).join('')}</ul>`:''}</div>`;
+}
+
+/* ---------- home ---------- */
+// The next planned outing: the earliest leg of an upcoming trip that hasn't ended.
+function nextUp(){let b=null;for(const p of plans())if(p.status==='next')p.trips.forEach((t,i)=>{if(!t.stops.length)return;const c=calc(t);if(c.end>=tday()&&(!b||c.start<b.c.start))b={p,t,i,c}});return b}
+function comingUp(){
+  const d=tday(),o=[];for(const p of plans())if(p.status==='next')for(const t of p.trips)for(const r of calc(t).rows)if(r.b>=d)for(const x of permits(r,p))if(x.ok&&x.p.need&&!x.b.done&&x.o.d!==null)o.push({d:Math.max(d,x.o.d),k:'p'+x.k,w:x.o.now?'Book now':'Opens '+md(x.o.d),n:x.p.n,s:`${r.s.n}, ${span(r.a,r.b)}`,u:x.p.url,go:x.p.go,hot:x.o.now});
+  for(const s of Object.values(HUB.stays)){if(s.cancel&&toD(s.cancel)>=d)o.push({d:toD(s.cancel),k:'c'+s.id,w:'Cancel by '+md(toD(s.cancel)),n:s.name,s:'Last day to cancel',hot:toD(s.cancel)-d<8,stay:s.id});if(toD(s.start)>=d)o.push({d:toD(s.start),k:'s'+s.id,w:md(toD(s.start)),n:s.name,s:s.kind+(s.conf?', '+s.conf:''),stay:s.id})}
+  return o.sort((a,b)=>a.d-b.d);
+}
+function usMap(el,marks,tag){
+  const W=el.clientWidth||600,u=975/W,g=marks.map(m=>({...m,a:proj(m)})),box=[],lab=[];for(const m of g){const r=m.r*u;box.push([m.a[0]-r,m.a[1]-r,m.a[0]+r,m.a[1]+r]);if(m.lab!==undefined)lab.push([m.a,m.n,m.lab])}
+  el.innerHTML=`<path d="${LAND}" fill="var(--land)"/><path d="${LINES}" fill="none" stroke="var(--edge)" stroke-width="${u}"/>`+g.map(m=>`<g class="dot" ${tag}="${m.k}" tabindex="0" role="button" aria-label="${E(m.al||m.n)}"><title>${E(m.al||m.n)}</title><circle cx="${m.a[0]}" cy="${m.a[1]}" r="${Math.max(m.r,8)*u}" fill="transparent"/><circle cx="${m.a[0]}" cy="${m.a[1]}" r="${m.r*u}" fill="${m.f}" stroke="${m.s||'var(--card)'}" stroke-width="${1.8*u}"/>${m.t?`<text class="no" x="${m.a[0]}" y="${m.a[1]+4.3*u}" style="font-size:${12*u}px;fill:var(--ink)">${m.t}</text>`:''}</g>`).join('')+names(lab,box,u,[0,0,975,632],el);
+}
+function home(){
+  const nx=nextUp(),d=tday(),all=Object.values(PARKS),n=all.filter(p=>isSeen(p.id)).length,far=all.filter(p=>p.far),L=entries()[0],on=new Set(nx?nx.p.trips.flatMap(t=>t.stops.map(s=>s.id)):[]);
+  let hero;if(nx){const go=nx.c.start-d,r=nx.c.rows.find(r=>d<=r.b)||nx.c.rows[0];hero=`<div class="hx">${ART(r.s.id)}<div><p class="big">${go>0?`<b>${go}</b> ${go===1?'day':'days'} to go`:`Day <b>${1-go}</b> of ${nx.c.days}`}</p><h2>${E(nx.t.name)}</h2><p>${dates(nx.c.start,nx.c.end)}, on ${E(nx.p.name)}</p><p>${go>0?'First stop':d<r.a?'Driving to':'Now at'}: ${E(r.s.n)}. ${pl(nx.c.rows.length,'stop')}, ${N(nx.c.mi)} miles.</p><p class="row"><button class="b" data-open="${nx.p.id}" data-leg="${nx.i}">Open the plan</button><button class="hb" data-newlog="">Write a log entry</button></p></div></div>`}
+  else hero=`<div class="hx">${ART('yell')}<div><p class="big">Where to next?</p><h2>No upcoming trip yet</h2><p>Mark one of your ${plans().length===1?'plans':plans().length+' plans'} as upcoming, and its countdown, booking dates and park alerts show up here.</p><p class="row"><a class="b" href="#trips">Choose a trip</a><button class="hb" data-newlog="">Write a log entry</button></p></div></div>`;
+  $('hero').innerHTML=hero;$('hero').querySelector('svg').setAttribute('preserveAspectRatio','xMidYMin slice');
+  $('prog').innerHTML=`<h2><b>${n}</b> of 64 parks</h2><div class="prog" role="img" aria-label="${n} of 64 visited"><i style="width:${n/64*100}%"></i></div>`;
+  usMap($('pmap'),ids.map(k=>({...PARKS[k],k,r:isSeen(k)?7:5.5,f:isSeen(k)?'var(--green)':on.has(k)?'var(--jasmine)':'var(--card)',s:isSeen(k)?'var(--gold)':on.has(k)?'var(--ink)':'var(--mute)',lab:isSeen(k)?0:on.has(k)?1:2,al:PARKS[k].n+(isSeen(k)?', visited':on.has(k)?', on your next trip':'')})),'data-info');
+  $('pfar').innerHTML=far.map(p=>`<button class="chip${isSeen(p.id)?' on':''}" data-info="${p.id}">${E(p.n)}</button>`).join('');
+  const C=comingUp();$('soon').innerHTML=C.length?`<ul class="cu">${C.slice(0,6).map(x=>`<li><span class="tg${x.hot?' x':''}">${E(x.w)}</span><span><b>${E(x.n)}</b><br><span class="m">${E(x.s)}</span></span>${x.u?`<a class="buy" href="${E(x.u)}" target="_blank" rel="noopener">${E(x.go)}</a>`:`<button class="b sm" data-stay="${x.stay}">Open</button>`}</li>`).join('')}</ul>${C.length>6?`<p class="m"><a href="#bookings">See all ${C.length}</a></p>`:''}<p><button class="b" data-ics="1">Add these to your calendar</button></p>`:'<p>Nothing to book yet. Dates appear here once a trip is marked upcoming or you save a reservation.</p>';
+  const off=npsOff(),A=[...on].filter(k=>PARKS[k]).flatMap(k=>parkAlerts(k).filter(a=>rank(a.c)<2).map(a=>[a,k])),lim=SET.nps&&!HOSTED;
+  $('hal').innerHTML=!lim?`<p>${off}</p>`:!nx?'<p>Mark a trip as upcoming to watch its parks here. Each park page has its own alerts.</p>':A.length?`<ul class="al">${A.slice(0,6).map(([a,k])=>alertRow(a,k)).join('')}</ul>${A.length>6?`<p class="m">${A.length-6} more on the park pages.</p>`:''}`:`<p>${AL.at?'No closures or danger notices for your next trip.':'Checking.'}</p>`;
+  if(lim)$('hal').innerHTML+=`<p class="m">${E(alErr)||(AL.at?'From the National Park Service, checked '+ago(AL.at)+'.':'')} <button class="lk" id="alre">Check now</button></p>`;
+  $('last').innerHTML=L?logCard(L):'<p>Your log is empty. Write the first entry, even for a trip you already took.</p><p style="margin-top:10px"><button class="b go" data-newlog="">New entry</button></p>';
+  alerts();
+}
+
+/* ---------- trips ---------- */
+const loose=new Set();
+function trips(){
+  const PL=plans(),up=PL.filter(p=>p.status==='next'),idea=PL.filter(p=>!p.status||p.status==='idea'),L=entries(),cnt=id=>{const e=L.filter(x=>x.trip===id);return [e.length,e.reduce((n,x)=>n+x.photos.length,0)]};
+  const strip=a=>`<div class="strip">${a.slice(0,5).map(k=>ART(k)).join('')||ART('road')}</div>`,foot=(id,a)=>{const [e,p]=cnt(id);return `${e?`<p class="m">${pl(e,'log entry').replace('entrys','entries')}${p?', '+pl(p,'photo'):''}</p>`:''}<p class="row">${a}${e?`<button class="b sm" data-logtrip="${id}">See log</button>`:''}</p>`};
+  const card=p=>{const [a,b]=planSpan(p),s=stats(p),k=[...new Set(p.trips.flatMap(t=>t.stops.map(s=>s.id)))].filter(k=>PARKS[k]);return `<article class="tc">${strip(k)}<div><h3>${E(p.name)}</h3><p>${dates(a,b)}</p><p class="m">${pl(p.trips.length,'leg')}, ${pl(s.days,'day')}, ${pl(k.length,'park')}, ${N(s.mi)} miles</p><label class="stl">Status<select data-status="${p.id}" id="st-${p.id}">${[['idea','Idea'],['next','Upcoming'],['done','Done']].map(([v,t])=>`<option value="${v}"${(p.status||'idea')===v?' selected':''}>${t}</option>`).join('')}</select></label>${foot(p.id,`<button class="b sm go" data-open="${p.id}">Open planner</button>`)}</div></article>`};
+  const past=[...PL.filter(p=>p.status==='done').map(p=>[planSpan(p)[0],card(p)]),...Object.values(HUB.past).map(t=>[toD(t.start),`<article class="tc">${strip(t.parks)}<div><h3>${E(t.name)}</h3><p>${dates(toD(t.start),toD(t.end))}</p><p class="m">${t.parks.map(k=>E(PARKS[k].n)).join(', ')||'No parks yet'}</p>${t.note?`<p class="clip">${E(t.note)}</p>`:''}${foot(t.id,`<button class="b sm" data-past="${t.id}">Edit</button><button class="b sm" data-newlog="${t.id}">Add log entry</button>${t.url?`<a class="b sm" href="${E(t.url)}" target="_blank" rel="noopener">Photo album</a>`:''}`)}</div></article>`])].sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+  const sec=(t,a,none)=>`<h3 class="sh">${t}</h3>${a.length?`<div class="tcs">${a.join('')}</div>`:`<p class="m">${none}</p>`}`;
+  const have=new Set([...Object.values(HUB.past).flatMap(t=>t.parks),...PL.filter(p=>p.status==='done').flatMap(p=>p.trips.flatMap(t=>t.stops.map(s=>s.id)))]),un=Object.values(PARKS).filter(p=>isSeen(p.id)&&!have.has(p.id));for(const k of loose)if(!un.some(p=>p.id===k))loose.delete(k);
+  $('tripl').innerHTML=sec('Upcoming',up.map(card),'None yet. Change an idea\'s status to Upcoming when you decide on it.')+sec('Ideas',idea.map(card),'No ideas saved. Start a new plan.')+sec('Past',past,'No past trips saved yet.')+(un.length?`<div class="un"><h3>${pl(un.length,'visited park')} without a past trip</h3><p class="m">Pick the parks you saw together, then save them as one trip.</p><p class="row">${un.map(p=>`<button class="chip${loose.has(p.id)?' on':''}" data-loose="${p.id}" aria-pressed="${loose.has(p.id)}">${E(p.n)}</button>`).join('')}</p><p style="margin-top:12px"><button class="b go" id="mkpast"${loose.size?'':' disabled'}>Save as a past trip</button></p></div>`:'');
+}
+
+/* ---------- travel log ---------- */
+const lf={q:'',park:'',trip:'',by:'',from:'',to:'',mode:'list',n:20};
+const hay=e=>{const d=toD(e.date);return [e.title,e.text,e.place,e.by,tripName(e.trip),...e.parks.map(k=>PARKS[k].n+' '+(PARKS[k].far||'')),...e.photos.map(p=>p.cap),e.date,F(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'}),F(d,{month:'short'})].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036fʻʼ'’]/g,'')};
+const found=()=>{const w=lf.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036fʻʼ'’]/g,'').split(/[\s,]+/).filter(Boolean);return entries().filter(e=>(!lf.park||e.parks.includes(lf.park))&&(!lf.trip||e.trip===lf.trip)&&(!lf.by||e.by===lf.by)&&(!lf.from||e.date>=lf.from)&&(!lf.to||e.date<=lf.to)&&(!w.length||(h=>w.every(x=>h.includes(x)))(hay(e))))};
+const tags=e=>`<p class="tagl">${e.parks.map(k=>`<button class="chip" data-logpark="${k}">${E(PARKS[k].n)}</button>`).join('')}${tripName(e.trip)?`<button class="chip t" data-logtrip="${e.trip}">${E(tripName(e.trip))}</button>`:''}${e.lat!==null?`<a class="chip t" href="https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lon}" target="_blank" rel="noopener">${E(e.place||'Map')}</a>`:e.place?`<span class="chip t">${E(e.place)}</span>`:''}</p>`;
+const logCard=e=>`<article class="lc" id="le-${e.id}"><header><div><p class="ld">${E(longDate(toD(e.date)))}${e.by?', by '+E(e.by):''}</p><h3>${E(e.title||e.place||e.parks.map(k=>PARKS[k].n).join(', ')||'Log entry')}</h3></div><button class="b sm" data-entry="${e.id}">Edit</button></header>${tags(e)}${e.text?`<div class="tx">${E(e.text)}</div>`:''}${e.photos.length?`<div class="phs">${e.photos.map((_,i)=>thumb(e,i)).join('')}</div>`:''}</article>`;
+function log(){
+  const all=entries(),opt=(id,v,l,first)=>{$(id).innerHTML=`<option value="">${first}</option>`+l.map(([a,b])=>`<option value="${E(a)}"${a===v?' selected':''}>${E(b)}</option>`).join('')};
+  const pks=[...new Set(all.flatMap(e=>e.parks))].sort((a,b)=>PARKS[a].n.localeCompare(PARKS[b].n)),tr=[...new Set(all.map(e=>e.trip))].filter(tripName),by=[...new Set(all.map(e=>e.by))].filter(Boolean).sort();
+  if(lf.park&&!pks.includes(lf.park))pks.push(lf.park);if(lf.trip&&!tr.includes(lf.trip))tripName(lf.trip)?tr.push(lf.trip):lf.trip='';
+  opt('lf-park',lf.park,pks.map(k=>[k,PARKS[k].n]),'All parks');opt('lf-trip',lf.trip,tr.map(k=>[k,tripName(k)]),'All trips');opt('lf-by',lf.by,by.map(k=>[k,k]),'Everyone');for(const k of ['q','from','to'])if(document.activeElement!==$('lf-'+k))$('lf-'+k).value=lf[k];
+  for(const b of $('lmode').children)b.setAttribute('aria-pressed',b.dataset.lm===lf.mode);logOut();
+}
+function logOut(){
+  const R=found(),on=lf.q||lf.park||lf.trip||lf.by||lf.from||lf.to,tot=Object.keys(HUB.log).length;$('lclear').hidden=!on;$('lcount').textContent=!tot?'':on?`${R.length} of ${tot} entries`:tot===1?'1 entry':tot+' entries';$('lmap').toggleAttribute('hidden',lf.mode!=='map'||!tot);$('lfar').hidden=true;
+  if(!tot){$('lout').innerHTML='<div class="empty"><h3>Start your travel log</h3><p>Tag each entry with its parks, place and date, and add photos. Older trips count too.</p><p style="margin-top:12px"><button class="b go" data-newlog="">Write the first entry</button></p></div>';return}
+  if(!R.length&&lf.mode!=='map'){$('lout').innerHTML='<p>No entries match. Clear a filter or try another word.</p>';return}
+  if(lf.mode==='map'){const at={},far={};for(const e of R){const spots=e.lat!==null?[{lat:e.lat,lon:e.lon,k:e.parks[0]||'',n:e.place||PARKS[e.parks[0]]?.n||'Entry'}]:e.parks.map(k=>({...PARKS[k],k}));for(const s of spots){if(s.lat<24||s.lat>50||s.lon<-126||s.lon>-66){const k=s.k||'x';(far[k]??={k:s.k,n:PARKS[s.k]?.n||s.n,c:0}).c++;continue}const id=s.k||s.lat.toFixed(1)+s.lon.toFixed(1);(at[id]??={...s,n:PARKS[s.k]?.n||s.n,c:0,e:e.id}).c++}}
+    usMap($('lmap'),Object.values(at).map(m=>({lat:m.lat,lon:m.lon,k:m.k||'~'+m.e,n:m.n,r:11,f:'var(--jasmine)',s:'var(--ink)',t:m.c,lab:0,al:`${m.n}, ${m.c===1?'1 entry':m.c+' entries'}`})),'data-logpark');
+    const f=Object.values(far);$('lfar').hidden=!f.length;$('lfar').innerHTML='<b>Farther away</b> '+f.map(x=>`<button class="chip" ${x.k?`data-logpark="${x.k}"`:'disabled'}>${E(x.n)} (${x.c})</button>`).join('');$('lout').innerHTML='<p class="m">Click a number to read those entries.</p>';return}
+  if(lf.mode==='time'){let y='',m='',h='';for(const e of R){const d=toD(e.date),yy=F(d,{year:'numeric'}),mm=F(d,{month:'long'});if(yy!==y){h+=`${y?'</ol>':''}<h3 class="ty">${yy}</h3><ol class="tl">`;y=yy;m=''}h+=`<li>${mm!==m?`<span class="tm">${mm}</span>`:''}<span class="td">${F(d,{day:'numeric'})}</span><button class="nm" data-entry="${e.id}"><b>${E(e.title||e.place||'Log entry')}</b><span>${E([...e.parks.map(k=>PARKS[k].n),e.place].filter(Boolean).join(', '))}</span></button>${e.photos[0]?thumb(e,0):''}</li>`;m=mm}$('lout').innerHTML=h+'</ol>';hydrate();return}
+  $('lout').innerHTML=R.slice(0,lf.n).map(logCard).join('')+(R.length>lf.n?`<p><button class="b" id="lmore">Show more</button></p>`:'');hydrate();
+}
+
+/* ---------- forms: log entry, past trip, reservation ---------- */
+let form=null,lb=null;const DR='parks27entry',tripOpts=v=>{const a=[...plans().filter(p=>p.status==='next'),...plans().filter(p=>p.status==='done')].map(p=>[p.id,p.name]),b=Object.values(HUB.past).sort((x,y)=>y.start.localeCompare(x.start)).map(t=>[t.id,t.name]),c=plans().filter(p=>!p.status||p.status==='idea').map(p=>[p.id,p.name+' (idea)']);return '<option value="">No trip</option>'+[...a,...b,...c].map(([k,n])=>`<option value="${k}"${k===v?' selected':''}>${E(n)}</option>`).join('')};
+// The trip whose dates cover the day
+const tripOn=d=>{const p=Object.values(HUB.past).find(t=>t.start<=d&&d<=t.end);if(p)return p.id;const q=plans().find(p=>(p.status==='next'||p.status==='done')&&p.trips.some(t=>{const c=calc(t);return t.stops.length&&c.start<=toD(d)&&toD(d)<=c.end}));return q?.id||''};
+function chips(){const t=form.type==='log'?'l':'t',l=Object.values(PARKS).filter(p=>!form.parks.includes(p.id)).sort((a,b)=>a.n.localeCompare(b.n));$(t+'-parks').innerHTML=form.parks.map(k=>`<button class="chip on" type="button" data-unpark="${k}" aria-label="Remove ${E(PARKS[k].n)}">${E(PARKS[k].n)} ×</button>`).join('');$(t+'-add').innerHTML='<option value="">Add a park</option>'+l.map(p=>`<option value="${p.id}">${E(p.n)}</option>`).join('')}
+function openEntry(e,x={}){
+  const isNew=!e;let d=null;if(isNew){try{d=JSON.parse(localStorage.getItem(DR)||'null')}catch{}}const nx=nextUp(),now=nx&&nx.c.start<=tday()?nx.c.rows.find(r=>r.a<=tday()&&tday()<=r.b):null;
+  e=e?cl(e):{id:'e'+uid()+uid(),date:today(),title:'',text:'',parks:x.park?[x.park]:now&&PARKS[now.s.id]?[now.s.id]:[],place:'',lat:null,lon:null,trip:x.trip||'',by:who(),photos:[]};
+  if(isNew&&d&&(d.text||d.title)){e={...e,...tidyHub('log',e.id,{...d,photos:[]})};toast('Picked up the entry you hadn\'t saved.')}
+  if(isNew&&!e.trip)e.trip=tripOn(e.date);form={type:'log',isNew,doc:e,parks:[...e.parks],photos:cl(e.photos),added:[],drop:[],lat:e.lat,lon:e.lon,autoTrip:isNew&&!x.trip,autoDate:isNew};
+  $('lt2').textContent=isNew?'New log entry':'Edit log entry';$('l-date').value=e.date;$('l-title').value=e.title;$('l-text').value=e.text;$('l-place').value=e.place;$('l-by').value=e.by;$('l-trip').innerHTML=tripOpts(e.trip);$('l-del').hidden=isNew;$('l-ph').hidden=HOSTED&&!assets;$('l-err').textContent='';chips();gps();shots();$('ldlg').showModal();$('ldlg').scrollTop=0;if(!low.matches)$('l-title').focus();
+}
+const who=()=>user?.displayName?.split(' ')[0]||gget('parks27me')||'',gps=()=>{$('l-gps').textContent=form.lat!==null?'Clear the map pin':'Use where I am now';$('l-pin').textContent=form.lat!==null?`Pinned at ${form.lat.toFixed(3)}, ${form.lon.toFixed(3)}`:''};
+function shots(){$('l-shots').innerHTML=form.photos.map((p,i)=>`<div class="sh1"><span class="ph"><img data-img="thumbs/${p.id}" alt=""></span><input data-cap="${i}" maxlength="200" value="${E(p.cap)}" placeholder="Caption" aria-label="Caption for photo ${i+1}"><button class="bx" type="button" data-unshot="${i}" aria-label="Remove photo ${i+1}">×</button></div>`).join('');hydrate()}
+async function addShots(files){
+  const F0=form,room=40-form.photos.length;let bad=0,i=0;files=[...files];if(files.length>room)$('l-err').textContent='An entry holds up to 40 photos.';
+  for(const f of files.slice(0,room)){$('l-busy').textContent=`Preparing photo ${++i} of ${Math.min(room,files.length)}`;
+    try{const x=await exif(f),{full,small}=await shrink(f);let id='p'+uid()+uid();
+      if(HOSTED){const b=await (await fetch(full)).blob();id='a_'+(await assets.upload(b)).id}
+      else for(const [k,d] of [['thumbs/'+id,small],['photos/'+id,full]]){imgMem.set(k,d);await idb.put('img',k,{d,up:'hold'}).then(()=>k[0]==='p'&&imgMem.delete(k),()=>{})}
+      if(form!==F0){dropImg(id);return}
+      form.photos.push({id,cap:''});form.added.push(id);
+      if(x.date&&form.autoDate&&x.date<=today()){form.autoDate=false;$('l-date').value=x.date;if(form.autoTrip)$('l-trip').innerHTML=tripOpts(tripOn(x.date))}
+      if(x.lat!==undefined){if(form.lat===null){form.lat=x.lat;form.lon=x.lon;gps()}const k=nearPark(x.lat,x.lon);if(k&&!form.parks.includes(k)&&!form.parks.length){form.parks.push(k);chips()}}
+      shots()}catch{bad++}}
+  if(form===F0)$('l-busy').textContent=bad?`${bad===1?'One photo':bad+' photos'} could not be read. Try a JPEG copy.`:'';
+}
+const readEntry=()=>({...form.doc,date:$('l-date').value,title:$('l-title').value.trim(),text:$('l-text').value.trim(),place:$('l-place').value.trim(),by:$('l-by').value.trim(),trip:$('l-trip').value,parks:form.parks,lat:form.lat,lon:form.lon,photos:form.photos});
+async function saveEntry(){
+  const v=readEntry();if(!okDate(v.date)){$('l-err').textContent='Choose a date.';$('l-date').focus();return}if(!v.title&&!v.text&&!v.photos.length&&!v.parks.length&&!v.place){$('l-err').textContent='Add a park, some words or a photo first.';return}
+  if($('l-busy').textContent.startsWith('Preparing')){$('l-err').textContent='Wait for the photos to finish.';return}
+  gset('parks27me',v.by);const f=form;form=null;$('ldlg').close();try{localStorage.removeItem(DR)}catch{}
+  const keep=new Set(v.photos.map(p=>p.id));for(const id of [...f.added,...f.drop])if(!keep.has(id))dropImg(id);
+  for(const id of f.added)if(keep.has(id)&&!asset(id))for(const s of ['thumbs/','photos/']){try{const r=await idb.get('img',s+id);if(r)await idb.put('img',s+id,{d:r.d,up:false})}catch{}}
+  await hubSet('log',v.id,v);toast(f.isNew?'Saved to your log.':'Entry updated.');
+}
+function dropForm(){if(!form)return;const f=form;form=null;for(const id of f.added||[])dropImg(id);if(f.type==='log'&&f.isNew)try{localStorage.removeItem(DR)}catch{}}
+function openPast(t,parks=[]){const isNew=!t;t=t||{id:'t'+uid()+uid(),name:'',start:'',end:'',parks,url:'',note:''};form={type:'past',isNew,doc:t,parks:[...t.parks]};$('tt2').textContent=isNew?'Save a past trip':'Edit past trip';for(const k of ['name','start','end','url','note'])$('t-'+k).value=t[k];$('t-del').hidden=isNew;$('t-err').textContent='';chips();$('tdlg').showModal()}
+function savePast(){const v={...form.doc,parks:form.parks};for(const k of ['name','start','end','url','note'])v[k]=$('t-'+k).value.trim();if(!v.name||!okDate(v.start)){$('t-err').textContent='Give the trip a name and a start date. A rough date is fine.';return}if(v.end&&v.end<v.start){$('t-err').textContent='The end date is before the start date.';return}if(v.url&&!web(v.url)){$('t-err').textContent='The album link should start with https://';return}form=null;loose.clear();$('tdlg').close();hubSet('past',v.id,v);toast(v.name+' saved.')}
+const SF=['kind','name','park','trip','start','end','conf','cost','cancel','url','note'];
+function openStay(s){const isNew=!s,nx=nextUp();s=s||{id:'s'+uid()+uid(),kind:'Lodging',name:'',park:'',trip:nx?.p.id||'',start:'',end:'',conf:'',cost:'',cancel:'',url:'',note:''};form={type:'stay',isNew,doc:s};$('s-kind').innerHTML=KINDS.map(k=>`<option>${k}</option>`).join('');$('s-park').innerHTML='<option value="">None</option>'+Object.values(PARKS).sort((a,b)=>a.n.localeCompare(b.n)).map(p=>`<option value="${p.id}">${E(p.n)}</option>`).join('');$('s-trip').innerHTML=tripOpts(s.trip);for(const k of SF)$('s-'+k).value=s[k]||'';$('st2').textContent=isNew?'Add a reservation':'Edit reservation';$('s-del').hidden=isNew;$('s-err').textContent='';$('sdlg').showModal()}
+function saveStay(){const v={...form.doc};for(const k of SF)v[k]=$('s-'+k).value.trim();if(!v.name||!okDate(v.start)){$('s-err').textContent='Add a name and a start date.';return}if(v.end&&v.end<v.start){$('s-err').textContent='The end date is before the start date.';return}if(v.url&&!web(v.url)){$('s-err').textContent='The link should start with https://';return}form=null;$('sdlg').close();hubSet('stays',v.id,v);toast(v.name+' saved.')}
+function staysHtml(){
+  const d=today(),A=Object.values(HUB.stays).sort((a,b)=>a.start.localeCompare(b.start)),now=A.filter(s=>(s.end||s.start)>=d),old=A.filter(s=>(s.end||s.start)<d),sum=now.reduce((n,s)=>n+s.cost,0);
+  const row=s=>`<div class="sr"><span class="tg">${E(s.kind)}</span><div><b>${E(s.name)}</b><p>${s.end&&s.end!==s.start?dates(toD(s.start),toD(s.end)):longDate(toD(s.start))}${s.park?', '+E(PARKS[s.park].n):''}</p>${s.note?`<p class="m clip">${E(s.note)}</p>`:''}</div><div>${s.conf?`<p>Confirmation <b>${E(s.conf)}</b></p>`:''}${s.cancel?`<p class="${s.cancel>=d&&toD(s.cancel)-toD(d)<8?'hot':'m'}">Cancel by ${md(toD(s.cancel))}</p>`:''}${s.cost?`<p class="m">$${N(s.cost)}</p>`:''}</div><p class="row">${s.url?`<a class="b sm" href="${E(s.url)}" target="_blank" rel="noopener">Open booking</a>`:''}<button class="b sm" data-stay="${s.id}">Edit</button></p></div>`;
+  return `<div class="phead"><h2>Your reservations</h2><button class="b go" data-stay="">Add a reservation</button></div>${now.length?now.map(row).join('')+(sum?`<p class="m" style="margin-top:8px">$${N(sum)} in all</p>`:''):'<p class="m" style="margin-top:8px">Nothing saved yet. Keep lodging, campsites, ferries, flights and rental cars here with their confirmation numbers.</p>'}${old.length?`<details><summary>${pl(old.length,'past reservation')}</summary>${old.map(row).join('')}</details>`:''}`;
+}
+/* ---------- photo viewer ---------- */
+async function openPhoto(v){lb=v;const [id,i]=v.split(':'),e=HUB.log[id],p=e?.photos[+i];if(!p)return;const im=$('pimg');im.removeAttribute('src');im.alt=p.cap;$('pcap').textContent=[p.cap,e.parks.map(k=>PARKS[k].n).join(', '),longDate(toD(e.date))].filter(Boolean).join('. ');$('pprev').hidden=+i<1;$('pnext').hidden=+i>=e.photos.length-1;if(!$('pdlg').open)$('pdlg').showModal();const s=await imgGet('photos/'+p.id)||await imgGet('thumbs/'+p.id);if(lb===v){if(s)im.src=s;else $('pcap').textContent='This photo hasn\'t reached this device yet. Connect and try again.'}}
+const stepPhoto=n=>{const [id,i]=lb.split(':');if(HUB.log[id]?.photos[+i+n])openPhoto(id+':'+(+i+n))};
+
+/* ---------- clicks and fields ---------- */
+const openDlg=()=>document.querySelector('dialog[open]');
+function hubClick(b,D){
+  if(D.newlog!==undefined){openEntry(null,{trip:D.newlog});return true}if(D.newpark){openEntry(null,{park:D.newpark});return true}if(D.entry){openEntry(HUB.log[D.entry]);return true}
+  if(D.photo){openPhoto(D.photo);return true}if(D.stay!==undefined){openStay(HUB.stays[D.stay]);return true}if(D.past!==undefined){openPast(HUB.past[D.past]);return true}
+  if(D.logpark){if(D.logpark[0]==='~'){openEntry(HUB.log[D.logpark.slice(1)]);return true}Object.assign(lf,{q:'',park:D.logpark,trip:'',by:'',from:'',to:'',mode:'list',n:20});go('log');return true}
+  if(D.logtrip){Object.assign(lf,{q:'',park:'',trip:D.logtrip,by:'',from:'',to:'',mode:'list',n:20});go('log');return true}
+  if(D.open){cur=D.open;tr=D.leg!==undefined?+D.leg:plan().trips.length>3?-1:0;sel=null;go('plan');return true}
+  if(D.lm){lf.mode=D.lm;log();return true}if(D.loose){loose.has(D.loose)?loose.delete(D.loose):loose.add(D.loose);render();return true}
+  if(D.unpark){form.parks=form.parks.filter(k=>k!==D.unpark);chips();return true}if(D.unshot){form.drop.push(form.photos.splice(+D.unshot,1)[0].id);shots();return true}if(D.ics){file('national-park-trips.ics',ics());return true}
+  return false;
+}
+const go=v=>{setView(v);render(true);scrollTo(0,0)};
+const HACT={lnew:()=>openEntry(null),lclear:()=>{Object.assign(lf,{q:'',park:'',trip:'',by:'',from:'',to:'',n:20});log()},lmore:()=>{lf.n+=20;logOut()},'l-save':()=>saveEntry(),'l-cancel':()=>{dropForm();$('ldlg').close()},'l-del':()=>sure('Delete this entry?','This removes the entry and its photos for both of you. It can\'t be undone.',()=>{const e=form.doc,ids0=new Set([...e.photos.map(p=>p.id),...form.added]);form=null;$('ldlg').close();ids0.forEach(i=>dropImg(i));hubSet('log',e.id,null);toast('Entry deleted.')}),
+  'l-pick':()=>$('l-file').click(),'l-gps':()=>{if(form.lat!==null){form.lat=form.lon=null;gps();return}if(!navigator.geolocation){$('l-pin').textContent='This browser can\'t share your location.';return}$('l-pin').textContent='Finding you';const f=form;navigator.geolocation.getCurrentPosition(p=>{if(form!==f)return;form.lat=+p.coords.latitude.toFixed(5);form.lon=+p.coords.longitude.toFixed(5);const k=nearPark(form.lat,form.lon);if(k&&!form.parks.length){form.parks.push(k);chips()}gps()},()=>{if(form===f)$('l-pin').textContent='Your location isn\'t available. Allow it in the browser, or type a place.'},{enableHighAccuracy:true,timeout:20000})},
+  pastnew:()=>openPast(null),mkpast:()=>openPast(null,[...loose]),'t-save':()=>savePast(),'t-cancel':()=>{form=null;$('tdlg').close()},'t-del':()=>sure('Delete '+(form?.doc.name||'this trip')+'?','Its log entries stay in your log.',()=>{const t=form.doc;form=null;$('tdlg').close();hubSet('past',t.id,null);toast('Past trip deleted.')}),
+  's-save':()=>saveStay(),'s-cancelb':()=>{form=null;$('sdlg').close()},'s-del':()=>sure('Delete this reservation?','This only removes it from this site. It doesn\'t cancel the booking.',()=>{const s=form.doc;form=null;$('sdlg').close();hubSet('stays',s.id,null);toast('Reservation deleted.')}),
+  pprev:()=>stepPhoto(-1),pnext:()=>stepPhoto(1),px:()=>$('pdlg').close(),alre:()=>{alerts(true);$('alre').textContent='Checking'},qyes:()=>{$('qdlg').close();sure.f?.()},qno:()=>$('qdlg').close()};
+function sure(t,p,f){sure.f=f;$('qt').textContent=t;$('qp').textContent=p;$('qdlg').showModal()}
+function hubChange(x){
+  const i=x.id,v=x.value,D=x.dataset;
+  if(D.pnote){hubSet('parks',D.pnote,{id:D.pnote,note:v.trim()});return true}
+  if(D.status){const p=P[D.status];if(v==='done'&&planSpan(p)[1]>=tday()){toast('This trip hasn\'t ended yet. Mark it done afterward.');render();return true}const c=cur;cur=D.status;commit(q=>{q.status=v});if(v!=='next')cur=c;render();toast(v==='next'?p.name+' is now upcoming.':v==='done'?p.name+' is done. Its parks now count as visited.':p.name+' is back to being an idea.',true);return true}
+  if(i==='l-add'||i==='t-add'){if(v){form.parks.push(v);chips()}return true}
+  if(i==='l-date'){form.autoDate=false;if(form.autoTrip&&okDate(v))$('l-trip').innerHTML=tripOpts(tripOn(v));return true}
+  if(i==='l-trip'){form.autoTrip=false;return true}if(i==='bktrip'){cur=v;bookings.set=true;render();return true}
+  if(/^lf-/.test(i)){lf[i.slice(3)]=v;lf.n=20;i==='lf-q'?logOut():log();return true}
+  if(i==='npskey'){const k=v.trim();if(k&&!/^[\w-]{10,80}$/.test(k)){toast('That doesn\'t look like a Park Service key.');return true}SET.nps=k;save('settings');render();if(k){toast('Key saved. Checking for alerts.');alerts(true)}return true}
+  return /^[lts]-/.test(i)||D.cap!==undefined;
+}
+function hubInit(){
+  $('lf-q').addEventListener('input',e=>{lf.q=e.target.value;lf.n=20;logOut()});$('pq').addEventListener('input',()=>{parks()});
+  $('l-file').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)addShots(f)});
+  $('ldlg').addEventListener('input',e=>{if(e.target.dataset.cap!==undefined)form.photos[+e.target.dataset.cap].cap=e.target.value;if(form?.isNew){const v=readEntry();v.photos=[];try{localStorage.setItem(DR,JSON.stringify(v))}catch{}}});
+  for(const d of ['ldlg','tdlg','sdlg'])$(d).addEventListener('cancel',e=>{if(e.target!==$(d))return;e.preventDefault();$(d[0]+'-err').textContent='Save or cancel this first.'});
+  $('pdlg').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')stepPhoto(-1);if(e.key==='ArrowRight')stepPhoto(1)});
+  if(HOSTED)claude.use('assets').then(a=>assets=a).catch(()=>{});new ResizeObserver(()=>{if(view==='home')home();else if(view==='log'&&lf.mode==='map')logOut()}).observe($('pmap').parentElement);
+  addEventListener('online',()=>{hubPush();alerts()});hubLoad();
+}

@@ -6,7 +6,7 @@ try{const v=JSON.parse(localStorage.getItem(LI)||'null');if(v){Object.assign(idq
 const goodMonths=(s,c='3')=>{const m=[...s].map((x,i)=>x===c?i:-1).filter(i=>i>=0);if(!m.length)return c==='3'?goodMonths(s,'2'):'';if(m.length===12)return 'All year';const h=new Set(m),out=[],nm=i=>F(toD('2027-'+String(i%12+1).padStart(2,'0')+'-01'),{month:'short'});for(const i of m)if(!h.has((i+11)%12)){let e=i;while(h.has((e+1)%12))e++;out.push(e===i?nm(i):nm(i)+' to '+nm(e))}return out.join(', ')};
 const ideaSchema=()=>({type:'object',additionalProperties:false,required:['ideas'],properties:{ideas:{type:'array',items:{type:'object',additionalProperties:false,required:['name','summary','why','start','fly','stops','tips'],properties:{name:{type:'string'},summary:{type:'string'},why:{type:'string'},start:{type:'string'},fly:{type:'boolean'},stops:{type:'array',items:{type:'object',additionalProperties:false,required:['park','days','plan'],properties:{park:{type:'string',enum:ids},days:{type:'integer'},plan:{type:'string'}}}},tips:{type:'array',items:{type:'string'}}}}}}});
 function ideaPrompt(paste){
-  const up=nextUp(),busy=new Set(plans().filter(p=>p.status==='next').flatMap(p=>p.trips.flatMap(t=>t.stops.map(s=>s.id)))),row=k=>`${k} | ${PARKS[k].n} | ${PARKS[k].lat}, ${PARKS[k].lon} | best: ${goodMonths(PARKS[k].s)}${INFO[k].p.some(x=>x.need)?' | needs a ticket or ferry booked ahead':''}${isSeen(k)?' | VISITED':''}${busy.has(k)?' | already on an upcoming trip':''}`;
+  const up=nextUp(),busy=new Set(plans().filter(p=>p.status==='next').flatMap(p=>p.trips.flatMap(t=>t.stops.map(s=>s.id)))),row=k=>`${k} | ${PARKS[k].n} | ${PARKS[k].lat}, ${PARKS[k].lon} | best: ${goodMonths(PARKS[k].s)}${INFO[k].p.some(x=>x.need)?' | needs a ticket or ferry booked ahead':''}${isSeen(k)?' | VISITED':''}${busy.has(k)?' | already on a committed trip':''}`;
   return `Suggest exactly 3 different national park trips for two adults who live in Indianapolis, Indiana. Today is ${today()}.
 
 What they asked for:
@@ -24,7 +24,7 @@ Rules:
 - Use only the park codes in the list below. Put stops in a sensible driving order.
 - Choose dates when every park on the trip is in a good season.
 - Leave enough days for the driving to and from home. Prefer fewer parks with time to enjoy them over many rushed stops.
-- Skip parks already on an upcoming trip unless they ask for them.
+- Skip parks already on a committed trip unless they ask for them.
 - "summary" is one or two plain sentences. "why" says why this fits their request and dates. "plan" is one sentence on what to do at that stop. "tips" holds 1 to 3 short, practical tips.
 - Do not state mileage, prices, or booking dates, because the planner works those out. Do not invent closures or events.
 

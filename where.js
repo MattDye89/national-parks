@@ -60,19 +60,20 @@ async function fillPlaces(){
   await flushP();wbusy=false;wnow=null;geoUI();if(n>1)toast(`Updated the park and place on ${pl(n,'photo')}.`);
 }
 /* ---------- photos whose location wasn't kept ---------- */
-// The site stores a smaller copy without the camera details. Choosing the same photos again lets it read the location and match each one by its looks.
-const lost=()=>Object.values(HUB.pics).filter(e=>e.lat===null);
-function geoUI(){const q=$('geo');if(!q)return;const n=lost().length;q.hidden=!wnow&&!n&&!geoUI.msg;$('geot').textContent=wnow?`Finding where photo ${wnow.i} of ${wnow.n} was taken.`:geoUI.msg||`${pl(n,'photo')} ${n===1?'has':'have'} no location saved. Choose the same ${n===1?'photo':'photos'} from your phone again and the site will read where ${n===1?'it was':'they were'} taken. Nothing is added twice.`;$('geob').hidden=!!wnow||!n;$('geob').disabled=!!geoUI.on}
+// Photos added before locations were required. They can all be deleted at once, or kept.
+const lost=()=>Object.values(HUB.pics).filter(e=>e.lat===null&&!e.nl);
+function geoUI(){const q=$('geo');if(!q)return;const n=lost().length;q.hidden=!wnow&&!n;$('geoa').hidden=!!wnow||!n;$('geot').textContent=wnow?`Finding where photo ${wnow.i} of ${wnow.n} was taken.`:`${pl(n,'photo')} ${n===1?'was':'were'} saved without a location.`}
 const look=im=>{const c=document.createElement('canvas');c.width=9;c.height=8;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(im,0,0,9,8);const d=x.getImageData(0,0,9,8).data,g=i=>d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11,h=[];for(let y=0;y<8;y++)for(let k=0;k<8;k++)h.push(g(y*9+k)-g(y*9+k+1));return {h,r:im.naturalWidth/im.naturalHeight,c:[0,1,2].map(k=>{let s=0;for(let i=0;i<72;i++)s+=d[i*4+k];return s/72})}};
 const likeness=(a,b)=>Math.abs(a.r-b.r)>.06?99:a.h.reduce((n,x,i)=>n+(x*b.h[i]<0&&Math.min(Math.abs(x),Math.abs(b.h[i]))>3||Math.abs(x-b.h[i])>24?1:0),0)+Math.max(...a.c.map((x,i)=>Math.abs(x-b.c[i])))/6;
 const loadIm=async u=>{const im=new Image();im.src=u;await im.decode();return im};
-async function rematch(files){
-  geoUI.on=true;let i=0,hit=0,nogps=0,miss=0;const C=[];geoUI.msg='Looking at the photos on the site.';geoUI();
-  for(const x of allPics()){if(HUB.pics[x.e.id]&&x.e.lat!==null)continue;try{const s=await imgGet('thumbs/'+x.p.id);if(s)C.push({...x,id:x.e.id,l:look(await loadIm(s))})}catch{}}
-  for(const f of files){geoUI.msg=`Checking photo ${++i} of ${files.length}.`;geoUI();
-    try{const g=await exif(f);if(g.lat===undefined){nogps++;continue}const u=URL.createObjectURL(f);let l;try{l=look(await loadIm(u))}finally{URL.revokeObjectURL(u)}
-      const b=C.filter(c=>!c.used).map(c=>[likeness(l,c.l),c]).sort((a,b)=>a[0]-b[0])[0];if(!b||b[0]>11){miss++;continue}b[1].used=true;hit++;const id=b[1].id;
-      if(HUB.pics[id])await hubSet('pics',id,{...HUB.pics[id],lat:g.lat,lon:g.lon,...(g.date?{date:g.date}:{})});
-      else{const w=await whereIs(g.lat,g.lon),v=HUB.log[id];if(v)await hubSet('log',id,{...v,places:uniq([...v.places,...[w.also,w.place].filter(p=>p&&p.c!=='town')]),parks:w.park&&!v.parks.includes(w.park)?[...v.parks,w.park]:v.parks})}}catch{miss++}}
-  geoUI.on=false;geoUI.msg=[hit?`Found the location for ${pl(hit,'photo')}.`:'',nogps?`${pl(nogps,'photo')} had no location to read. When you choose photos, tap Options and turn on Location.`:'',miss?`${pl(miss,'photo')} didn't match anything on the site, so nothing was added.`:''].filter(Boolean).join(' ');geoUI();await fillPlaces();
+// Swaps the small copies saved by older versions for sharper ones. Each chosen photo is matched to one on the site by how it looks.
+async function sharpen(files){
+  if(sharpen.on)return;sharpen.on=true;$('shrb').disabled=true;const say=t=>$('shrt').textContent=t;let i=0,hit=0,miss=0,same0=0,sh=0;const C=[];say('Looking at the photos on the site.');
+  for(const x of allPics())try{const s=await imgGet('thumbs/'+x.p.id);if(s)C.push({id:x.e.id,pid:x.p.id,l:look(await loadIm(s))})}catch{}
+  for(const f of files){say(`Photo ${++i} of ${files.length}.`);
+    try{const g=await exif(f);if(await fromShared(f,g)){sh++;continue}const u=URL.createObjectURL(f);let l;try{l=look(await loadIm(u))}finally{URL.revokeObjectURL(u)}
+      const b=C.filter(c=>!c.used).map(c=>[likeness(l,c.l),c]).sort((a,b)=>a[0]-b[0])[0];if(!b||b[0]>11){miss++;continue}const c=b[1],c0=HUB.pics[c.id]?'pics':'log';c.used=true;
+      const old=await imgGet('photos/'+c.pid),wide=async s=>{const m=await loadIm(s);return Math.max(m.naturalWidth,m.naturalHeight)},w0=old?await wide(old):0,id=await stash(f),w1=await wide(await imgGet('photos/'+id));if(w1<w0*1.1){dropImg(id);same0++;continue}
+      const v=HUB[c0][c.id];if(!v){dropImg(id);continue}await keepImgs([id]);await hubSet(c0,c.id,{...v,...(c0==='pics'&&v.lat===null&&g.lat!==undefined?{lat:+g.lat.toFixed(5),lon:+g.lon.toFixed(5),geo:0}:{}),photos:v.photos.map(p=>p.id===c.pid?{...p,id}:p)});dropImg(c.pid);hit++}catch{miss++}}
+  sharpen.on=false;$('shrb').disabled=false;say([hit?`${pl(hit,'photo')} ${hit===1?'is':'are'} sharper now.`:'',same0?`${pl(same0,'photo')} ${same0===1?'was':'were'} already as sharp as the one you chose.`:'',sh?sharedSay(sh):'',miss?`${pl(miss,'photo')} didn't match anything on the site.`:''].filter(Boolean).join(' '));fillPlaces();
 }

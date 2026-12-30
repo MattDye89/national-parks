@@ -12,8 +12,8 @@ function fMark(s,W){
 function fClip(s,W){const T=plainTxt(s);let i=-1;if(T.length===s.length)for(const w of W){const j=fAt(T,w);if(j>=0&&(i<0||j<i))i=j}if(i<0)i=0;const a=i<50?0:s.indexOf(' ',i-45)+1,b=s.length<=a+170?s.length:Math.max(a+60,s.lastIndexOf(' ',a+170));return (a?'… ':'')+fMark(s.slice(a,b).replace(/\s/g,' '),W)+(b<s.length?' …':'')}
 function searchAll(q){
   const W=terms(q);if(!W.length)return null;const pn=a=>a.map(k=>PARKS[k].n).join(' '),tn=e=>tripName(homeOf(e)||'');
-  const log=entries().map(e=>{const t=fHit(e.title,W)?3:fHit(e.text,W)?2:fHit([e.title,e.text,e.place,pn(e.parks),tn(e),...e.places.map(p=>p.n)].join(' '),W)?1:0;return t&&{e,t}}).filter(Boolean).sort((a,b)=>b.t-a.t||b.e.date.localeCompare(a.e.date));
-  const pm=new Map();for(const e of entries())for(const p of e.places)if(fHit(p.n+' '+KIND[p.c][1],W)){const k=flat(p.n);pm.has(k)?pm.get(k).L.push(e):pm.set(k,{p,L:[e]})}
+  const log=story().map(e=>{const t=fHit(e.title,W)?3:fHit(e.text,W)?2:fHit([e.title,e.text,e.place,pn(e.parks),tn(e),...e.places.map(p=>p.n)].join(' '),W)?1:0;return t&&{e,t}}).filter(Boolean).sort((a,b)=>b.t-a.t||b.e.date.localeCompare(a.e.date));
+  const pm=new Map();for(const e of story())for(const p of e.places)if(fHit(p.n+' '+KIND[p.c][1],W)){const k=flat(p.n);pm.has(k)?pm.get(k).L.push(e):pm.set(k,{p,L:[e]})}
   const score=n=>fHit(n,W)?plainTxt(n).startsWith(W[0])?0:1:2,place=[...pm.values()].sort((a,b)=>score(a.p.n)-score(b.p.n)||a.p.n.localeCompare(b.p.n));
   const hike=treks().filter(h=>fHit([h.n,h.note,h.park?PARKS[h.park].n:''].join(' '),W)).sort((a,b)=>score(a.n)-score(b.n)||(b.date||'').localeCompare(a.date||''));
   const photo=allPics().filter(({e,p})=>fHit([p.cap,HUB.pics[e.id]?[e.place,...e.places.map(x=>x.n),pn(e.parks)].join(' '):''].join(' '),W));
@@ -47,8 +47,8 @@ function srchClick(D){
   const [t,id,...r]=D.fgo.split(':'),W=terms($('fq').value);$('fnd').close();
   if(t==='park'){info=id;filt='all';$('pq').value='';go('parks');$('more')?.scrollIntoView({block:'start'})}
   else if(t==='trip'){if(taken().includes(id))openTrip(id);else{cur=id;go(plan().trips[0].stops.length?'days':'plan')}}
-  else if(t==='log'){const e=HUB.log[id],h=homeOf(e);if(!h){openEntry(e);return true}openTrip(h,id);srchShow(id,W);if(r.length){const n=r.join(':');setTimeout(()=>[...document.querySelectorAll(`#day-${id} [data-spot]`)].find(x=>x.dataset.spot===n)?.click(),400)}}
-  else if(t==='hike'){const h=HUB.hikes[id],e=h.date&&entries().find(e=>e.date===h.date);if(e&&homeOf(e))openTrip(homeOf(e),e.id);else if(tripOf(h.trip)&&taken().includes(h.trip))openTrip(h.trip);else openTrek(h)}
+  else if(t==='log'){const e=logBy(id),h=homeOf(e);if(!h){e.virt?openVirt(e.id):openEntry(e);return true}openTrip(h,id);srchShow(id,W);if(r.length){const n=r.join(':');setTimeout(()=>[...document.querySelectorAll(`#day-${id} [data-spot]`)].find(x=>x.dataset.spot===n)?.click(),400)}}
+  else if(t==='hike'){const h=treks().find(h=>h.id===id),e=h.date&&story().find(e=>e.date===h.date);if(e&&homeOf(e))openTrip(homeOf(e),e.id);else if(tripOf(h.trip)&&taken().includes(h.trip))openTrip(h.trip);else openTrek(h)}
   return true;
 }
 const FDACT={find:()=>srchOpen(),fndx:()=>$('fnd').close()};

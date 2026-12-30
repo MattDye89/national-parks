@@ -13,7 +13,7 @@ async function parkPics(k){
   if(ok&&out.length){GLK[id]={t:Date.now(),L:out};try{localStorage.setItem(GLC,JSON.stringify(GLK))}catch{}}return out;
 }
 const ownLabel=(e,p)=>p.cap||e.places[0]?.n||e.place||e.title||'Our photo';
-const ownShots=k=>allPics().filter(x=>x.e.parks.includes(k)).map(x=>{const e=picDoc(x.e.id),p=e.photos[+x.k.split(':')[1]];return {id:p.id,t:ownLabel(e,p),d:'',c:`${longDate(toD(e.date))}${e.by?', by '+e.by:''}`}});
+const ownShots=k=>allPics().filter(x=>x.e.parks.includes(k)).map(x=>{const e=picDoc(x.e.id),p=e.photos[+x.k.split(':')[1]];return {id:p.id,k:x.k,t:ownLabel(e,p),d:'',c:`${longDate(toD(e.date))}${e.by?', by '+e.by:''}`}});
 const shotImg=(x,big)=>x.id?`<img data-img="${big?'photos':'thumbs'}/${x.id}"${big?'':` data-full="photos/${x.id}"`} alt="${E(x.t)}">`:`<img src="${E(x.u)}" alt="${E(x.t)}" loading="lazy" referrerpolicy="no-referrer">`;
 const parkGal=k=>`<div class="pcar" id="pcar" data-gk="${k}"><div class="pct" id="pct" tabindex="0" role="group" aria-label="Photos of ${E(PARKS[k].n)}"></div><p class="row pcb" id="pcb" hidden><button class="b sm" data-gs="-1" aria-label="Previous photo">‹</button><span class="m" id="pcn"></span><button class="b sm" data-gs="1" aria-label="Next photo">›</button></p></div>`;
 function galFill(k){
@@ -26,15 +26,34 @@ const galCount=()=>{const n=galFill.L?.length||0,el=$('pct');if($('pcn')&&el)$('
 function galMount(k){galFill(k);if(HOSTED||GLK[k+(SET.nps?'+':'')]||gwant.has(k))return;gwant.add(k);galFill(k);parkPics(k).catch(()=>[]).then(()=>{gwant.delete(k);galFill(k)})}
 
 /* ---------- the large view ---------- */
+// The photo fills the screen, over a soft blur of itself. Only the pictures around the one you're on are kept loaded.
 function galOpen(L,i){
-  GV={L,i};$('vtrack').innerHTML=L.map(x=>`<figure>${shotImg(x,true)}<figcaption><b>${E(x.t)}</b>${x.d&&x.d!==x.t?`<span>${E(x.d)}</span>`:''}<small>${x.f?`<a href="https://en.wikipedia.org/wiki/File:${encodeURIComponent(x.f)}" target="_blank" rel="noopener">Photo: Wikipedia</a>`:E(x.c)}</small></figcaption></figure>`).join('');
-  $('vdlg').showModal();const t=$('vtrack');t.style.scrollBehavior='auto';t.scrollLeft=i*t.clientWidth;t.style.scrollBehavior='';galSay();hydrate();t.focus();
+  GV={L,i,on:new Set()};$('vtrack').innerHTML=L.map((x,n)=>`<figure data-vi="${n}"></figure>`).join('');$('vdlg').classList.remove('bare');if(!$('vdlg').open)$('vdlg').showModal();
+  const t=$('vtrack');t.style.scrollBehavior='auto';t.scrollLeft=i*t.clientWidth;t.style.scrollBehavior='';galSay(i);t.focus({preventScroll:true});
 }
-const galNow=()=>{const t=$('vtrack');return Math.round(t.scrollLeft/Math.max(1,t.clientWidth))},galSay=()=>{if(!GV)return;const i=galNow();$('vn').textContent=`${i+1} of ${GV.L.length}`;$('vp').disabled=i<1;$('vx1').disabled=i>=GV.L.length-1;$('vp').hidden=$('vx1').hidden=GV.L.length<2};
-const galGo=d=>{const t=$('vtrack');t.scrollTo({left:Math.max(0,galNow()+d)*t.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
-function galInit(){$('vtrack').addEventListener('scroll',galSay);$('vdlg').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();galGo(1)}else if(e.key==='ArrowLeft'){e.preventDefault();galGo(-1)}});$('vdlg').addEventListener('close',()=>{GV=null;$('vtrack').innerHTML=''});addEventListener('resize',()=>{if(GV){const t=$('vtrack'),i=Math.min(GV.L.length-1,galNow());t.scrollLeft=i*t.clientWidth}})}
+function galLoad(i){
+  const F=$('vtrack').children;for(const n of [...GV.on])if(Math.abs(n-i)>2){GV.on.delete(n);F[n].innerHTML=''}
+  for(let n=Math.max(0,i-2);n<=Math.min(GV.L.length-1,i+2);n++){if(GV.on.has(n))continue;GV.on.add(n);const x=GV.L[n],f=F[n],G=GV;f.innerHTML=`<img class="vbg" alt="" aria-hidden="true"><img class="vim" alt="${E(x.t)}" referrerpolicy="no-referrer">`;const [bg,im]=f.children,now=()=>GV===G&&im.isConnected;
+    if(!x.id){im.src=bg.src=x.u;continue}
+    imgGet('thumbs/'+x.id).then(s=>{if(!s||!now())return;bg.src=s;if(!im.src){im.src=s;f.classList.add('soft')}});
+    imgGet('photos/'+x.id).then(async s=>{if(!now())return;if(!s){f.classList.add('low');if(GV&&galNow()===n)galSay(n);return}const pre=new Image();pre.src=s;try{await pre.decode()}catch{}if(!now())return;im.src=s;f.classList.remove('soft')})}
+}
+const galNow=()=>{const t=$('vtrack');return Math.max(0,Math.min((GV?.L.length||1)-1,Math.round(t.scrollLeft/Math.max(1,t.clientWidth))))};
+function galSay(at){
+  if(!GV)return;const i=typeof at==='number'?at:galNow(),x=GV.L[i];if(!x)return;GV.i=i;galLoad(i);const low=$('vtrack').children[i].classList.contains('low');
+  $('vcap').innerHTML=`<b>${E(x.t)}</b>${x.d&&x.d!==x.t?`<span>${E(x.d)}</span>`:''}<small>${x.f?`<a href="https://en.wikipedia.org/wiki/File:${encodeURIComponent(x.f)}" target="_blank" rel="noopener">Photo: Wikipedia</a>`:E(x.c)}${low?' The full-size copy hasn\'t reached this device yet.':''}</small>`;
+  $('vn').textContent=`${i+1} of ${GV.L.length}`;$('vn').hidden=GV.L.length<2;$('vp').hidden=i<1;$('vx1').hidden=i>=GV.L.length-1;$('vedit').hidden=!x.k;$('vedit').textContent=x.k&&HUB.log[x.k.split(':')[0]]?'Open entry':'Edit';
+}
+const galGo=d=>{const t=$('vtrack');t.scrollTo({left:Math.max(0,Math.min(GV.L.length-1,galNow()+d))*t.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+function galInit(){
+  const t=$('vtrack'),d=$('vdlg');t.addEventListener('scroll',()=>{if(GV&&galNow()!==GV.i)galSay()},{passive:true});
+  d.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();galGo(1)}else if(e.key==='ArrowLeft'){e.preventDefault();galGo(-1)}});
+  d.addEventListener('close',()=>{GV=null;t.innerHTML=''});
+  t.addEventListener('click',()=>d.classList.toggle('bare'));   // press the photo to hide the words, press again to bring them back
+  addEventListener('resize',()=>{if(GV)t.scrollLeft=GV.i*t.clientWidth});
+}
 function galClick(b,D){
   if(D.gv!==undefined){galOpen(galFill.L,+D.gv);return true}if(D.gs){$('pct').scrollBy({left:+D.gs*galStep(),behavior:'smooth'});return true}
   if(D.sgv!==undefined){const s=sgL[+D.sgv],L=sgShots(s);if(L.length)galOpen(L,0);return true}return false;
 }
-const GVACT={vp:()=>galGo(-1),vx1:()=>galGo(1),vclose:()=>$('vdlg').close()};
+const GVACT={vp:()=>galGo(-1),vx1:()=>galGo(1),vclose:()=>$('vdlg').close(),vedit:()=>{const id=GV?.L[GV.i]?.k?.split(':')[0];if(!id)return;$('vdlg').close();if($('fnd').open)$('fnd').close();HUB.pics[id]?openPics(HUB.pics[id]):openEntry(HUB.log[id])}};

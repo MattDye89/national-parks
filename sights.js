@@ -3,7 +3,7 @@
 const SGK=['state','hist','beach','poi','hike','tour'],SGC='parks27sights',sgf={k:'',q:''};let SGI={};try{SGI=JSON.parse(localStorage.getItem(SGC)||'{}')||{}}catch{}
 for(const k in SGI)if(!SGI[k]?.t||Date.now()-SGI[k].t>(SGI[k].u?120:14)*864e5)delete SGI[k];
 function sightList(){
-  const by=new Map(),all=[...entries().map(e=>[e,1]),...Object.values(HUB.pics).map(e=>[e,0])];
+  const by=new Map(),all=[...story().map(e=>[e,1]),...Object.values(HUB.pics).map(e=>[e,0])];
   for(const [e,log] of all)for(const p of e.places){if(!SGK.includes(p.c)||PARKS_BY.has(flat(p.n.replace(/ National Park$/i,''))))continue;const k=flat(p.n);let L=by.get(k);if(!L)by.set(k,L=[]);
     let s=L.find(s=>s.lat===null||p.lat===null||crow(s,p)<6);if(!s){s={n:p.n,c:p.c,lat:p.lat,lon:p.lon,seen:[],own:[],day:[]};L.push(s)}if(s.lat===null&&p.lat!==null){s.lat=p.lat;s.lon=p.lon}
     if(!s.seen.some(x=>x.d===e.date))s.seen.push({d:e.date,id:log?e.id:''});else if(log){const x=s.seen.find(x=>x.d===e.date);x.id=x.id||e.id}

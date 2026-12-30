@@ -15,10 +15,6 @@ function parkHikes(id){
   return `<div class="w hk"><div class="phead"><h3>Hikes</h3><button class="b sm go" data-did="${id}|">Add a hike we did</button></div>${mine.length?`<div class="trks"><p class="trh">You've done ${trekSum(mine)}</p>${mine.map(h=>trekRow(h,true)).join('')}</div>`:''}<h4>Well-known hikes</h4><ul>${known}</ul><p style="margin-top:8px"><a class="buy" href="${ATURL(id)}" target="_blank" rel="noopener">Top trails on AllTrails</a></p></div>`;
 }
 
-/* ---------- the hikes list in the travel log ---------- */
-function trekFound(){const n=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036fʻʼ'’]/g,''),w=n(lf.q).split(/[\s,]+/).filter(Boolean);return treks().filter(h=>(!lf.park||h.park===lf.park)&&(!lf.trip||ofTrip(h,lf.trip))&&(!lf.by||h.by===lf.by)&&(!lf.from||h.date>=lf.from)&&(!lf.to||h.date&&h.date<=lf.to)&&w.every(x=>n([h.n,h.note,PARKS[h.park]?.n||'',h.date&&longDate(toD(h.date))].join(' ')).includes(x)))}
-function trekList(){const L=trekFound(),on=lf.q||lf.park||lf.trip||lf.by||lf.from||lf.to;if(lf.trip)L.reverse();return `<div class="phead"><h3 class="ty">${L.length?trekSum(L):'Hikes'}</h3><button class="b go" data-did="${lf.park}|">Add a hike</button></div>${L.length?`<div class="hc trks">${L.map(h=>trekRow(h,true)).join('')}</div>`:`<p>${on?'No hikes match. Clear a filter or try another word.':'No hikes saved yet. Add one here, on a park\'s page or in a log entry.'}</p>`}`}
-
 /* ---------- the form ---------- */
 let hf=null;
 function openTrek(h,x={}){
@@ -34,7 +30,7 @@ function saveTrek(){
 function formTreks(){const d=$('l-date').value,L=okDate(d)?dayTreks(d):[];$('l-treks').innerHTML=L.map(h=>trekRow(h)).join('')}
 function trekClick(D){
   if(D.trek){openTrek(HUB.hikes[D.trek]);return true}
-  if(D.did!==undefined){const i=D.did.indexOf('|'),k=D.did.slice(0,i),n=D.did.slice(i+1),nx=visits(k)[0];openTrek(null,{park:PARKS[k]?k:'',n,...(k&&nx?{date:iso(nx.d)}:{})});return true}
+  if(D.did!==undefined){const i=D.did.indexOf('|'),k=D.did.slice(0,i),n=D.did.slice(i+1),nx=visits(k)[0];openTrek(null,{...(!k&&view==='trip'?{trip:tv,date:nextDay(tv)}:{}),park:PARKS[k]?k:'',n,...(k&&nx?{date:iso(nx.d)}:{})});return true}
   if(D.lkhike!==undefined){openTrek(null,{date:okDate($('l-date').value)?$('l-date').value:today(),park:form.parks[0]||'',trip:$('l-trip').value});return true}
   if(D.join){sure('Combine these trips?',`Everything from ${HUB.past[D.join]?.name||'the other trip'} moves into this one, and the extra copy goes away. Nothing in your log is deleted.`,()=>joinTrips(tv,D.join),'Combine');return true}
   return false;

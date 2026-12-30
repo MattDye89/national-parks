@@ -8,42 +8,58 @@ function photosView(){
   sel('gf-park',gf.park,[...new Set(all.flatMap(x=>x.e.parks))].sort((a,b)=>PARKS[a].n.localeCompare(PARKS[b].n)).map(k=>[k,PARKS[k].n]).concat([...new Set(all.filter(x=>HUB.pics[x.e.id]).flatMap(x=>x.e.places.map(p=>p.n)))].sort().map(n=>['@'+n,n]),all.some(x=>!x.e.parks.length)?[['-','Not in a national park']]:[]),'Everywhere');
   sel('gf-trip',gf.trip,[...new Set(all.map(x=>x.e.trip))].filter(tripName).map(k=>[k,tripName(k)]),'All trips');sel('gf-by',gf.by,[...new Set(all.map(x=>x.e.by))].filter(Boolean).sort().map(k=>[k,k]),'Everyone');
   $('gfs').hidden=!all.length;$('gcount').textContent=all.length?L.length===all.length?pl(all.length,'photo'):`${L.length} of ${pl(all.length,'photo')}`:'';$('padd').hidden=HOSTED&&!assets;
-  if(!all.length){$('geo').hidden=true;$('gal').innerHTML='<div class="empty"><h3>Start your album</h3><p>Add photos from your phone or computer and tag the park. The date fills in by itself when the photo has one, and the park does too when the photo kept its location.</p></div>';return}
+  if(!all.length){$('geo').hidden=true;$('gal').innerHTML='<div class="empty"><h3>Start your album</h3><p>Add photos from your phone or computer and put them on a trip. The date, trip and national park fill in by themselves when the photo kept its date and location.</p></div>';return}
   let h='',m='';for(const x of L.slice(0,gf.n)){const t=F(toD(x.e.date),{month:'long',year:'numeric'});if(t!==m){h+=`${m?'</div>':''}<h3 class="sh">${t}</h3><div class="gal">`;m=t}
     h+=`<button class="ph gp" data-photo="${x.k}" aria-label="Open photo${E(x.p.cap?': '+x.p.cap:'')}"><img data-img="thumbs/${x.p.id}" alt="${E(x.p.cap)}"><span>${E([x.e.place.split(', ')[0]||x.e.places[0]?.n,x.e.parks.map(k=>PARKS[k].n).join(', ')].filter(Boolean).join(', ')||'No place yet')}</span></button>`}
   geoUI();$('gal').innerHTML=(h?h+'</div>':'<p>No photos match. Choose a different park, trip or person.</p>')+(L.length>gf.n?'<p style="margin-top:14px"><button class="b" id="gmore">Show more</button></p>':'');hydrate();
 }
 /* adding and tagging */
 const parkOpts=(v,first)=>`<option value="">${first}</option>`+Object.values(PARKS).sort((a,b)=>a.n.localeCompare(b.n)).map(p=>`<option value="${p.id}"${p.id===v?' selected':''}>${E(p.n)}</option>`).join('');
+// Each photo gets a trip, picked from its date. Its park comes from the location stored in the photo.
+const parkSay=p=>p.lat===null||p.lat===undefined?'No location in this photo':p.park?PARKS[p.park].n+' National Park, from its location':'Not in a national park, from its location';
 function openPics(doc){
-  if(HOSTED&&!assets)return;form={type:'pics',isNew:!doc,items:doc?[{id:doc.photos[0].id,place:doc.place,places:doc.places,park:doc.parks[0]||'',rest:doc.parks.slice(1),date:doc.date,cap:doc.photos[0].cap,lat:doc.lat,lon:doc.lon}]:[],doc,added:[]};
-  $('gt2').textContent=doc?'Edit photo':'Add photos';$('g-all').hidden=$('g-more').hidden=!!doc;$('g-del').hidden=!doc;$('g-park').innerHTML=parkOpts('','Choose a park');$('g-trip').innerHTML=tripOpts(doc?.trip||'');$('g-by').value=doc?doc.by:who();$('g-err').textContent=$('g-busy').textContent='';picRows();$('gdlg2').showModal();
+  if(HOSTED&&!assets)return;form={type:'pics',isNew:!doc,items:doc?[{k:'e',id:doc.photos[0].id,place:doc.place,places:doc.places,park:doc.parks[0]||'',rest:doc.parks.slice(1),date:doc.date,cap:doc.photos[0].cap,lat:doc.lat,lon:doc.lon,trip:doc.trip}]:[],doc,added:[]};
+  $('gt2').textContent=doc?'Edit photo':'Add photos';$('g-more').hidden=!!doc;$('g-del').hidden=!doc;$('g-trip').innerHTML='<option value="">Choose a trip</option>'+tripOpts('').replace(/^<option value="">No trip<\/option>/,'');$('g-by').value=doc?doc.by:who();$('g-err').textContent=$('g-busy').textContent='';$('g-rows').innerHTML=doc?picRow(form.items[0]):'';picBar();hydrate();$('gdlg2').showModal();
 }
-function picRows(){
-  $('g-rows').innerHTML=form.items.map((p,i)=>`<div class="gr"><span class="ph"><img data-img="thumbs/${p.id}" alt=""></span><div><label>Park<select data-gp="${i}">${parkOpts(p.park,'Not in a national park')}</select></label><label>Date<input type="date" min="1950-01-01" data-gd="${i}" value="${p.date}"></label><label class="w">Place<input data-gl="${i}" maxlength="120" value="${E(p.place||'')}" placeholder="${p.busy?'Finding where this was taken':''}"></label><label class="w">Caption<input data-gc="${i}" maxlength="200" value="${E(p.cap)}"></label></div>${form.doc?'':`<button class="bx" type="button" data-gx="${i}" aria-label="Remove photo ${i+1}">×</button>`}</div>`).join('');
-  $('g-save').textContent=form.doc?'Save changes':form.items.length?`Save ${pl(form.items.length,'photo')}`:'Save photos';$('g-save').disabled=!form.items.length;$('g-all').hidden=!!form.doc||form.items.length<2;hydrate();
-}
+const picRow=p=>`<div class="gr" id="gr-${p.k}"><span class="ph${p.id?'':' wait'}"><img${p.id?` data-img="thumbs/${p.id}"`:''} alt=""></span><div><label class="w">Trip<select data-gt="${p.k}">${tripOpts(p.trip||'')}</select></label><label>Date<input type="date" min="1950-01-01" data-gd="${p.k}" value="${p.date}"></label>${form.doc?(p.lat===null?`<label class="w">National park<select data-gp="${p.k}">${parkOpts(p.park,'Not in a national park')}</select></label>`:'')+`<label class="w">Place<input data-gl="${p.k}" maxlength="120" value="${E(p.place||'')}"></label>`:''}<label${form.doc?' class="w"':''}>Caption<input data-gc="${p.k}" maxlength="200" value="${E(p.cap)}"></label><p class="m w" data-gw="${p.k}">${p.read===false?'Reading the photo':parkSay(p)}</p></div>${form.doc?'':`<button class="bx" type="button" data-gx="${p.k}" aria-label="Remove this photo">×</button>`}</div>`;
+const picBar=()=>{const n=form.items.length;$('g-save').textContent=form.doc?'Save changes':n?`Save ${pl(n,'photo')}`:'Save photos';$('g-save').disabled=!n;$('g-all').hidden=!!form.doc||n<2};
+const picOf=k=>form?.items.find(p=>p.k===k);
+// Reads every date and location first, so trips and parks fill in at once, then shrinks the pictures. Saving doesn't wait for that.
 async function addPics(files){
-  const F0=form;let i=0,bad=0,full=false;files=[...files].slice(0,60);
-  for(const f of files){$('g-busy').textContent=`Preparing photo ${++i} of ${files.length}`;
-    try{const x=await exif(f),id=await stash(f);if(form!==F0){dropImg(id);return}
-      form.added.push(id);const it={id,place:'',places:[],busy:x.lat!==undefined,park:$('g-park').value||'',date:x.date&&x.date<=today()?x.date:f.lastModified?iso(Math.min(tday(),Math.floor(f.lastModified/DAY))):today(),cap:'',lat:x.lat??null,lon:x.lon??null};form.items.push(it);picRows();if(it.busy)whereIs(x.lat,x.lon).then(w=>{it.busy=false;if(form!==F0)return;if(!it.set&&w.park)it.park=w.park;if(!it.place){it.geo=w.sure;it.place=spotName(w);it.places=[w.also,w.place].filter(Boolean)}const a=document.activeElement?.dataset;if(a&&(a.gc!==undefined||a.gl!==undefined)){const i=form.items.indexOf(it),q=document.querySelector(`[data-gl="${i}"]`);if(q&&!q.value)q.value=it.place;const s=document.querySelector(`[data-gp="${i}"]`);if(s)s.value=it.park}else picRows()})}catch(e){bad++;full||=e?.message==='store'}}
-  if(form===F0)$('g-busy').textContent=full?'This device is out of space for photos. Free some up and try again.':bad?`${bad===1?'One photo':bad+' photos'} could not be read. Try a JPEG copy.`:'';
+  const F0=form;files=[...files].slice(0,150);let bad=0,full=false,done=0;const L=files.map(f=>({k:'g'+uid()+uid(),f,id:'',date:today(),trip:'',cap:'',lat:null,lon:null,park:'',place:'',places:[],read:false}));
+  F0.items.push(...L);$('g-rows').insertAdjacentHTML('beforeend',L.map(picRow).join(''));picBar();F0.left=(F0.left||0)+L.length;F0.tot=(F0.tot||0)+L.length;picSay(F0);
+  const read=pool(L,4,async p=>{const x=await exif(p.f);p.date=p.dset?p.date:x.date&&x.date<=today()?x.date:p.f.lastModified?iso(Math.min(tday(),Math.floor(p.f.lastModified/DAY))):today();if(x.lat!==undefined){p.lat=+x.lat.toFixed(5);p.lon=+x.lon.toFixed(5);p.park=unitAt(p.lat,p.lon)?.park||''}p.read=true;if(!p.tset)p.trip=(form===F0&&$('g-trip').value)||tripOn(p.date);
+    if(form!==F0)return;const q=s=>document.querySelector(`[data-${s}="${p.k}"]`);if(q('gd')){q('gd').value=p.date;q('gt').value=p.trip;q('gw').textContent=parkSay(p)}});
+  F0.reading=read;const kept=[];
+  await Promise.all([read,pool(L,wbad.size?1:2,async p=>{
+    if(p.gone||F0.dead){F0.left--;return}
+    try{const id=await stash(p.f);if(p.gone||F0.dead){dropImg(id);F0.left--;return}p.id=id;F0.added.push(id);
+      if(form===F0){const m=document.querySelector(`#gr-${p.k} img`);if(m){m.src=imgMem.get('thumbs/'+id)||await imgGet('thumbs/'+id);m.closest('.ph').classList.remove('wait')}}}
+    catch(e){bad++;full||=e?.message==='store';p.bad=true;F0.items=F0.items.filter(x=>x!==p);if(form===F0){$('gr-'+p.k)?.remove();picBar()}}
+    p.f=null;F0.left--;picSay(F0);
+    if(F0.saved&&p.id){await read;kept.push(p);if(kept.length>5)await putPics(kept.splice(0),F0)}})]);
+  if(F0.saved)await putPics(kept.splice(0),F0);const no=full?'This device is out of space for photos. Free some up and try again.':bad?`${bad===1?'One photo':bad+' photos'} could not be read. Try a JPEG copy.`:'';
+  if(F0.left<=0){if(F0.saved){prepNow=null;pendUI();fillPlaces();toast(no||`${pl(F0.put,'photo')} added.`)}else if(form===F0)$('g-busy').textContent=no}
+}
+function picSay(F0){const i=F0.tot-F0.left;if(F0.saved){prepNow=F0.left>0?{n:F0.tot,i}:null;pendUI()}else if(form===F0)$('g-busy').textContent=F0.left>0?`Getting ${pl(F0.left,'photo')} ready. You can save now and they'll finish by themselves.`:''}
+async function putPics(L,f){
+  L=L.filter(p=>p.id&&!p.put);if(!L.length)return;L.forEach(p=>p.put=true);f.put=(f.put||0)+L.length;await keepImgs(L.map(p=>p.id));
+  hubMany(L.map(p=>['pics',p.k,{id:p.k,date:p.date,parks:p.park?[p.park]:[],place:'',places:[],lat:p.lat,lon:p.lon,...(HOSTED?{geo:1}:{}),trip:p.trip,by:f.by,photos:[{id:p.id,cap:p.cap.trim()}]}]));
 }
 async function savePics(){
-  if($('g-busy').textContent.startsWith('Preparing')){$('g-err').textContent='Wait for the photos to finish.';return}
-  const f=form,by=$('g-by').value.trim(),trip=$('g-trip').value;if(f.items.some(p=>!okDate(p.date))){$('g-err').textContent='Give each photo a date.';return}
-  form=null;$('gdlg2').close();gset('parks27me',by);
-  for(const p of f.items){if(!f.doc)await keepImg(p.id);const id=f.doc?.id||'g'+uid()+uid();hubSet('pics',id,{...(f.doc||{}),place:p.place||'',places:p.places||[],geo:p.geo||f.doc?.geo?1:0,id,date:p.date,parks:[p.park,...(p.rest||[])].filter(Boolean),lat:p.lat,lon:p.lon,trip:trip||(f.doc?'':tripOn(p.date)),by,photos:[{id:p.id,cap:p.cap.trim()}]})}
-  fillPlaces();toast(f.doc?'Photo updated.':`${pl(f.items.length,'photo')} added.`);
+  const f=form,by=$('g-by').value.trim();if(f.items.some(p=>p.read!==false&&!okDate(p.date))){$('g-err').textContent='Give each photo a date.';return}
+  form=null;$('gdlg2').close();gset('parks27me',by);f.by=by;
+  if(f.doc){const p=f.items[0];hubSet('pics',f.doc.id,{...f.doc,place:p.place,places:p.places,date:p.date,parks:[p.park,...(p.rest||[])].filter(Boolean),trip:p.trip,by,photos:[{id:p.id,cap:p.cap.trim()}]});toast('Photo updated.');return}
+  f.saved=true;const n=f.items.length;await f.reading;await putPics(f.items,f);picSay(f);if(f.left<=0){fillPlaces();toast(`${pl(n,'photo')} added.`)}
 }
 const PACT={geob:()=>{geoUI.msg='';$('geof').click()},padd:()=>{openPics();$('g-file').click()},'g-more':()=>$('g-file').click(),'g-save':()=>savePics(),'g-cancel':()=>{dropForm();$('gdlg2').close()},gmore:()=>{gf.n+=60;photosView()},
   'g-del':()=>sure('Delete this photo?','This removes it for both of you. It can\'t be undone.',()=>{const d=form.doc;form=null;$('gdlg2').close();d.photos.forEach(p=>dropImg(p.id));hubSet('pics',d.id,null);toast('Photo deleted.')}),
   pedit:()=>{const id=lb.split(':')[0];$('pdlg').close();HUB.pics[id]?openPics(HUB.pics[id]):openEntry(HUB.log[id])}};
-function picClick(D){if(D.gx!==undefined){const [p]=form.items.splice(+D.gx,1);dropImg(p.id);picRows();return true}return false}
+function picClick(D){if(D.gx!==undefined){const p=picOf(D.gx);p.gone=true;form.items=form.items.filter(x=>x!==p);if(p.id)dropImg(p.id);$('gr-'+p.k).remove();picBar();return true}return false}
 function picChange(x){
   const D=x.dataset,v=x.value;if(/^gf-/.test(x.id)){gf[x.id.slice(3)]=v;gf.n=60;photosView();return true}
-  if(x.id==='g-park'){if(v&&form){form.items.forEach(p=>{p.park=v;p.set=true});picRows()}return true}
-  if(D.gp!==undefined){Object.assign(form.items[+D.gp],{park:v,set:true});return true}if(D.gl!==undefined){const p=form.items[+D.gl];if(p.place!==v.trim()){p.place=v.trim();p.places=[]}return true}if(D.gd!==undefined){form.items[+D.gd].date=v;return true}if(D.gc!==undefined){form.items[+D.gc].cap=v;return true}return /^g-/.test(x.id);
+  if(x.id==='g-trip'){if(v&&form)form.items.forEach(p=>{p.trip=v;p.tset=true;const s=document.querySelector(`[data-gt="${p.k}"]`);if(s)s.value=v});return true}
+  const it=k=>picOf(D[k])||{};if(D.gt!==undefined){Object.assign(it('gt'),{trip:v,tset:true});return true}if(D.gp!==undefined){it('gp').park=v;return true}if(D.gl!==undefined){const p=it('gl');if(p.place!==v.trim()){p.place=v.trim();p.places=[]}return true}
+  if(D.gd!==undefined){const p=it('gd');p.date=v;p.dset=true;if(!p.tset&&okDate(v)&&!form.doc){p.trip=tripOn(v);document.querySelector(`[data-gt="${p.k}"]`).value=p.trip}return true}if(D.gc!==undefined){it('gc').cap=v;return true}return /^g-/.test(x.id);
 }
-function picInit(){$('geof').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)rematch(f)});$('g-file').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length&&form?.type==='pics')addPics(f)});$('gdlg2').addEventListener('input',e=>{if(e.target.dataset.gc!==undefined)form.items[+e.target.dataset.gc].cap=e.target.value});$('gdlg2').addEventListener('cancel',e=>{if(e.target!==$('gdlg2'))return;if(form?.items.length&&!form.doc){e.preventDefault();$('g-err').textContent='Save or cancel this first.'}else dropForm()})}
+function picInit(){$('geof').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)rematch(f)});$('g-file').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length&&form?.type==='pics')addPics(f)});$('gdlg2').addEventListener('input',e=>{if(e.target.dataset.gc!==undefined)picOf(e.target.dataset.gc).cap=e.target.value});$('gdlg2').addEventListener('cancel',e=>{if(e.target!==$('gdlg2'))return;if(form?.items.length&&!form.doc){e.preventDefault();$('g-err').textContent='Save or cancel this first.'}else dropForm()})}

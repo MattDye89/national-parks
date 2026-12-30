@@ -17,6 +17,7 @@ const wcache=new Map();
 // {park, place:{n,c,lat,lon}, also:{…}} — place is the exact spot, also is the state park or historic site around it
 async function whereIs(lat,lon){
   const k=lat.toFixed(3)+','+lon.toFixed(3);if(wcache.has(k))return wcache.get(k);
+  for(const [q,v] of wcache){const [a,b]=q.split(',');if(Math.abs(a-lat)<.0014&&Math.abs(b-lon)<.0018)return v}
   const u=unitAt(lat,lon),out={park:u?.park||'',place:u&&!u.park?u:null,also:null,sure:false};if(HOSTED)return out;
   try{
     const L=await geo(`reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&radius=0.6&limit=15&lang=en`),me={lat,lon};
@@ -45,12 +46,12 @@ async function lookUp(name,near){
 let wbusy=false,wnow=null;const wtried=new Set(),oldGuess=(la,lo)=>{const k=Object.keys(PARKS).map(k=>[crow(PARKS[k],{lat:la,lon:lo}),k]).sort((a,b)=>a[0]-b[0])[0];return k[0]<70?k[1]:null};
 const unplaced=()=>Object.values(HUB.pics).filter(e=>e.lat!==null&&!e.geo&&!wtried.has(e.id));
 async function fillPlaces(){
-  if(wbusy||HOSTED||!navigator.onLine||CLOUD&&user&&!live)return;const L=unplaced(),J=Object.values(HUB.log).filter(e=>e.lat!==null&&!e.geo&&!e.places.length&&!wtried.has(e.id));if(!L.length&&!J.length)return;wbusy=true;let n=0,i=0;
+  if(wbusy||HOSTED||!navigator.onLine||CLOUD&&user&&!live)return;const L=unplaced(),J=Object.values(HUB.log).filter(e=>e.lat!==null&&!e.geo&&!e.places.length&&!wtried.has(e.id));if(!L.length&&!J.length)return;wbusy=true;let n=0,i=0,out=[];const flushP=()=>{const o=out.filter(x=>HUB[x[0]][x[1]]);out=[];return o.length?hubMany(o):0};
   try{for(const e of L){wnow={i:++i,n:L.length};geoUI();wtried.add(e.id);const w=await whereIs(e.lat,e.lon);if(!w.sure){wtried.delete(e.id);break}const v=HUB.pics[e.id];if(!v||v.geo)continue;
       const auto=!v.place||v.place.startsWith('Near '),guess=v.parks.length===1&&v.parks[0]===oldGuess(v.lat,v.lon);   // the first version tagged any park within 70 miles
-      await hubSet('pics',e.id,{...v,geo:1,...(auto?{place:spotName(w),places:[w.also,w.place].filter(Boolean)}:{}),parks:w.park?[...new Set([w.park,...(guess?[]:v.parks)])]:guess?[]:v.parks});n++}
+      out.push(['pics',e.id,{...v,geo:1,...(auto?{place:spotName(w),places:[w.also,w.place].filter(Boolean)}:{}),parks:w.park?[...new Set([w.park,...(guess?[]:v.parks)])]:guess?[]:v.parks}]);n++;if(out.length>11)await flushP()}await flushP();
     for(const e of J){wtried.add(e.id);const w=await whereIs(e.lat,e.lon);if(!w.sure)break;const v=HUB.log[e.id];if(!v||form?.doc?.id===e.id)continue;await hubSet('log',e.id,{...v,geo:1,places:v.places.length?v.places:[w.also,w.place].filter(p=>p&&p.c!=='town'),parks:v.parks.length||!w.park?v.parks:[w.park]})}}catch{}
-  wbusy=false;wnow=null;geoUI();if(n>1)toast(`Updated the park and place on ${pl(n,'photo')}.`);
+  await flushP();wbusy=false;wnow=null;geoUI();if(n>1)toast(`Updated the park and place on ${pl(n,'photo')}.`);
 }
 /* ---------- photos whose location wasn't kept ---------- */
 // The site stores a smaller copy without the camera details. Choosing the same photos again lets it read the location and match each one by its looks.

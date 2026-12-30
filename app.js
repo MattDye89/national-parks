@@ -1,6 +1,7 @@
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),cl=o=>JSON.parse(JSON.stringify(o)),N=n=>Math.round(n).toLocaleString('en-US'),uid=()=>Math.random().toString(36).slice(2,9),col=i=>`var(--t${i%8})`,pl=(n,w)=>n+' '+w+(n===1?'':'s'),M='JFMAMJJASOND';
 const HOSTED=!!window.claude?.use;   // true only inside Claude, where edits are shared through its database
 const CLOUD=!HOSTED&&!!window.FIREBASE_CONFIG?.apiKey&&!!window.FIREBASE_CONFIG.projectId;   // live sharing on your own site
+let curWant=null,wantTr=0;
 let P=Object.fromEntries(PRE.map(p=>[p.id,cl(p)])),cur='one',tr=0,sel=null,view='home',past=[],next=[],db=null,live=false,vb=null,picked=null,ord=null,picking=false,hits=[],filt='all',info=null,pop=null;
 const setView=v=>{if(v===view)return;view=v;ord=null;picking=false;pop=null;vb=null;if(location.hash.slice(1)!==v)location.hash=v};
 const blank=()=>({id:'new',name:'My trip',order:0,trips:[{k:uid(),name:'Leg 1',start:'2027-05-01',ret:0,from:'home',to:'home',stops:[]}]});
@@ -13,7 +14,7 @@ const num=(v,a,b,d)=>{v=+v;return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d
 function clean(p){
   if(!p||!Array.isArray(p.trips)||!p.trips.length)return null;
   const o={id:key(p.id),name:String(p.name||'Imported').slice(0,40),order:num(p.order,0,999,50),at:num(p.at,0,1e15,0),books:{},trips:p.trips.slice(0,30).map(t=>({k:key(t.k),name:String(t.name||'Leg').slice(0,50),start:/^\d{4}-\d\d-\d\d$/.test(t.start)&&!isNaN(toD(t.start))?t.start:'2027-05-01',ret:Math.round(num(t.ret,0,20,0)),from:PTS[t.from]?t.from:'home',to:PTS[t.to]?t.to:'home',...(typeof t.fly==='boolean'?{fly:t.fly}:{}),
-    stops:(Array.isArray(t.stops)?t.stops:[]).slice(0,120).map(s=>{const r={k:key(s.k),id:key(s.id),n:String(s.n||'Stop').slice(0,60),lat:num(s.lat,15,72,39),lon:num(s.lon,-170,-60,-98),d:Math.round(num(s.d,1,60,1)),t:Math.round(num(s.t,0,14,0)),note:String(s.note||'').slice(0,500)};if(s.mi!=null)r.mi=num(s.mi,0,9999,0);if(s.hr!=null)r.hr=num(s.hr,0,200,0);if(KP[s.c])r.c=s.c;const x={};for(const [i,q] of Object.entries(plain(s.x)?s.x:{}).slice(0,40))if(/^[a-z]\d{1,20}$/.test(i)&&KP[q?.c]&&q.n)x[i]={n:str(q.n,80),c:q.c,lat:num(q.lat,-90,90,0),lon:num(q.lon,-180,180,0),url:web(q.url)};if(Object.keys(x).length)r.x=x;return r})}))};
+    stops:(Array.isArray(t.stops)?t.stops:[]).slice(0,120).map(s=>{const r={k:key(s.k),id:key(s.id),n:String(s.n||'Stop').slice(0,60),lat:num(s.lat,15,72,39),lon:num(s.lon,-170,-60,-98),d:Math.round(num(s.d,1,60,1)),t:Math.round(num(s.t,0,14,0)),note:String(s.note||'').slice(0,500)};if(s.mi!=null)r.mi=num(s.mi,0,9999,0);if(s.hr!=null)r.hr=num(s.hr,0,200,0);if(KP[s.c])r.c=s.c;const x={};for(const [i,q] of Object.entries(plain(s.x)?s.x:{}).slice(0,200))if(/^[a-z]\d{1,24}$/.test(i)&&KP[q?.c]&&q.n)x[i]={n:str(q.n,80),c:q.c,lat:coord(q.lat,90),lon:coord(q.lon,180),...(web(q.url)?{url:web(q.url)}:{}),...(Number.isInteger(q.w)&&Math.abs(q.w)<=60?{w:q.w}:{}),...(q.rt===1||q.rt===2?{rt:q.rt}:{}),...(Number.isFinite(q.o)?{o:num(q.o,0,9999,0)}:{}),...(/^([01]\d|2[0-3]):[0-5]\d$/.test(q.at||'')?{at:q.at}:{}),...(q.hr!=null&&q.hr!==''?{hr:num(q.hr,0,24,1)}:{}),...(q.mi>0?{mi:num(q.mi,0,500,0)}:{}),...(q.cost>0?{cost:num(q.cost,0,1e5,0)}:{}),...(q.note?{note:str(q.note,1000)}:{})};const dn={};for(const [i,q] of Object.entries(plain(s.dn)?s.dn:{}).slice(0,90))if(/^(-?\d{1,2}|h\d{1,2})$/.test(i)&&plain(q)){const z={...(q.t?{t:str(q.t,80)}:{}),...(q.n?{n:str(q.n,4000)}:{}),...(q.s!=null?{s:num(q.s,0,23,8)}:{})};if(Object.keys(z).length)dn[i]=z}if(Object.keys(dn).length)r.dn=dn;if(Object.keys(x).length)r.x=x;return r})}))};
   for(const [k,v] of Object.entries(p.books||{}).slice(0,400))if(/^[\w-]{1,60}$/.test(k))o.books[k]={done:!!v?.done,ref:String(v?.ref||'').slice(0,60)};
   if(p.gone)o.gone=true;if(['next','done'].includes(p.status))o.status=p.status;
   return o;
@@ -97,13 +98,13 @@ const maps=(a,b)=>`https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lo
 const lead=p=>Math.min(...p.trips.map(t=>toD(t.start)));
 // Text that turns into a date field when clicked
 const dateIn=(id,v,lab)=>`<span class="dt"><span>${dow(toD(v))}, ${md(toD(v))}${v.startsWith('2027')?'':', '+v.slice(0,4)}</span><input id="${id}" type="date" min="2026-01-01" max="2035-12-31" value="${v}" aria-label="${E(lab)}"></span>`;
-const TRIPV=['trips','trip','plans','plan'],PLANV=['plan'],OLDV={ideas:'plans',compare:'plans',calendar:'home'};
+const TRIPV=['trips','trip'],PLNV=['plans','plan','days','guide','bookings'],STEPV=['plan','days','guide'],OLDV={ideas:'plans',compare:'plans',calendar:'home',log:'trips'};
 function header(){
   const y0=toD('2027-01-01');
   const L=plans();$('opts').innerHTML=L.map(p=>{const s=stats(p),on=p.id===cur,a=lead(p),yr=`<span class="yr">${p.trips.map(t=>{const c=calc(t),a=Math.max(0,(c.start-y0)/365*100),b=Math.min(100,(c.end+1-y0)/365*100);return b>a?`<i style="left:${a}%;width:${b-a}%"></i>`:''}).join('')}</span>`,txt=`<span>${pl(p.trips.length,'leg')}, ${pl(s.days,'day')}, ${N(s.mi)} mi</span>`;
     return `<div class="ow">${on?`<div class="opt on" aria-current="true"><input id="pn" class="ie" maxlength="40" value="${E(p.name)}" aria-label="Trip name" title="Click to rename"><span class="lv">Leaves ${dateIn('pd',iso(a),'Trip departure date')}</span>${txt}${yr}</div>`:`<button class="opt" data-o="${E(p.id)}" title="Open this trip to edit its name and dates"><b>${E(p.name)}</b><span class="lv">Leaves ${md(a)}</span>${txt}${yr}</button>`}${L.length>1?`<button class="ox${on?' on':''}" data-x="${E(p.id)}" aria-label="Delete ${E(p.name)}" title="Delete this trip">×</button>`:''}</div>`}).join('')+'<button class="opt add" id="newplan"><b>+ New trip</b><span>Start from scratch</span></button>';
-  $('bar2').hidden=!TRIPV.includes(view);$('opts').hidden=$('tacts').hidden=!PLANV.includes(view);for(const a of $('sub').children)a.hash==='#'+(view==='trip'?'trips':view==='plan'?'plans':view)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
-  for(const a of $('nav').children)(a.hash==='#'+view||a.hash==='#trips'&&TRIPV.includes(view))?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  $('bar2').hidden=!PLNV.includes(view);$('opts').hidden=$('tacts').hidden=view!=='plan';$('steps').hidden=!STEPV.includes(view);if(STEPV.includes(view)){const p=plan();$('steps').innerHTML=`<label>Trip<select id="pcur">${L.map(x=>`<option value="${x.id}"${x.id===cur?' selected':''}>${E(x.name)}</option>`).join('')}</select></label><label>Status<select data-status="${p.id}">${[['idea','Draft'],['next','Committed'],['done','Done']].map(([v,t])=>`<option value="${v}"${(p.status||'idea')===v?' selected':''}>${t}</option>`).join('')}</select></label><ol>${[['plan','Route'],['days','Day by day'],['guide','Trip guide']].map(([v,t],i)=>`<li><a href="#${v}"${view===v?' aria-current="step"':''}><i>${i+1}</i>${t}</a></li>`).join('')}</ol>`}for(const a of $('sub').children)a.hash==='#'+(STEPV.includes(view)?'plans':view)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  for(const a of $('nav').children)(a.hash==='#'+view||a.hash==='#trips'&&TRIPV.includes(view)||a.hash==='#plans'&&PLNV.includes(view))?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   tabUI();$('reset').hidden=!PRE.some(p=>p.id===cur);$('share').hidden=HOSTED;$('ics').hidden=HOSTED&&!dl;$('back').hidden=!PRE.some(p=>P[p.id]?.gone);
 }
 const figs=s=>$('figs').innerHTML=[[s.days,'days'],[s.wk,SET.pto&&stats(plan()).wk>SET.pto?'weekdays, over your limit':'weekdays'],[N(s.mi),'miles'],[N(s.hr),'hours driving'],[s.parks.size,'new parks']].map(a=>`<div><b>${a[0]}</b><span>${a[1]}</span></div>`).join('');
@@ -217,18 +218,18 @@ function settings(){
   if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';phoneSet();$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':[CLOUD?user?SET.nps?'Saved to your shared account. It works in every browser where either of you signs in.':'':'Sign in first, so the key saves to your shared account and works in every browser.':'',alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'')].filter(Boolean).join(' ');$('hostb').hidden=!HOSTED;
   $('setsum').innerHTML=`<p><b>About ${Math.round(cap()*4)/4} hours of driving fit in a day</b>, between ${clock(SET.go)} and ${SET.arr===24?'midnight':clock(SET.arr)} with breaks.</p>${plans().map(p=>{const s=stats(p);return `<p>${E(p.name)}: ${pl(s.days,'day')}, ${pl(s.wk,'weekday')}, ${N(s.hr)} hours driving, about $${N(Math.round(s.cost/100)*100)}</p>`}).join('')}`;
 }
-const VIEWS={home,parks,trips,trip:tripView,plans:plansView,log,photos:photosView,settings,plan:()=>{planView();parkView()},bookings};
+const VIEWS={home,parks,trips,trip:tripView,plans:plansView,days:daysView,guide:guideView,photos:photosView,settings,plan:()=>{planView();parkView()},bookings};
 // Fields whose half-typed text must survive an update from the other person
 const TYPES='main input:not([type=checkbox]):not([type=date]):not([type=search]),main textarea,.ie';let drawing=false;
 function render(refit){
-  const a=document.activeElement?.id,y=$('list').scrollTop;if(!P[cur]||P[cur].gone)cur=first();if(tr>=plan().trips.length)tr=0;evidence();
+  const a=document.activeElement?.id,y=$('list').scrollTop;if(curWant&&P[curWant]&&!P[curWant].gone){cur=curWant;curWant=null;tr=wantTr}if(!P[cur]||P[cur].gone)cur=first();if(tr>=plan().trips.length)tr=0;evidence();
   const ae=document.activeElement,typed=ae?.matches?.(TYPES)&&ae.dataset.was!==undefined&&ae.value!==ae.dataset.was?[ae.value,ae.selectionStart,ae.dataset.was]:null;drawing=true;
-  for(const v in VIEWS)$('v-'+v).hidden=v!==view;
+  for(const v in VIEWS)$('v-'+v).hidden=v!==view;for(const v of ['days','guide','trip'])if(v!==view&&$('v-'+v).firstChild)$('v-'+v).replaceChildren();
   header();VIEWS[view]();if(ROADS.on)roads();$('list').scrollTop=y;if(refit)vb=null;drawMap();
   if(a&&$(a)&&document.activeElement!==$(a))$(a).focus({preventScroll:true});
   if(typed&&$(a)){$(a).value=typed[0];$(a).dataset.was=typed[2];try{$(a).setSelectionRange(typed[1],typed[1])}catch{}}
   drawing=false;hydrate();
-  try{localStorage.setItem('parks27ui',JSON.stringify({cur,tr,sel}))}catch{}
+  try{localStorage.setItem('parks27ui',JSON.stringify({cur:curWant||cur,tr:curWant?wantTr:tr,sel,dk}))}catch{}
 }
 
 /* ---------- changes, undo, saving ---------- */
@@ -371,7 +372,7 @@ addEventListener('pointerup',e=>{if(dg&&e.pointerId===dg.id)dragEnd(true)});addE
 document.addEventListener('click',e=>{if(supp){e.stopPropagation();e.preventDefault();supp=false}},true);
 document.addEventListener('keydown',e=>{
   const kk=e.target.closest?.('.dpin,[data-cday]');if(kk&&(e.key==='Enter'||e.key===' ')){e.preventDefault();kk.dispatchEvent(new MouseEvent('click',{bubbles:true}));return}
-  const dk=e.target.closest?.('.dot');if(dk&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(dk.dataset.info&&view==='home'){hoverOpen(dk,true);return}if(dk.dataset.info||dk.dataset.logpark||dk.dataset.day||dk.dataset.pin){dk.dispatchEvent(new MouseEvent('click',{bubbles:true}));return}const id=dk.dataset.p;dk.dataset.miss?miss(id):dot(dk.dataset.go);(pop?$('popd'):document.querySelector(`.dot[data-p="${id}"]`))?.focus();return}
+  const dk=e.target.closest?.('.dot');if(dk&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(dk.dataset.info&&view==='home'){hoverOpen(dk,true);return}if(dk.dataset.info||dk.dataset.day||dk.dataset.pin){dk.dispatchEvent(new MouseEvent('click',{bubbles:true}));return}const id=dk.dataset.p;dk.dataset.miss?miss(id):dot(dk.dataset.go);(pop?$('popd'):document.querySelector(`.dot[data-p="${id}"]`))?.focus();return}
   if(e.target.matches?.('.ie')){if(e.key==='Enter')e.target.blur();else if(e.key==='Escape'){e.target.value=e.target.dataset.was??e.target.value;e.target.blur()}return}
   if(e.key==='Escape'&&pop){pop=null;placePop();return}
   if(e.target.id==='nname'&&e.key==='Enter'){e.preventDefault();saveName();return}
@@ -390,8 +391,8 @@ const dot=k=>{if(picking)return;if(ord){const i=ord.indexOf(k);i<0?ord.push(k):o
 const menu=o=>{$('menu').hidden=!o;$('menub').setAttribute('aria-expanded',o)};
 document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
-  const b=e.target.closest('button,[data-go],[data-sel],[data-miss],[data-info],[data-logpark],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
-  if(hubClick(b,D))return;
+  const b=e.target.closest('button,[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
+  if(guideClick(D)||hubClick(b,D))return;
   if(D.x){askDel(D.x);return}
   if(D.rm){const n=find(D.rm).s.n;commit(()=>{const f=find(D.rm);drop(f.t,D.rm);if(sel===D.rm)sel=null});toast(n+' removed.',true);return}
   if(D.info){if(view==='home'&&b.closest('#pmap')&&hoverTap(b)){return}hidePop();if(view!=='parks'){info=D.info;filt='all';$('pq').value='';go('parks');$('more')?.scrollIntoView({block:'start'});return}const o=info===D.info;info=o?null:D.info;render();o?$('tile-'+D.info)?.focus({preventScroll:true}):$('more').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return}
@@ -406,7 +407,7 @@ document.addEventListener('click',e=>{
   else if(D.r)commit(p=>{const t=p.trips[tr];t.ret=clamp(calc(t).ret+ +D.r,0,20)});
   else if(D.miss){if(!picking)miss(D.miss)}
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
-  else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id])?.();
+  else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id])?.();
 });
 const ACT={sign:()=>signIn(),undo:()=>{$('toast').hidden=true;swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},popm:()=>{const k=pop;pop=null;moveTo(k,tr,null,false);show(k)},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
@@ -450,7 +451,7 @@ document.addEventListener('focusout',e=>{const x=e.target;if(drawing)return;if(x
   if(DATES.test(x.id)&&x.value!==x.defaultValue){clearTimeout(dateT);const o={id:x.id,value:x.value,dataset:{}};press?wait.push(()=>changed(o)):changed(o)}});
 const goodDate=v=>/^20[23]\d-\d\d-\d\d$/.test(v);
 function changed(x){
-  if(hubChange(x))return;
+  if(x.id==='pcur'){curWant=null;cur=x.value;tr=plan().trips.length>3?-1:0;sel=null;dk='';gleg='';render(true);return}if(guideChange(x)||hubChange(x))return;
   const i=x.id,v=x.value,D=x.dataset;
   if(i==='imp'){const f=x.files[0];if(f)f.text().then(load);x.value='';return}
   if(D.b)return commit(p=>{(p.books??={})[D.b]={ref:'',...p.books[D.b],done:x.checked}});
@@ -572,11 +573,12 @@ async function file(filename,data){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([].concat(data),{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 function ics(){
-  const x=s=>String(s).replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n'),d=n=>iso(n).replace(/-/g,''),ev=[],p0=nextUp()?.p||plan();
+  const x0=s=>x(s),x=s=>String(s).replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n'),d=n=>iso(n).replace(/-/g,''),ev=[],p0=PLNV.includes(view)?plan():nextUp()?.p||plan();
   const bell=(t,s)=>`BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${x(s)}\r\nTRIGGER:${t}\r\nEND:VALARM\r\n`;
   const add=(id,a,b,s,t,al='')=>ev.push(`BEGIN:VEVENT\r\nUID:${id}@parks27\r\nDTSTAMP:${d(Math.floor(Date.now()/DAY))}T000000Z\r\nDTSTART;VALUE=DATE:${d(a)}\r\nDTEND;VALUE=DATE:${d(b)}\r\nSUMMARY:${x(s)}\r\nDESCRIPTION:${x(t)}\r\n${al}END:VEVENT`);
   // Booking days ring the morning before and that morning. Cancellation days ring three days before and that morning.
-  for(const t of p0.trips)for(const r of calc(t).rows){add(r.s.k+'-'+p0.id,r.a,r.b+1,r.s.n,t.name+(r.s.note?'. '+r.s.note:''));for(const p of permits(r,p0))if(p.ok&&!p.b.done&&p.o.d!==null){const s='Book: '+p.p.n+' ('+r.s.n+')';add(p.k+'-'+p0.id,p.o.d,p.o.d+1,s,p.p.how,p.p.need?bell('-PT15H',s)+bell('PT7H',s):'')}}
+  for(const t of p0.trips)for(const r of calc(t).rows){add(r.s.k+'-'+p0.id,r.a,r.b+1,r.s.n,[t.name,r.s.note,...planDays(p0).filter(D=>D.r.s.k===r.s.k&&D.kind==='stop'&&dayItems(D).length).map(D=>`${dow(D.d)} ${md(D.d)}: ${dayItems(D).map(x=>(x.at?clock(+x.at.slice(0,2)+x.at.slice(3)/60)+' ':'')+x.n).join(', ')}`)].filter(Boolean).join('\n'));for(const p of permits(r,p0))if(p.ok&&!p.b.done&&p.o.d!==null){const s='Book: '+p.p.n+' ('+r.s.n+')';add(p.k+'-'+p0.id,p.o.d,p.o.d+1,s,p.p.how,p.p.need?bell('-PT15H',s)+bell('PT7H',s):'')}}
+  for(const D of planDays(p0))for(const x of dayItems(D))if(x.at&&!bed(x)){const a=+x.at.slice(0,2)*60+ +x.at.slice(3),e=Math.min(1439,a+Math.round(lasts(x)*60)),h=m=>String(Math.floor(m/60)).padStart(2,'0')+String(m%60).padStart(2,'0')+'00';ev.push(`BEGIN:VEVENT\r\nUID:${x.i}-${p0.id}@parks27\r\nDTSTAMP:${d(Math.floor(Date.now()/DAY))}T000000Z\r\nDTSTART:${d(D.d)}T${h(a)}\r\nDTEND:${d(D.d)}T${h(e)}\r\nSUMMARY:${x0(x.n)}\r\nDESCRIPTION:${x0([x.note,x.url].filter(Boolean).join('\n'))}\r\nEND:VEVENT`)}
   for(const s of Object.values(HUB.stays)){const a=toD(s.start),b=s.end?toD(s.end):a;add('stay-'+s.id,a,b+1,s.name,[s.kind,s.conf&&'Confirmation '+s.conf,s.url,s.note].filter(Boolean).join('. '));if(s.cancel){const c=toD(s.cancel),n='Last day to cancel: '+s.name;add('cancel-'+s.id,c,c+1,n,s.conf?'Confirmation '+s.conf:'',bell('-P2DT15H',n)+bell('PT8H',n))}}
   return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//parks27//EN\r\n${ev.join('\r\n')}\r\nEND:VCALENDAR\r\n`.replace(/[^\r\n]{61,}/g,l=>l.match(/.{1,60}/gu).join('\r\n '));
 }
@@ -609,8 +611,10 @@ const route=()=>{let v=location.hash.slice(1);if(OLDV[v]){v=OLDV[v];history.repl
 addEventListener('hashchange',()=>{if(location.hash.startsWith('#s='))fromLink();else if(location.hash.slice(1)!==view){route();scrollTo(0,0)}});
 const ro=new ResizeObserver(()=>{if(!dg&&!gm){vb=null;drawMap()}});ro.observe($('map'));
 window.claude?.hot?.snapshot?.(()=>({cur,tr,sel}));
+// The trip you had open may arrive a moment after the page does
+document.addEventListener('click',e=>{if(e.target.closest?.('[data-open],[data-o],[data-guide],[data-today]'))curWant=null},true);
 const start=d=>{let u=d;if(!u?.cur)try{u=JSON.parse(localStorage.getItem('parks27ui')||'null')}catch{}
-  const link=location.hash.startsWith('#s=');
+  const link=location.hash.startsWith('#s=');if(u?.cur&&!P[u.cur]&&!link){curWant=u.cur;wantTr=+u.tr||0;setTimeout(()=>curWant=null,12000)}if(u?.dk)dk=u.dk;
   if(!HOSTED&&u?.cur){cur=u.cur;tr=+u.tr;sel=u.sel}else if(u?.cur&&P[u.cur]){cur=u.cur;tr=+u.tr;sel=u.sel}
   if(!P[cur]&&HOSTED)cur=first();if(P[cur]){if(!(tr<P[cur].trips.length))tr=0;if(!sel)sel=P[cur].trips[Math.max(0,tr)]?.stops[0]?.k||null;render(true)}
   let v0=location.hash.slice(1);v0=OLDV[v0]||v0;if(VIEWS[v0]&&v0!==view){setView(v0);render(true)}

@@ -30,6 +30,7 @@ async function firebaseConnect(cfg){
     wake:async()=>{if(!('disableNetwork' in F))return;try{await F.disableNetwork(fs)}catch{}try{await F.enableNetwork(fs)}catch{}},
     db:{collection:p=>({onSnapshot:(f,e)=>F.onSnapshot(F.collection(fs,p),f,e)}),
       doc:p=>({get:()=>F.getDoc(ref(p)).then(s=>({exists:s.exists(),data:()=>s.data()})),onSnapshot:(f,e)=>F.onSnapshot(ref(p),s=>f({exists:s.exists(),data:()=>s.data(),metadata:s.metadata}),e)}),
+      put:(p,v)=>F.setDoc(ref(p),v),   // for photos, which never change once saved
       // Reads the newest saved version and writes the combined one as a single step. fn returns null to delete.
       update:(p,fn)=>F.runTransaction(fs,async tx=>{const s=await tx.get(ref(p)),v=fn(s.exists()?s.data():undefined);v?tx.set(ref(p),v):tx.delete(ref(p));return v})}
   };

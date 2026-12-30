@@ -5,7 +5,7 @@ const FK='parks27finds',WP='https://en.wikipedia.org/w/api.php?origin=*&format=j
 let FI={};try{FI=JSON.parse(localStorage.getItem(FK)||'{}')||{}}catch{}
 const fbusy=new Set(),ffail=new Map(),fkeep=()=>{const K=Object.keys(FI).sort((a,b)=>FI[a].t-FI[b].t);while(K.length>70)delete FI[K.shift()];try{localStorage.setItem(FK,JSON.stringify(FI))}catch{for(const k of K.slice(0,20))delete FI[k];try{localStorage.setItem(FK,JSON.stringify(FI))}catch{}}};
 // Wikipedia and Wikivoyage turn away bursts, so their questions go two at a time and wait a little before trying again
-const wlane={n:0,q:[]},wturn=()=>new Promise(r=>{if(wlane.n<2){wlane.n++;r()}else wlane.q.push(r)}),wdone=()=>{const f=wlane.q.shift();if(f)setTimeout(f,60);else wlane.n--};
+const wlane={n:0,q:[]},wturn=()=>new Promise(r=>{if(wlane.n<2){wlane.n++;r()}else wlane.q.push(r)}),wdone=()=>{const f=wlane.q.shift();if(f)f();else wlane.n--};
 const grab=async u=>{if(!/\.wiki(pedia|voyage)\.org/.test(u))return grab1(u);await wturn();try{for(let i=0;;i++)try{return await grab1(u)}catch(e){if(i>1||!navigator.onLine)throw e;await new Promise(r=>setTimeout(r,[1500,5000][i]))}}finally{wdone()}};
 const grab1=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}};
 // Keeps what we ask for: things to visit, not houses, towns or schools

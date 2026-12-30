@@ -76,7 +76,8 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `far.js` | The 12 parks in Alaska, Hawaii and the territories |
 | `ideas.js` | Trip ideas from Claude |
 | `hub.js` | Home, travel log, photos, past trips, reservations and live alerts |
-| `art.js` | The original scene for each park, drawn in code |
+| `emblems/` | The badge for each park. Replace a file with a larger one of the same name to sharpen it |
+| `art.js` | Places the badges, and draws the Chiricahua badge and the town scene |
 | `data.js` | Park locations, good seasons, starting plans, and miles and hours between parks |
 | `calc.js` | Starting settings, date, distance and flight math, plus date warnings such as the Isle Royale ferry calendar |
 | `firebase-config.js` | Your Firebase project's public config |

@@ -1,0 +1,408 @@
+"""Checks the whole site in a real browser, with a pretend Firebase so two people can share.
+
+Run it yourself:  pip install playwright && playwright install chromium && python tests/site_test.py
+Nothing here touches your real trips, photos or Firebase project.
+"""
+import json, os, re, sys, threading, traceback
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+PORT = 8765
+URL = f'http://127.0.0.1:{PORT}/'
+
+# ---------- a small pretend Firebase ----------
+D, V, LOCK = {}, {}, threading.Lock()
+CONFIG = 'window.FIREBASE_CONFIG={apiKey:"x",authDomain:"a",projectId:"demo",appId:"1"};'
+
+
+class Server(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=str(ROOT), **k)
+
+    def log_message(self, *a):
+        pass
+
+    def out(self, body, kind='application/json'):
+        self.send_response(200)
+        self.send_header('content-type', kind)
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+    def do_GET(self):
+        if self.path.startswith('/firebase-config.js'):
+            return self.out(CONFIG, 'text/javascript')
+        if self.path == '/fb':
+            with LOCK:
+                return self.out(json.dumps({'d': {k: (v if not k.startswith(('photos', 'thumbs')) else 1) for k, v in D.items()}, 'v': V}, sort_keys=True))
+        if self.path.startswith('/doc/'):
+            with LOCK:
+                return self.out(json.dumps(D.get(self.path[5:])))
+        super().do_GET()
+
+    def do_POST(self):
+        q = json.loads(self.rfile.read(int(self.headers['content-length'])))
+        with LOCK:
+            ok = V.get(q['p'], 0) == q['v']
+            if ok:
+                V[q['p']] = q['v'] + 1
+                if q['d'] is None:
+                    D.pop(q['p'], None)
+                else:
+                    D[q['p']] = q['d']
+        self.out(json.dumps(ok))
+
+
+APP="export const initializeApp=c=>c;"
+AUTH="let cb;const U=()=>localStorage.me?{email:localStorage.me}:null;export const getAuth=()=>({});export class GoogleAuthProvider{};export const onAuthStateChanged=(a,f)=>{cb=f;setTimeout(()=>f(U()),30)};export const signInWithPopup=async()=>{localStorage.me=window.WHO;cb(U())};export const signOut=async()=>{delete localStorage.me;cb(null)};"
+FS="""const get=async()=>{const r=await fetch('/fb',{cache:'no-store'});return r.json()};
+export const getFirestore=()=>({});export const doc=(f,...p)=>({p:p.join('/')});export const collection=(f,p)=>({c:p});
+const snap=(id,v)=>({id,exists:()=>v!==undefined,data:()=>v,metadata:{fromCache:false}});
+export const getDoc=async d=>{const v=await (await fetch('/doc/'+d.p,{cache:'no-store'})).json();return {exists:()=>v!==null,data:()=>v}};export const onSnapshot=(r,f,e)=>{if(localStorage.me==='bad@x.com'){setTimeout(()=>e({code:'permission-denied'}),20);return ()=>{}}let last;const go=async()=>{try{const s=await get();const x=r.c?Object.keys(s.d).filter(k=>k.startsWith(r.c+'/')).map(k=>[k.slice(r.c.length+1),s.d[k]]):s.d[r.p];const j=JSON.stringify(x)??'none';if(j!==last){last=j;f(r.c?{docs:x.map(([a,b])=>snap(a,b)),metadata:{fromCache:false}}:snap('',x))}}catch{}};go();const t=setInterval(go,60);return ()=>clearInterval(t)};
+export const setDoc=async(d,v)=>{for(let i=0;i<20;i++){const s=await get();const o=await fetch('/fb',{method:'POST',body:JSON.stringify({p:d.p,d:v,v:s.v[d.p]||0})});if(await o.json())return}throw Error('busy')};
+export const runTransaction=async(f,fn)=>{for(let i=0;i<20;i++){const s=await get();let w;const r=await fn({get:async d=>{w=d.p;return snap('',s.d[d.p])},set:(d,v)=>{if(JSON.stringify(v).includes('undefined'))throw 1;w=[d.p,v]},delete:d=>{w=[d.p,null]}});const o=await fetch('/fb',{method:'POST',body:JSON.stringify({p:w[0],d:w[1],v:s.v[w[0]]||0})});if(await o.json())return r}throw Error('busy')};"""
+
+# ---------- helpers ----------
+ERRORS = []
+JPG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z"
+SEED = """async()=>{const pl=(n,lat,lon)=>({n,c:'poi',lat,lon});
+  await hubSet('past','t1',{id:'t1',name:'Coast week',start:'2026-10-20',end:'2026-10-30',parks:['olym'],url:'',note:''});
+  await hubSet('log','e1',{id:'e1',date:'2026-10-21',title:'Beach day',text:'Walked to the point',parks:['olym'],place:'',places:[pl('Forks',47.95,-124.38),pl('La Push',47.9,-124.63),pl('Ruby Beach',47.71,-124.41)],lat:null,lon:null,trip:'t1',by:'A',photos:[]})}"""
+
+
+class Person:
+    def __init__(self, browser, who='a@x.com', phone=False):
+        size = dict(viewport={'width': 393, 'height': 800}, has_touch=True, is_mobile=True) if phone else dict(viewport={'width': 1400, 'height': 950})
+        self.c = browser.new_context(service_workers='block', **size)
+        for name, body in (('app', APP), ('auth', AUTH), ('firestore', FS)):
+            self.c.route(f'**/firebase-{name}.js', lambda r, _, body=body: r.fulfill(body=body, content_type='text/javascript', headers={'access-control-allow-origin': '*'}))
+        # Every other outside service is switched off, so the checks give the same answer every time
+        self.c.route(re.compile(r'^https://(?!www\.gstatic\.com/firebasejs)'), lambda r: r.abort())
+        self.g = self.c.new_page()
+        self.g.set_default_timeout(6000)
+        self.g.add_init_script(f"window.WHO='{who}'")
+        self.g.on('pageerror', lambda e: ERRORS.append(f'{who}: {e}'))
+        self.open()
+
+    def open(self, page=''):
+        self.g.goto(URL + ('#' + page if page else ''), wait_until='domcontentloaded')
+        self.wait(700)
+
+    def wait(self, ms=400):
+        self.g.wait_for_timeout(ms)
+
+    def js(self, code, *a):
+        return self.g.evaluate(code, *a)
+
+    def go(self, view):
+        self.js(f"go('{view}')")
+        self.wait(250)
+
+    def sign_in(self):
+        self.js('signIn()')
+        self.wait(1800)
+
+
+CHECKS = []
+
+
+def check(f):
+    CHECKS.append(f)
+    return f
+
+
+def eq(got, want, what=''):
+    assert got == want, f'{what}: expected {want!r}, got {got!r}'
+
+
+# ---------- the files ----------
+@check
+def files_agree(_):
+    """The version matches everywhere and the offline copy includes every script."""
+    html = (ROOT / 'index.html').read_text()
+    v = {f: re.search(r'parks27-\d+', (ROOT / f).read_text())[0] for f in ('sw.js', 'phone.js', 'README.md')}
+    v['index.html'] = re.search(r'name="version" content="([^"]+)', html)[1]
+    eq(len(set(v.values())), 1, f'versions {v}')
+    sw = (ROOT / 'sw.js').read_text()
+    for s in re.findall(r'<script src="([\w.-]+\.js)"', html):
+        assert (ROOT / s).exists(), s + ' is missing'
+        assert s == 'firebase-config.js' or f"'{s}'" in sw, s + ' is not in the offline copy'
+
+
+@check
+def names_are_unique(_):
+    """All scripts share one space, so no name may be used twice or belong to the browser."""
+    html = (ROOT / 'index.html').read_text()
+    code = '\n'.join((ROOT / s).read_text() for s in re.findall(r'<script src="([\w.-]+\.js)"', html))
+    f = re.findall(r'^(?:async )?function (\w+)', code, re.M)
+    twice = {n for n in f if f.count(n) > 1}
+    eq(twice, set(), 'used twice')
+    eq(set(f) & {'history', 'location', 'navigator', 'open', 'close', 'print', 'focus', 'scroll', 'fetch', 'status', 'name', 'alert', 'confirm'}, set(), 'owned by the browser')
+
+
+@check
+def nothing_private(_):
+    """No keys or email addresses are in the public files."""
+    for p in ROOT.rglob('*'):
+        if '.git' in p.parts or p.name == 'firebase-config.js' or p.suffix not in {'.js', '.html', '.css', '.md', '.json'}:
+            continue
+        t = p.read_text(errors='ignore')
+        assert not re.search(r'AIza[\w-]{30}|-----BEGIN', t), f'a key is in {p.name}'
+        m = [x for x in re.findall(r'[\w.+-]+@(?:gmail|icloud|yahoo|outlook)\.com', t) if x not in ('first@gmail.com', 'second@gmail.com')]
+        eq(m, [], f'email in {p.name}')
+
+
+# ---------- pages ----------
+@check
+def every_page_opens(b):
+    """Every page draws on a phone and a computer without an error or sideways scrolling."""
+    for phone in (False, True):
+        p = Person(b, phone=phone)
+        p.js(SEED)
+        p.js("()=>{const x=blank();x.name='Desert';x.trips[0].stops=[mk(PARKS.zion),mk(PARKS.brca)];x.at=1;addPlan(x)}")
+        for v in p.js('Object.keys(VIEWS)'):
+            if v == 'trip':
+                p.js("openTrip('t1')")
+            else:
+                p.go(v)
+            p.wait(150)
+            assert p.js("document.querySelector('main').innerText.trim().length>20"), v + ' is empty'
+            assert p.js('document.documentElement.scrollWidth<=innerWidth+1'), v + ' scrolls sideways'
+        p.c.close()
+
+
+@check
+def bookings_show_the_chosen_trip(b):
+    """The trip named at the top is the trip on the page."""
+    p = Person(b)
+    p.js("()=>{const a=blank();a.name='Going';a.trips[0].start='2027-09-10';a.trips[0].stops=[mk(PARKS.acad)];addPlan(a);commit(p=>{p.status='next'});const d=blank();d.name='Maybe';d.trips[0].stops=[mk(PARKS.zion)];addPlan(d);go('plan')}")
+    p.wait()
+    p.go('bookings')
+    eq(p.js("$('pcur').selectedOptions[0].text"), 'Maybe', 'chosen')
+    eq(p.g.locator('#v-bookings h2').first.inner_text(), 'Maybe', 'shown')
+    p.c.close()
+
+
+# ---------- keeping work safe ----------
+@check
+def edits_survive_a_reload(b):
+    """Changing an entry and losing the app doesn't lose the words."""
+    p = Person(b)
+    p.js(SEED)
+    p.js('openEntry(HUB.log.e1)')
+    p.g.fill('#l-text', 'A much longer story')
+    p.g.reload()
+    p.wait(900)
+    p.g.click('#wh [data-entry=e1]')
+    eq(p.g.input_value('#l-text'), 'A much longer story')
+    p.g.click('#l-save')
+    p.wait()
+    eq(p.js('HUB.log.e1.text'), 'A much longer story')
+    eq(p.js("localStorage.getItem('parks27edit')"), None)
+    p.c.close()
+
+
+@check
+def old_backup_keeps_newer_work(b):
+    """Loading an old backup asks first, adds what's missing and leaves newer entries alone."""
+    p = Person(b)
+    p.js(SEED)
+    old = p.js("JSON.stringify({app:'parks27',saved:'2026-01-01',plans:[],hub:{log:{e1:cl(HUB.log.e1),e9:{...cl(HUB.log.e1),id:'e9',title:'Only in the backup'}}}})")
+    p.wait(50)
+    p.js("hubSet('log','e1',{...HUB.log.e1,text:'Newer'})")
+    p.js('t=>load(t)', old)
+    eq(p.js("HUB.log.e9===undefined"), True, 'waits for an answer')
+    p.g.click('#bk-go')
+    p.wait()
+    eq(p.js('[HUB.log.e1.text,HUB.log.e9.title]'), ['Newer', 'Only in the backup'])
+    p.js('t=>load(t)', old)
+    p.g.check('#bk-c')
+    p.g.click('#bk-go')
+    p.wait()
+    eq(p.js('HUB.log.e1.text'), 'Walked to the point', 'when asked to replace')
+    p.c.close()
+
+
+@check
+def back_closes_the_window(b):
+    """Back closes a pop-up and stays on the page, and asks when something is typed."""
+    p = Person(b, phone=True)
+    p.js(SEED)
+    p.go('photos')
+    p.go('trips')
+    p.js('srchOpen()')
+    p.g.go_back()
+    p.wait()
+    eq(p.js("[view,!!document.querySelector('dialog[open]'),location.hash]"), ['trips', False, '#trips'])
+    p.js('openEntry(HUB.log.e1)')
+    p.g.fill('#l-text', 'typing')
+    p.g.go_back()
+    p.wait()
+    eq(p.js("[view,$('qdlg').open,$('ldlg').open]"), ['trips', True, True], 'asks')
+    p.g.click('#qno')
+    eq(p.g.input_value('#l-text'), 'typing')
+    p.c.close()
+
+
+@check
+def signing_out_can_clear_the_device(b):
+    """Plain sign-out keeps the copy on this device. Clearing removes it, and signing in brings it back."""
+    p = Person(b, 'out@x.com')
+    p.js(SEED)
+    p.sign_in()
+    p.js('signIn()')
+    p.g.click('#ou-go')
+    p.wait(1500)
+    eq(p.js('entries().length'), 1, 'after signing out')
+    p.sign_in()
+    p.js('signIn()')
+    p.g.click('#ou-clr')
+    p.wait(1800)
+    eq(p.js("[entries().length,Object.keys(localStorage).filter(k=>/cloud|base|edit|key/.test(k)).length]"), [0, 0], 'after clearing')
+    p.sign_in()
+    eq(p.js('entries().length'), 1, 'after signing in again')
+    p.c.close()
+
+
+# ---------- photos ----------
+PICS = """async([jpg,n])=>{for(let i=0;i<n;i++){const id='q'+i;for(const s of ['thumbs/','photos/'])await idb.put('img',s+id,{d:jpg,up:true});await hubSet('pics','p'+i,{id:'p'+i,date:'2026-10-2'+i%9,title:'',text:'',parks:['olym'],place:'',places:[],lat:47.8,lon:-124,trip:'t1',by:'A',photos:[{id,cap:'Photo '+i}]})}
+  await idb.put('img','thumbs/inlog',{d:jpg,up:true});await hubSet('log','e1',{...HUB.log.e1,photos:[{id:'inlog',cap:'In the log'}]})}"""
+
+
+@check
+def several_photos_can_be_deleted(b):
+    """Choose photos, delete them together, undo, and find them in Recently deleted."""
+    p = Person(b, phone=True)
+    p.js(SEED)
+    p.js(PICS, [JPG, 5])
+    p.go('photos')
+    p.g.click('#gsel')
+    for i in ('q0', 'q3', 'inlog'):
+        p.g.click(f'[data-gpk={i}]')
+    eq(p.g.inner_text('#gsn'), '3 photos chosen')
+    p.g.click('#gsd')
+    p.g.click('#qyes')
+    p.wait()
+    eq(p.js('[allPics().length,binned().length,HUB.log.e1.photos.length,HUB.log.e1.text]'), [3, 3, 0, 'Walked to the point'])
+    p.g.click('#undo')
+    p.wait()
+    eq(p.js('[allPics().length,binned().length,HUB.log.e1.photos.map(x=>x.cap)[0]]'), [6, 0, 'In the log'], 'undo')
+    p.c.close()
+
+
+@check
+def carousel_shows_only_current_photos(b):
+    """Deleted and unreadable pictures never show, and the order changes between visits."""
+    p = Person(b)
+    p.js(SEED)
+    p.js(PICS, [JPG, 14])
+    shown = "()=>[...document.querySelectorAll('#cars [data-img]')].map(x=>x.dataset.img.split('/')[1])"
+    orders = set()
+    for _ in range(4):
+        p.open('home')
+        p.g.reload()
+        p.wait(1100)
+        orders.add('|'.join(p.js(shown)))
+    assert len(orders) > 1, 'the order never changes'
+    p.js("binMany(['p0','p1','p2'].map(i=>['pics',i]))")
+    p.wait(500)
+    got = p.js(shown)
+    assert got and not {'q0', 'q1', 'q2'} & set(got), f'deleted photos still show: {got}'
+    p.js("async()=>{for(const i of ['q5','q6'])for(const s of ['thumbs/','photos/']){imgMem.delete(s+i);await idb.del('img',s+i)}}")
+    p.g.reload()
+    p.wait(900)
+    p.sign_in()
+    p.js("document.querySelector('#cars').scrollIntoView();document.querySelectorAll('#cars .cs').forEach(x=>x.scrollIntoView())")
+    p.wait(900)
+    eq([x for x in p.js(shown) if x in ('q5', 'q6')], [], 'missing pictures')
+    p.c.close()
+
+
+# ---------- two people ----------
+@check
+def two_people_share(b):
+    """Changes reach the other person, and edits to the same entry are combined."""
+    a, z = Person(b, 'a@x.com'), Person(b, 'z@x.com')
+    a.js(SEED)
+    a.sign_in()
+    z.sign_in()
+    eq(z.js("entries().some(e=>e.id==='e1')"), True, 'arrives')
+    a.js("hubSet('log','e1',{...HUB.log.e1,title:'New title'})")
+    z.js("hubSet('log','e1',{...HUB.log.e1,text:HUB.log.e1.text+' and back'})")
+    a.wait(3500)
+    want = ['New title', 'Walked to the point and back']
+    eq(a.js('[HUB.log.e1.title,HUB.log.e1.text]'), want, 'first person')
+    eq(z.js('[HUB.log.e1.title,HUB.log.e1.text]'), want, 'second person')
+    a.c.close()
+    z.c.close()
+
+
+@check
+def places_can_be_dragged(b):
+    """Dragging a place on a trip's page changes the order, and Undo puts it back."""
+    p = Person(b)
+    p.js(SEED)
+    p.js("openTrip('t1')")
+    p.wait(700)
+    p.g.locator('#day-e1 .tagl').scroll_into_view_if_needed()
+    x, y = (p.g.locator(f'#day-e1 [data-sn="{n}"]').bounding_box() for n in ('Ruby Beach', 'Forks'))
+    p.g.mouse.move(x['x'] + 20, x['y'] + 15)
+    p.g.mouse.down()
+    p.g.mouse.move(x['x'] + 40, x['y'] + 15, steps=3)
+    p.g.mouse.move(y['x'] + y['width'] / 2, y['y'] + 15, steps=8)
+    p.g.mouse.up()
+    p.wait()
+    eq(p.js('HUB.log.e1.places.map(p=>p.n)'), ['Ruby Beach', 'Forks', 'La Push'])
+    p.g.click('#undo')
+    p.wait()
+    eq(p.js('HUB.log.e1.places.map(p=>p.n)'), ['Forks', 'La Push', 'Ruby Beach'])
+    p.c.close()
+
+
+@check
+def plan_commit_and_undo(b):
+    """A new trip can be planned, committed, shown on Home, and reopened."""
+    p = Person(b)
+    p.go('plans')
+    p.g.click('#newplan2')
+    p.g.fill('#nname', 'Test loop')
+    p.g.click('#nsave')
+    p.js("miss('zion')")
+    p.js('setLive(true)')
+    p.go('home')
+    assert 'Test loop' in p.g.inner_text('#hero'), 'not on Home'
+    p.js('setLive(false)')
+    p.wait()
+    assert 'Test loop' not in p.g.inner_text('#hero'), 'still on Home'
+    p.c.close()
+
+
+def main():
+    srv = ThreadingHTTPServer(('127.0.0.1', PORT), Server)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    only, bad = sys.argv[1:], 0
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(executable_path=os.environ.get('CHROME') or None)
+        for f in CHECKS:
+            if only and f.__name__ not in only:
+                continue
+            ERRORS.clear()
+            D.clear()
+            V.clear()
+            try:
+                f(b)
+                eq(ERRORS, [], 'errors on the page')
+                print('ok   ', f.__name__)
+            except Exception as e:
+                bad += 1
+                print('FAIL ', f.__name__, '-', f.__doc__.strip())
+                print('      ', str(e).split('Call log')[0].strip()[:600])
+                print('      ', traceback.format_exc().strip().splitlines()[-3:][0][:200])
+        b.close()
+    print(f'{bad} failed' if bad else 'Everything passed')
+    sys.exit(bool(bad))
+
+
+if __name__ == '__main__':
+    main()

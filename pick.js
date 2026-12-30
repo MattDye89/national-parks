@@ -120,13 +120,13 @@ const typed0=el=>el?.matches?.('textarea,input:not([type=checkbox],[type=radio],
   HTMLInputElement.prototype.select=function(){if(TOUCH.matches&&document.activeElement!==this)return;sel.call(this)}}
 const focus0={ok:false};   // a page redraw puts the cursor back in the box you were already typing in
 // Pressing beside a pop-up does what its Cancel or Close button does. If you typed something, it checks first.
-const OUT={add:'addx',gdlg:'gx',linkd:'linkx',named:'nx',fnd:'fndx',deld:'dno',ldlg:'l-cancel',xdlg:'fx-cancel',cdlg:'c-no',jdlg:'j-later',tdlg:'t-cancel',sdlg:'s-cancelb',gdlg2:'g-cancel',fdlg:'pfx',hdlg:'h-cancel',qdlg:'qno'},KEEP=new Set(['ldlg','tdlg','sdlg','hdlg','gdlg2']);
+const OUT={add:'addx',gdlg:'gx',linkd:'linkx',named:'nx',fnd:'fndx',deld:'dno',ldlg:'l-cancel',xdlg:'fx-cancel',cdlg:'c-no',jdlg:'j-later',tdlg:'t-cancel',sdlg:'s-cancelb',gdlg2:'g-cancel',fdlg:'pfx',hdlg:'h-cancel',qdlg:'qno',bkd:'bk-x',outd:'ou-x'},KEEP=new Set(['ldlg','tdlg','sdlg','hdlg','gdlg2']);
 const outside=(d,e)=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};let downOut=null;
-const formDirty=()=>{const d=form&&[...document.querySelectorAll('dialog[open]')].find(d=>KEEP.has(d.id));if(d)d.dataset.typed='1'};
+const formDirty=()=>{const d=form&&[...document.querySelectorAll('dialog[open]')].find(d=>KEEP.has(d.id));if(d)d.dataset.typed='1';keepDraft()};
+function leaveDlg(d){const go=()=>$(OUT[d.id]).click();if(KEEP.has(d.id)&&(d.dataset.typed||form?.added?.length))sure('Leave without saving?','What you typed or added here hasn\'t been saved.',go,'Leave');else go()}
 document.addEventListener('pointerdown',e=>{const d=e.target.closest?.('dialog');downOut=d&&outside(d,e)?d:null},true);
 document.addEventListener('click',e=>{
-  const d=e.target;if(d instanceof HTMLDialogElement&&d===downOut&&outside(d,e)&&OUT[d.id]){downOut=null;const go=()=>$(OUT[d.id]).click();
-    if(KEEP.has(d.id)&&(d.dataset.typed||form?.added?.length))sure('Leave without saving?','What you typed or added here hasn\'t been saved.',go,'Leave');else go();return}
+  const d=e.target;if(d instanceof HTMLDialogElement&&d===downOut&&outside(d,e)&&OUT[d.id]){downOut=null;leaveDlg(d);return}
   // The sheet with a stop's details on a phone, and the small card on the planner map, close the same way
   const pk=$('park');if(low.matches&&pk.classList.contains('open')&&!d.closest?.('#park,dialog,#toast,[data-sel],[data-go],#popd')&&d.isConnected)pk.classList.remove('open');
   if(pop&&d.isConnected&&!d.closest?.('#pop,[data-go],[data-sel]')){pop=null;placePop()}

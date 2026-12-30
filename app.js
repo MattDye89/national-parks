@@ -3,7 +3,7 @@ const HOSTED=!!window.claude?.use;   // true only inside Claude, where edits are
 const CLOUD=!HOSTED&&!!window.FIREBASE_CONFIG?.apiKey&&!!window.FIREBASE_CONFIG.projectId;   // live sharing on your own site
 let curWant=null,wantTr=0;
 let P=Object.fromEntries(PRE.map(p=>[p.id,cl(p)])),cur='one',tr=0,sel=null,view='home',past=[],next=[],db=null,live=false,vb=null,picked=null,ord=null,picking=false,hits=[],filt='all',info=null,pop=null;
-const setView=v=>{if(v===view)return;view=v;ord=null;picking=false;pop=null;vb=null;if(location.hash.slice(1)!==v)location.hash=v};
+let view0='';const setView=v=>{if(v===view)return;view0=view;view=v;pickd=null;ord=null;picking=false;pop=null;vb=null;if(location.hash.slice(1)!==v)location.hash=v};
 // The date a new plan starts with: May 1, 2027 until that's near, then the first of a month at least six weeks out
 const soonDay=()=>{const f=toD('2027-05-01'),n=tday()+42;if(f>=n)return '2027-05-01';const [y,m]=iso(n).split('-').map(Number);return iso(Date.UTC(y,m,1)/DAY)};
 const blank=()=>({id:'new',name:'My trip',order:0,trips:[{k:uid(),name:'Trip',start:soonDay(),ret:0,from:'home',to:'home',stops:[]}]});
@@ -222,6 +222,7 @@ const TYPES='main input:not([type=checkbox]):not([type=date]):not([type=search])
 // On narrow screens the rows of buttons scroll, so bring the chosen one into view
 const tabsIn=()=>document.querySelectorAll('.ftabs,#sub,#pf').forEach(b=>{if(b.scrollWidth<=b.clientWidth+4||!b.clientWidth)return;const a=b.querySelector('[aria-pressed=true],[aria-current]');if(!a)return;const r=a.getBoundingClientRect(),q=b.getBoundingClientRect();if(r.left<q.left+12||r.right>q.right-12)b.scrollLeft+=r.left-q.left-(q.width-r.width)/2});
 function render(refit){
+  if(view==='bookings'&&!bookings.set){bookings.set=true;if(!['plan','days','guide'].includes(view0)){const n=nextUp();if(n)cur=n.p.id}}
   const a=document.activeElement?.id,y=$('list').scrollTop;if(curWant&&P[curWant]&&!P[curWant].gone){cur=curWant;curWant=null;tr=0}unleg();if(P[cur]&&!P[cur].gone&&split(P[cur]))cur=plans().find(p=>p.par===cur)?.id||cur;if(!P[cur]||P[cur].gone||split(P[cur]))cur=first();tr=0;if(tr>=plan().trips.length)tr=0;evidence();
   const ae=document.activeElement,typed=ae?.matches?.(TYPES)&&ae.dataset.was!==undefined&&ae.value!==ae.dataset.was?[ae.value,ae.selectionStart,ae.dataset.was]:null;drawing=true;
   for(const v in VIEWS)$('v-'+v).hidden=v!==view;for(const v of ['days','guide','trip'])if(v!==view&&$('v-'+v).firstChild)$('v-'+v).replaceChildren();
@@ -302,12 +303,12 @@ async function cloud(){
   signUI();if(fb||cloud.on)return;cloud.on=true;clearTimeout(cloud.t);sync('Connecting');
   try{fb=await firebaseConnect(FIREBASE_CONFIG)}catch{sync('Offline. Saved in this browser');cloud.t=setTimeout(cloud,30000);return}finally{cloud.on=false}
   setTimeout(()=>{if($('sync').textContent==='Connecting')sync('Weak signal. Saved on this device')},12000);
-  fb.onUser(u=>{const was=user;user=u;signUI();if(!u){if(was)location.reload();else sync('Sign in to share');return}if(was)return;db=fb.db;sync('Connecting');
+  fb.onUser(u=>{const was=user;user=u;signUI();if(!u){if(was){if(wiping)wipeKeys();location.reload()}else sync('Sign in to share');return}if(was)return;db=fb.db;sync('Connecting');
     listen(null,e=>{offs.forEach(f=>f?.());offs=[];live=false;if(e?.code==='permission-denied'){sync('No access');toast((u.email||'This account')+' is not on the list in your Firestore rules. Add it there, then sign in again.')}else sync('Not connected. Saved in this browser')})});
 }
 async function signIn(){
   if(!fb){toast('Still connecting to Firebase. Try again in a moment.');cloud();return}
-  if(user){await fb.signOut();return}
+  if(user){outAsk();return}
   try{await fb.signIn()}catch(e){const c=e?.code||'';if(/closed|cancelled/.test(c)){if(STAND)toast('Sign-in didn\'t finish. Try again.');return}toast(/unauthorized-domain/.test(c)?'Add '+location.hostname+' to the authorized domains in Firebase Authentication.':/popup-blocked/.test(c)?'Your browser blocked the sign-in window. Allow pop-ups for this site.':/operation-not-allowed|configuration-not-found/.test(c)?'Turn on Google sign-in in Firebase Authentication.':'Sign-in did not work. Check firebase-config.js. '+c)}
 }
 
@@ -398,7 +399,7 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
   const b=e.target.closest('button,[data-stab],[data-spin],[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
   if(D.stab){stab=D.stab;if(view==='settings'){if(!b.matches('a'))settings()}}
-  if(srchClick(D)||binClick(D)||histClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||hubClick(b,D)||pickClick(b,D))return;
+  if(srchClick(D)||binClick(D)||histClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||safeClick(D)||hubClick(b,D)||pickClick(b,D))return;
   if(D.ptog){const k=D.ptog;if(t2().stops.some(s=>s.id===k)){commit(()=>setStops(t2(),t2().stops.filter(x=>x.id!==k)),true);toast(PARKS[k].n+' removed.',true)}else if(view!=='plan'){commit(p=>{const x=mk(PARKS[k]),q=p.trips[0];insert(q,spot(q,x),x)});toast(`${PARKS[k].n} added to ${plan().name}.`,true)}else miss(k);return}
   if(D.air){setAir(D.air);return}if(D.rec){commit(()=>{const s=find(D.rec).s;s.d=recDays(s.id)});return}
   if(D.x){askDel(D.x);return}
@@ -415,7 +416,7 @@ document.addEventListener('click',e=>{
   else if(D.r)commit(p=>{const t=p.trips[tr];t.ret=clamp(calc(t).ret+ +D.r,0,20)});
   else if(D.miss){if(!picking)miss(D.miss)}
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
-  else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id]||GVACT[b.id]||FXACT[b.id]||CMACT[b.id]||FDACT[b.id])?.();
+  else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id]||GVACT[b.id]||FXACT[b.id]||CMACT[b.id]||FDACT[b.id]||SFACT[b.id])?.();
 });
 const ACT={cstep:()=>commitStep(),sign:()=>signIn(),undo:()=>{$('toast').hidden=true;const f=toast.f;toast.f=null;f?f():swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
@@ -599,13 +600,6 @@ async function backup(){
   for(const i of ph)for(const s of ['thumbs/','photos/']){if(n%20===0)toast(`Gathering photos, ${Math.floor(n/2)} of ${ph.length}`);const d=await imgGet(s+i);if(d)o.push((n?',':'')+JSON.stringify(s+i)+':"'+d+'"');else{miss++;if(!n)continue}n++}
   o.push('}}');await file('national-park-hub-backup.json',HOSTED?o.join(''):o);toast(miss?`Backup saved, but ${Math.ceil(miss/2)} photos could not be reached. Connect and try again to include them.`:'Backup saved.');
 }
-function load(txt){
-  let d;try{d=JSON.parse(txt)}catch{}const ps=(Array.isArray(d?.plans)?d.plans:[]).map(clean).filter(Boolean);
-  if(!ps.length&&!d?.hub){toast('That file is not a backup from this site.');return}
-  for(const [k,v] of Object.entries(d.img||{}))if(/^(thumbs|photos)\/[\w-]{1,80}$/.test(k)&&JPG.test(v))idb.put('img',k,{d:v,up:true}).then(()=>markUp(k)).catch(()=>{});
-  let hn=0;for(const c of COLL)for(const [k,v] of Object.entries(d.hub?.[c]||{})){const w=tidyHub(c,k,v);if(w){hubSet(c,w.id,w);hn++}}
-  for(const p of ps){past.push(snap(p.id));p.at=Date.now();P[p.id]=p;save(p.id)}next=[];if(d.settings){loadSet(d.settings);save('settings')}if(!P[cur]||P[cur].gone)cur=first();sel=null;ord=null;render(true);toast('Loaded '+[ps.length&&pl(ps.length,'trip plan'),hn&&pl(hn,'saved item')].filter(Boolean).join(' and ')+'.');
-}
 const pipe=async(b,s)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
 async function share(){
   try{const z=await pipe(new TextEncoder().encode(JSON.stringify({...P[cur],kit:undefined})),new CompressionStream('deflate-raw'));let s='';for(const c of z)s+=String.fromCharCode(c);
@@ -619,7 +613,7 @@ async function fromLink(){
 
 /* ---------- start ---------- */
 const route=()=>{let v=location.hash.slice(1);if(OLDV[v]){v=OLDV[v];history.replaceState(null,'','#'+v)}setView(VIEWS[v]?v:'home');render(true)};
-addEventListener('hashchange',()=>{if(location.hash.startsWith('#s='))fromLink();else if(location.hash.slice(1)!==view){route();scrollTo(0,0)}});
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#s='))fromLink();else if(location.hash.slice(1)!==view){if(backShuts())return;route();scrollTo(0,0)}});
 const ro=new ResizeObserver(()=>{if(!dg&&!gm){vb=null;drawMap()}});ro.observe($('map'));
 window.claude?.hot?.snapshot?.(()=>({cur,tr,sel}));
 // The trip you had open may arrive a moment after the page does

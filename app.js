@@ -34,10 +34,10 @@ function fit(leg){
 // Places as many names as fit without covering dots, buttons or each other.
 function names(labs,boxes,u,vb,el){
   const box=id=>{const r=$(id).getBoundingClientRect(),m=el.getBoundingClientRect();if(r.width)boxes.push([vb[0]+(r.left-m.left)*u,vb[1]+(r.top-m.top)*u,vb[0]+(r.right-m.left)*u,vb[1]+(r.bottom-m.top)*u])};box('zoom');box('mtools');box('bar');
-  let tx='';for(const [a,s] of labs.sort((x,y)=>x[2]-y[2])){const w=s.length*6.9*u,H=14*u,z=15*u;
-    for(const [x,y] of [[a[0]+z,a[1]+4*u],[a[0]-z-w,a[1]+4*u],[a[0]-w/2,a[1]-16*u],[a[0]-w/2,a[1]+26*u]]){const b=[x,y-H+3*u,x+w,y+3*u];
+  let tx='';for(const [a,s,,nk] of labs.sort((x,y)=>x[2]-y[2])){const w=s.length*6.9*u,H=14*u,z=15*u;
+    for(const [x,y] of [[a[0]+z,a[1]+4*u],[a[0]-z-w,a[1]+4*u],[a[0]-w/2,a[1]-16*u],[a[0]-w/2,a[1]+26*u],[a[0]+z*.8,a[1]-9*u],[a[0]+z*.8,a[1]+17*u],[a[0]-z*.8-w,a[1]-9*u],[a[0]-z*.8-w,a[1]+17*u]]){const b=[x,y-H+3*u,x+w,y+3*u];
       if(b[0]<vb[0]||b[2]>vb[0]+vb[2]||b[1]<vb[1]||b[3]>vb[1]+vb[3]||boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;
-      boxes.push(b);tx+=`<text x="${x}" y="${y}" style="font-size:${13*u}px;stroke-width:${3*u}px">${E(s)}</text>`;break}}
+      boxes.push(b);tx+=`<text${nk?` class="nk" data-info="${nk}"`:''} x="${x}" y="${y}" style="font-size:${13*u}px;stroke-width:${3*u}px">${E(s)}</text>`;break}}
   return tx;
 }
 let gm=null;   // the Google map, once loaded
@@ -94,7 +94,7 @@ const maps=(a,b)=>`https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lo
 const lead=p=>Math.min(...p.trips.map(t=>toD(t.start)));
 // Text that turns into a date field when clicked
 const dateIn=(id,v,lab)=>`<span class="dt"><span>${dow(toD(v))}, ${md(toD(v))}${v.startsWith('2027')?'':', '+v.slice(0,4)}</span><input id="${id}" type="date" min="2026-01-01" max="2035-12-31" value="${v}" aria-label="${E(lab)}"></span>`;
-const TRIPV=['trips','plan','compare','calendar'],PLANV=['plan','compare','calendar'];
+const TRIPV=['trips','ideas','plan','compare','calendar'],PLANV=['plan','compare','calendar'];
 function header(){
   const y0=toD('2027-01-01');
   const L=plans();$('opts').innerHTML=L.map(p=>{const s=stats(p),on=p.id===cur,a=lead(p),yr=`<span class="yr">${p.trips.map(t=>{const c=calc(t),a=Math.max(0,(c.start-y0)/365*100),b=Math.min(100,(c.end+1-y0)/365*100);return b>a?`<i style="left:${a}%;width:${b-a}%"></i>`:''}).join('')}</span>`,txt=`<span>${pl(p.trips.length,'leg')}, ${pl(s.days,'day')}, ${N(s.mi)} mi</span>`;
@@ -182,7 +182,7 @@ function parks(){
   $('pcount').textContent=`${n} visited, outlined in gold. ${64-n} to go. Click a park for details.`;
   $('pf').innerHTML=[['all','All'],['seen','Visited'],['no','Not visited'],['plan','On '+p.name],['far','Alaska, Hawaii and islands']].map(([k,t])=>`<button class="b" data-f="${k}" aria-pressed="${filt===k}">${E(t)}</button>`).join('');
   $('grid').innerHTML=all.filter(k=>has[filt](k.id)&&(!q||(k.n+' '+(k.far||'')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036fʻ]/g,'').includes(q))||info===k.id).map(k=>{const o=on[k.id],sn=isSeen(k.id),nd=INFO[k.id].p.some(x=>x.need),op=info===k.id,when=o?span(o[0].r.a,o[0].r.b)+(p.trips.length>1?', '+E(o[0].t.name):''):'';
-    return `<button class="tile t-${o?'plan':'open'}${sn?' seen':''}${op?' cur':''}" id="tile-${k.id}" data-info="${k.id}" aria-expanded="${op}">${ART(k.id)}<span class="cap"><b>${E(k.n)}</b><span>${sn?'Visited'+(o&&p.status!=='done'?', and '+when:''):when||k.far||'Not visited yet'}</span>${nd&&!sn?'<span class="pt">Ticket needed</span>':''}</span></button>${op?`<article class="more" id="more"><header>${ART(k.id,'hero')}<div style="flex:1"><h2>${E(k.n)}</h2><p>${o?`On ${E(p.name)}, ${when}`:k.far?E(k.far)+'. Too far for the driving planner, but you can log it and save it as a past trip.':'Not on '+E(p.name)}</p><div class="row" style="margin-top:10px"><button class="b go" data-newpark="${k.id}">Write a log entry</button>${o?`<button class="b" data-sel="${o[0].r.s.k}">Show in planner</button>`:k.far?'':`<button class="b" data-add="${k.id}">Add to ${E(p.name)}</button>`}<label class="vis"><input type="checkbox" id="seen-${k.id}" data-seen="${k.id}"${sn?' checked':''}${EV.has(k.id)?' disabled':''}>Visited${EV.has(k.id)?', from your trips and log':''}</label></div></div><button class="b" data-info="${k.id}">Close</button></header>${parkMore(k.id)}${about(k.id,o?.[0].r)}</article>`:''}`}).join('')||'<p>No parks match.</p>';
+    return `<button class="tile t-${o?'plan':'open'}${sn?' seen':''}${op?' cur':''}" id="tile-${k.id}" data-info="${k.id}" aria-expanded="${op}">${ART(k.id)}<span class="cap"><b>${E(k.n)}</b><span>${sn?'Visited'+(o&&p.status!=='done'?', and '+when:''):when||k.far||'Not visited yet'}</span>${nd&&!sn?'<span class="pt">Ticket needed</span>':''}</span></button>${op?`<article class="more" id="more"><header>${ART(k.id,'hero')}<div style="flex:1"><h2>${E(k.n)}</h2><p>${o?`On ${E(p.name)}, ${when}`:k.far?E(k.far)+'. Too far for the driving planner, but you can log it and save it as a past trip.':'Not on '+E(p.name)}</p><div class="row" style="margin-top:10px"><button class="b go" data-newpark="${k.id}">Write a log entry</button>${o?`<button class="b" data-sel="${o[0].r.s.k}">Show on route</button>`:k.far?'':`<button class="b" data-add="${k.id}">Add to ${E(p.name)}</button>`}<label class="vis"><input type="checkbox" id="seen-${k.id}" data-seen="${k.id}"${sn?' checked':''}${EV.has(k.id)?' disabled':''}>Visited${EV.has(k.id)?', from your trips and log':''}</label></div></div><button class="b" data-info="${k.id}">Close</button></header>${parkMore(k.id)}${about(k.id,o?.[0].r)}</article>`:''}`}).join('')||'<p>No parks match.</p>';
 }
 
 /* ---------- settings ---------- */
@@ -208,7 +208,7 @@ function settings(){
   if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'');$('hostb').hidden=!HOSTED;
   $('setsum').innerHTML=`<p><b>About ${Math.round(cap()*4)/4} hours of driving fit in a day</b>, between ${clock(SET.go)} and ${SET.arr===24?'midnight':clock(SET.arr)} with breaks.</p>${plans().map(p=>{const s=stats(p);return `<p>${E(p.name)}: ${pl(s.days,'day')}, ${pl(s.wk,'weekday')}, ${N(s.hr)} hours driving, about $${N(Math.round(s.cost/100)*100)}</p>`}).join('')}`;
 }
-const VIEWS={home,parks,trips,log,settings,plan:()=>{planView();parkView()},bookings,compare,calendar};
+const VIEWS={home,parks,trips,ideas:ideasView,log,settings,plan:()=>{planView();parkView()},bookings,compare,calendar};
 // Fields whose half-typed text must survive an update from the other person
 const TYPES='main input:not([type=checkbox]):not([type=date]):not([type=search]),main textarea,.ie';let drawing=false;
 function render(refit){
@@ -360,7 +360,7 @@ function dragEnd(ok){if(!dg)return;const d=dg;dg=null;if(!d.on)return;cancelAnim
 addEventListener('pointerup',e=>{if(dg&&e.pointerId===dg.id)dragEnd(true)});addEventListener('pointercancel',()=>dragEnd(false));
 document.addEventListener('click',e=>{if(supp){e.stopPropagation();e.preventDefault();supp=false}},true);
 document.addEventListener('keydown',e=>{
-  const dk=e.target.closest?.('.dot');if(dk&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(dk.dataset.info||dk.dataset.logpark){dk.dispatchEvent(new MouseEvent('click',{bubbles:true}));return}const id=dk.dataset.p;dk.dataset.miss?miss(id):dot(dk.dataset.go);(pop?$('popd'):document.querySelector(`.dot[data-p="${id}"]`))?.focus();return}
+  const dk=e.target.closest?.('.dot');if(dk&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(dk.dataset.info&&view==='home'){hoverOpen(dk,true);return}if(dk.dataset.info||dk.dataset.logpark){dk.dispatchEvent(new MouseEvent('click',{bubbles:true}));return}const id=dk.dataset.p;dk.dataset.miss?miss(id):dot(dk.dataset.go);(pop?$('popd'):document.querySelector(`.dot[data-p="${id}"]`))?.focus();return}
   if(e.target.matches?.('.ie')){if(e.key==='Enter')e.target.blur();else if(e.key==='Escape'){e.target.value=e.target.dataset.was??e.target.value;e.target.blur()}return}
   if(e.key==='Escape'&&pop){pop=null;placePop();return}
   if(e.target.id==='nname'&&e.key==='Enter'){e.preventDefault();saveName();return}
@@ -380,10 +380,10 @@ const menu=o=>{$('menu').hidden=!o;$('menub').setAttribute('aria-expanded',o)};
 document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
   const b=e.target.closest('button,[data-go],[data-sel],[data-miss],[data-info],[data-logpark]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
-  if(hubClick(b,D))return;
+  if(ideaClick(D)||hubClick(b,D))return;
   if(D.x){askDel(D.x);return}
   if(D.rm){const n=find(D.rm).s.n;commit(()=>{const f=find(D.rm);drop(f.t,D.rm);if(sel===D.rm)sel=null});toast(n+' removed.',true);return}
-  if(D.info){if(view!=='parks'){info=D.info;filt='all';$('pq').value='';go('parks');$('more')?.scrollIntoView({block:'start'});return}const o=info===D.info;info=o?null:D.info;render();o?$('tile-'+D.info)?.focus({preventScroll:true}):$('more').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return}
+  if(D.info){if(view==='home'&&b.closest('#pmap,#pfar')&&hoverTap(b)){return}hidePop();if(view!=='parks'){info=D.info;filt='all';$('pq').value='';go('parks');$('more')?.scrollIntoView({block:'start'});return}const o=info===D.info;info=o?null:D.info;render();o?$('tile-'+D.info)?.focus({preventScroll:true}):$('more').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return}
   if(D.add){addOpen(PARKS[D.add]);return}
   if(D.o){cur=D.o;pop=null;tr=plan().trips.length>3?-1:0;ord=null;sel=null;render(true)}
   else if(D.go)dot(D.go);
@@ -395,7 +395,7 @@ document.addEventListener('click',e=>{
   else if(D.r)commit(p=>{const t=p.trips[tr];t.ret=clamp(calc(t).ret+ +D.r,0,20)});
   else if(D.miss){if(!picking)miss(D.miss)}
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
-  else (ACT[b.id]||HACT[b.id])?.();
+  else (ACT[b.id]||HACT[b.id]||IACT[b.id])?.();
 });
 const ACT={sign:()=>signIn(),undo:()=>{$('toast').hidden=true;swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},popm:()=>{const k=pop;pop=null;moveTo(k,tr,null,false);show(k)},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
@@ -439,7 +439,7 @@ document.addEventListener('focusout',e=>{const x=e.target;if(drawing)return;if(x
   if(DATES.test(x.id)&&x.value!==x.defaultValue){clearTimeout(dateT);const o={id:x.id,value:x.value,dataset:{}};press?wait.push(()=>changed(o)):changed(o)}});
 const goodDate=v=>/^20[23]\d-\d\d-\d\d$/.test(v);
 function changed(x){
-  if(hubChange(x))return;
+  if(ideaChange(x)||hubChange(x))return;
   const i=x.id,v=x.value,D=x.dataset;
   if(i==='imp'){const f=x.files[0];if(f)f.text().then(load);x.value='';return}
   if(D.b)return commit(p=>{(p.books??={})[D.b]={ref:'',...p.books[D.b],done:x.checked}});

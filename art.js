@@ -1,5 +1,5 @@
 // Original flat poster scenes, one per park, drawn in code on a 100 x 100 square.
-const ART=(()=>{
+const SCENE=(()=>{
 const K={sno:'#f8f4e8',crm:'#f6e6c4',snd:'#ecc88e',gld:'#ffd97d',org:'#ee6055',red:'#c4483a',mar:'#7d2b27',pnk:'#f0b3a0',ros:'#d97b6c',pur:'#6b5377',ind:'#3b3f66',nav:'#1f3247',blu:'#3d7ea6',sky:'#a8d3d6',tea:'#2c8d88',aqu:'#6cc3b8',grn:'#3f7048',mos:'#7f9a49',drk:'#1f3a2c',blk:'#1b2425',stn:'#8f887b',gry:'#c4bfb0',brn:'#6e4128',slt:'#56697a'};
 const c=x=>K[x]||x,R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c(f)}"/>`,D=(d,f,o)=>`<path d="${d}" fill="${c(f)}"${o?` opacity="${o}"`:''}/>`,C=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c(f)}"/>`,L=(d,s,w)=>`<path d="${d}" fill="none" stroke="${c(s)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const S=(a,b,h=34)=>R(0,0,100,100,a)+(b?R(0,h,100,100,b):'');
@@ -82,3 +82,7 @@ const road=()=>S('sky','crm',36)+C(74,28,8,'gld')+hill(50,'mos',1)+hill(60,'grn'
 const memo={};
 return (id,cls='art')=>`<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${memo[id]??=(Z[id]||road)()}</svg>`;
 })();
+// Each park's emblem: a round patch around its scene. Towns keep the plain road scene.
+let artN=0;
+const ART=(id,cls='')=>{if(typeof PARKS==='undefined'||!PARKS[id])return SCENE(id,cls);const c='em'+(++artN),n=PARKS[id].n.toUpperCase(),big=/hero/.test(cls),sz=n.length>24?6.4:n.length>17?7.4:9;
+  return `<svg class="art em ${cls}" viewBox="-16 -16 132 132" aria-hidden="true"><defs><clipPath id="${c}"><circle cx="50" cy="50" r="${big?43:51}"/></clipPath>${big?`<path id="${c}t" d="M-1 50A51 51 0 0 1 101 50"/>`:''}</defs><circle cx="50" cy="50" r="65" fill="#fffdf6"/><circle cx="50" cy="50" r="61" fill="var(--green)"/><g clip-path="url(#${c})">${SCENE(id).replace('<svg ','<svg x="0" y="0" width="100" height="100" ')}</g><circle cx="50" cy="50" r="${big?43:51}" fill="none" stroke="#ffd97d" stroke-width="1.6"/><circle cx="50" cy="50" r="${big?61:56}" fill="none" stroke="#fffdf6" stroke-width="1" stroke-dasharray="2.6 2.6"${big?' opacity="0"':''}/>${big?`<text font-size="${sz}" font-weight="800" fill="#fffdf6" letter-spacing=".9" text-anchor="middle" style="font-family:Jost,Futura,sans-serif"><textPath href="#${c}t" startOffset="50%">${n}</textPath></text><path d="M${[0,1,2].map(i=>`${38+i*12} 104l2.2-3.6 2.2 3.6z`).join('M')}" fill="#ffd97d"/>`:''}</svg>`};

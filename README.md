@@ -16,9 +16,10 @@ On a free GitHub plan, Pages needs a public repository, and the site itself is o
 
 ## The sections
 
-- **Home** shows the next trip, your progress, dates to book, park alerts and the latest log entry.
+- **Home** opens with how many parks you have completed and a map. Point at a park for a quick card. Below are the next trip, photos, dates to book, park alerts and the latest log entry.
 - **Parks** has all 64 parks, with your visits, notes and photos. A park counts as visited once it's in the log, a past trip or a finished plan. You can also mark one by hand.
-- **Trips** holds upcoming, possible and past trips, plus the driving planner. A trip has one or more **legs**. The planner covers the lower 48.
+- **Trip Planner** holds upcoming, possible and past trips, plus the driving planner. A trip has one or more **legs**. The planner covers the lower 48.
+- **Trip ideas**, inside Trip Planner, asks Claude for three trips you can save and edit. It needs a Claude API key, kept only in your browser, or you can copy and paste with no key.
 - **Travel log** entries carry parks, a place, a date, a trip and photos, and you can search all of it.
 - **Bookings** has your reservations, and the passes and permits each trip needs.
 - **Settings** has the Park Service key, backups, the calendar file and driving limits.
@@ -73,6 +74,7 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `info.js` | Highlights, crowds, closures, fees, permits and booking links for each park |
 | `hikes.js` | Well-known hikes with approximate round trips, and AllTrails links |
 | `far.js` | The 12 parks in Alaska, Hawaii and the territories |
+| `ideas.js` | Trip ideas from Claude |
 | `hub.js` | Home, travel log, photos, past trips, reservations and live alerts |
 | `art.js` | The original scene for each park, drawn in code |
 | `data.js` | Park locations, good seasons, starting plans, and miles and hours between parks |

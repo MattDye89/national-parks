@@ -40,10 +40,32 @@ async function lookUp(name,near){
     const hit=L.filter(f=>f.properties.name&&(/US|CA|MX/.test(f.properties.countrycode||'US'))).map(f=>{const n=w(f.properties.name);return {f,m:q.filter(x=>n.includes(x)).length/Math.max(1,q.length),d:near?crow(near,at2(f)):0}}).filter(x=>x.m>=.5&&x.d<150).sort((a,b)=>b.m-a.m||a.d-b.d)[0];
     return hit?{...at2(hit.f),c:kindOf(hit.f.properties)}:null}catch{return null}
 }
-// Photos added with no signal get their place filled in later
-let wbusy=false;const wtried=new Set();
+// Gives photos their park and place from the location saved with them: ones added with no signal, and ones added before the site could do this.
+// Each photo is done once, so tags you change afterward stay as you set them.
+let wbusy=false,wnow=null;const wtried=new Set(),oldGuess=(la,lo)=>{const k=Object.keys(PARKS).map(k=>[crow(PARKS[k],{lat:la,lon:lo}),k]).sort((a,b)=>a[0]-b[0])[0];return k[0]<70?k[1]:null};
+const unplaced=()=>Object.values(HUB.pics).filter(e=>e.lat!==null&&!e.geo&&!wtried.has(e.id));
 async function fillPlaces(){
-  if(wbusy||HOSTED||!navigator.onLine||CLOUD&&user&&!live)return;wbusy=true;
-  try{for(const e of Object.values(HUB.pics)){if(e.lat===null||e.place&&!e.place.startsWith('Near ')||wtried.has(e.id))continue;wtried.add(e.id);const w=await whereIs(e.lat,e.lon);if(!w.sure)break;const v=HUB.pics[e.id];if(!v||v.place!==e.place)continue;const n=spotName(w);if(n||w.park&&!v.parks.length)await hubSet('pics',e.id,{...v,place:n,places:[w.also,w.place].filter(Boolean),parks:v.parks.length||!w.park?v.parks:[w.park]})}}catch{}
-  wbusy=false;
+  if(wbusy||HOSTED||!navigator.onLine||CLOUD&&user&&!live)return;const L=unplaced(),J=Object.values(HUB.log).filter(e=>e.lat!==null&&!e.geo&&!e.places.length&&!wtried.has(e.id));if(!L.length&&!J.length)return;wbusy=true;let n=0,i=0;
+  try{for(const e of L){wnow={i:++i,n:L.length};geoUI();wtried.add(e.id);const w=await whereIs(e.lat,e.lon);if(!w.sure){wtried.delete(e.id);break}const v=HUB.pics[e.id];if(!v||v.geo)continue;
+      const auto=!v.place||v.place.startsWith('Near '),guess=v.parks.length===1&&v.parks[0]===oldGuess(v.lat,v.lon);   // the first version tagged any park within 70 miles
+      await hubSet('pics',e.id,{...v,geo:1,...(auto?{place:spotName(w),places:[w.also,w.place].filter(Boolean)}:{}),parks:w.park?[...new Set([w.park,...(guess?[]:v.parks)])]:guess?[]:v.parks});n++}
+    for(const e of J){wtried.add(e.id);const w=await whereIs(e.lat,e.lon);if(!w.sure)break;const v=HUB.log[e.id];if(!v||form?.doc?.id===e.id)continue;await hubSet('log',e.id,{...v,geo:1,places:v.places.length?v.places:[w.also,w.place].filter(p=>p&&p.c!=='town'),parks:v.parks.length||!w.park?v.parks:[w.park]})}}catch{}
+  wbusy=false;wnow=null;geoUI();if(n>1)toast(`Updated the park and place on ${pl(n,'photo')}.`);
+}
+/* ---------- photos whose location wasn't kept ---------- */
+// The site stores a smaller copy without the camera details. Choosing the same photos again lets it read the location and match each one by its looks.
+const lost=()=>Object.values(HUB.pics).filter(e=>e.lat===null);
+function geoUI(){const q=$('geo');if(!q)return;const n=lost().length;q.hidden=!wnow&&!n&&!geoUI.msg;$('geot').textContent=wnow?`Finding where photo ${wnow.i} of ${wnow.n} was taken.`:geoUI.msg||`${pl(n,'photo')} ${n===1?'has':'have'} no location saved. Choose the same ${n===1?'photo':'photos'} from your phone again and the site will read where ${n===1?'it was':'they were'} taken. Nothing is added twice.`;$('geob').hidden=!!wnow||!n;$('geob').disabled=!!geoUI.on}
+const look=im=>{const c=document.createElement('canvas');c.width=9;c.height=8;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(im,0,0,9,8);const d=x.getImageData(0,0,9,8).data,g=i=>d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11,h=[];for(let y=0;y<8;y++)for(let k=0;k<8;k++)h.push(g(y*9+k)-g(y*9+k+1));return {h,r:im.naturalWidth/im.naturalHeight,c:[0,1,2].map(k=>{let s=0;for(let i=0;i<72;i++)s+=d[i*4+k];return s/72})}};
+const likeness=(a,b)=>Math.abs(a.r-b.r)>.06?99:a.h.reduce((n,x,i)=>n+(x*b.h[i]<0&&Math.min(Math.abs(x),Math.abs(b.h[i]))>3||Math.abs(x-b.h[i])>24?1:0),0)+Math.max(...a.c.map((x,i)=>Math.abs(x-b.c[i])))/6;
+const loadIm=async u=>{const im=new Image();im.src=u;await im.decode();return im};
+async function rematch(files){
+  geoUI.on=true;let i=0,hit=0,nogps=0,miss=0;const C=[];geoUI.msg='Looking at the photos on the site.';geoUI();
+  for(const x of allPics()){if(HUB.pics[x.e.id]&&x.e.lat!==null)continue;try{const s=await imgGet('thumbs/'+x.p.id);if(s)C.push({...x,id:x.e.id,l:look(await loadIm(s))})}catch{}}
+  for(const f of files){geoUI.msg=`Checking photo ${++i} of ${files.length}.`;geoUI();
+    try{const g=await exif(f);if(g.lat===undefined){nogps++;continue}const u=URL.createObjectURL(f);let l;try{l=look(await loadIm(u))}finally{URL.revokeObjectURL(u)}
+      const b=C.filter(c=>!c.used).map(c=>[likeness(l,c.l),c]).sort((a,b)=>a[0]-b[0])[0];if(!b||b[0]>11){miss++;continue}b[1].used=true;hit++;const id=b[1].id;
+      if(HUB.pics[id])await hubSet('pics',id,{...HUB.pics[id],lat:g.lat,lon:g.lon,...(g.date?{date:g.date}:{})});
+      else{const w=await whereIs(g.lat,g.lon),v=HUB.log[id];if(v)await hubSet('log',id,{...v,places:uniq([...v.places,...[w.also,w.place].filter(p=>p&&p.c!=='town')]),parks:w.park&&!v.parks.includes(w.park)?[...v.parks,w.park]:v.parks})}}catch{miss++}}
+  geoUI.on=false;geoUI.msg=[hit?`Found the location for ${pl(hit,'photo')}.`:'',nogps?`${pl(nogps,'photo')} had no location to read. When you choose photos, tap Options and turn on Location.`:'',miss?`${pl(miss,'photo')} didn't match anything on the site, so nothing was added.`:''].filter(Boolean).join(' ');geoUI();await fillPlaces();
 }

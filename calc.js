@@ -31,44 +31,51 @@ function leg(a,b){
   const mi=Math.round(crow(a,b)*1.22/5)*5;
   return {mi,hr:q4((mi/58+(mi>5?.2:0))*SET.veh),est:true};
 }
-const AIR=`Boston 42.36 -71.01,Portland ME 43.65 -70.31,Bangor 44.81 -68.83,New York 40.64 -73.78,Washington 38.95 -77.46,Charleston WV 38.37 -81.59,Charlotte 35.21 -80.94,Columbia SC 33.94 -81.12,Knoxville 35.81 -83.99,Atlanta 33.64 -84.43,Miami 25.79 -80.29,Key West 24.56 -81.76,Nashville 36.12 -86.68,Little Rock 34.73 -92.22,St. Louis 38.75 -90.37,Chicago 41.98 -87.9,Cleveland 41.41 -81.85,Minneapolis 44.88 -93.22,Duluth 46.84 -92.19,Houghton 47.17 -88.49,Fargo 46.92 -96.82,Bismarck 46.77 -100.75,Rapid City 44.05 -103.06,Denver 39.86 -104.67,Montrose 38.51 -107.89,Jackson Hole 43.61 -110.74,Bozeman 45.78 -111.15,Kalispell 48.31 -114.26,Salt Lake City 40.79 -111.98,Las Vegas 36.08 -115.15,Phoenix 33.43 -112.01,Tucson 32.12 -110.94,Albuquerque 35.04 -106.61,El Paso 31.81 -106.38,Midland 31.94 -102.2,Dallas 32.9 -97.04,San Antonio 29.53 -98.47,Los Angeles 33.94 -118.41,Santa Barbara 34.43 -119.84,Fresno 36.78 -119.72,San Francisco 37.62 -122.38,Sacramento 38.7 -121.59,Reno 39.5 -119.77,Medford 42.37 -122.87,Portland OR 45.59 -122.6,Seattle 47.45 -122.31`.split(',').map(s=>{const m=s.match(/^(.*) (-?[\d.]+) (-?[\d.]+)$/);return {id:'air',n:m[1]+' airport',lat:+m[2],lon:+m[3]}});
-const airport=p=>AIR.reduce((b,a)=>crow(a,p)<crow(b,p)?a:b);
+const AIR=`BOS Boston 42.36 -71.01,PWM Portland ME 43.65 -70.31,BGR Bangor 44.81 -68.83,JFK New York 40.64 -73.78,IAD Washington 38.95 -77.46,CRW Charleston WV 38.37 -81.59,CLT Charlotte 35.21 -80.94,CAE Columbia SC 33.94 -81.12,TYS Knoxville 35.81 -83.99,ATL Atlanta 33.64 -84.43,MIA Miami 25.79 -80.29,EYW Key West 24.56 -81.76,BNA Nashville 36.12 -86.68,LIT Little Rock 34.73 -92.22,STL St. Louis 38.75 -90.37,ORD Chicago 41.98 -87.9,CLE Cleveland 41.41 -81.85,MSP Minneapolis 44.88 -93.22,DLH Duluth 46.84 -92.19,CMX Houghton 47.17 -88.49,FAR Fargo 46.92 -96.82,BIS Bismarck 46.77 -100.75,RAP Rapid City 44.05 -103.06,DEN Denver 39.86 -104.67,MTJ Montrose 38.51 -107.89,JAC Jackson Hole 43.61 -110.74,BZN Bozeman 45.78 -111.15,GPI Kalispell 48.31 -114.26,SLC Salt Lake City 40.79 -111.98,LAS Las Vegas 36.08 -115.15,PHX Phoenix 33.43 -112.01,TUS Tucson 32.12 -110.94,ABQ Albuquerque 35.04 -106.61,ELP El Paso 31.81 -106.38,MAF Midland 31.94 -102.2,DFW Dallas 32.9 -97.04,SAT San Antonio 29.53 -98.47,LAX Los Angeles 33.94 -118.41,SBA Santa Barbara 34.43 -119.84,FAT Fresno 36.78 -119.72,SFO San Francisco 37.62 -122.38,SMF Sacramento 38.7 -121.59,RNO Reno 39.5 -119.77,MFR Medford 42.37 -122.87,PDX Portland OR 45.59 -122.6,SEA Seattle 47.45 -122.31,IND Indianapolis 39.72 -86.29,ANC Anchorage 61.17 -149.99,FAI Fairbanks 64.82 -147.86,GST Gustavus 58.43 -135.71,AKN King Salmon 58.68 -156.65,OTZ Kotzebue 66.88 -162.6,PTA Port Alsworth 60.2 -154.32,BTT Bettles 66.91 -151.53,OGG Kahului 20.9 -156.43,ITO Hilo 19.72 -155.05,PPG Pago Pago -14.33 -170.71,STT St. Thomas 18.34 -64.97`.split(',').map(s=>{const m=s.match(/^(\w+) (.*) (-?[\d.]+) (-?[\d.]+)$/);return {id:'air',code:m[1],n:m[2]+' airport',lat:+m[3],lon:+m[4]}});
+// Small airports have fewer flights, so a bigger one wins when it's nearly as close
+const SMALLAP=new Set('BGR CRW CAE CMX DLH MTJ JAC GPI SBA FAT MFR MAF BIS FAR LIT RAP PWM'.split(' ')),FLYIN={gaar:'BTT',kova:'OTZ',katm:'AKN',lacl:'PTA',glba:'GST'},apBy=c=>AIR.find(a=>a.code===c);
+const airport=p=>FLYIN[p.id]?apBy(FLYIN[p.id]):p.id==='home'?apBy('IND'):p.code?p:AIR.reduce((b,a)=>{const x=crow(a,p)+(SMALLAP.has(a.code)?60:0);return Object.values(FLYIN).includes(a.code)||b&&x>=b.x?b:{a,x}},null).a;
 const pt=x=>typeof x==='string'?(SET.fly===0?PTS.home:PTS[x]||PTS.home):x;   // with flights off, legs that began at an airport start from home
 
 /* ---------- one leg, day by day ---------- */
-// Flying makes sense when one end of the leg is a long haul and the other isn't close to home, since you give the rental car back out there.
-const hops=t=>t.stops.length?[leg(PTS.home,t.stops[0]).hr,leg(t.stops.at(-1),PTS.home).hr]:[0,0];
-const canFly=t=>{const h=hops(t);return SET.fly>0&&t.from==='home'&&t.to==='home'&&Math.max(...h)>SET.flyover&&Math.min(...h)>SET.flyover/2};
-const flying=t=>SET.fly>0&&t.from==='home'&&t.to==='home'&&t.stops.length>0&&(t.fly===undefined?SET.fly===2&&canFly(t):t.fly);
-const startPt=t=>flying(t)?airport(t.stops[0]):pt(t.from),endPt=t=>flying(t)?airport(t.stops.at(-1)):pt(t.to);
-const ends=t=>[startPt(t),...t.stops,endPt(t)];
-const flight=a=>q4(crow(PTS.home,a)/480+.5+SET.airh);   // door to door, before the drive at the far end
+const startPt=t=>pt(t.from),endPt=t=>pt(t.to),ends=t=>[startPt(t),...t.stops,endPt(t)];
+const flight=(a,b)=>q4(crow(a,b)/480+.5+SET.airh);   // door to door, before the drive at each end
+// Islands, Alaska and parks with no road have to be flown to
+const mustFly=(a,b)=>farAt(a)!==farAt(b)||(FLYIN[a.id]||FLYIN[b.id])&&a.id!==b.id||farAt(a)==='hi'&&airport(a)!==airport(b);
+// One move between two places, by road or by air
+function hop(a,b,fly){
+  const must=!!mustFly(a,b),A=must||fly?airport(a):null,B=must||fly?airport(b):null;
+  if(!must&&(!fly||A===B)){const l=leg(a,b);return {...l,air:0}}
+  const g=(p,q)=>FLYIN[p.id]||p.id==='home'||p.id==='air'?{mi:0,hr:0}:leg(p,q),x=g(a,A),y=g(b,B);return {mi:x.mi+y.mi,hr:x.hr+y.hr,h0:x.hr,h1:y.hr,est:true,air:flight(A,B),A,B,must};
+}
+// The road and air parts of a trip, in order, for the maps
+const segs=t=>{const o=[],P=ends(t);for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],h=hop(a,b,i<P.length-1?b.fly:t.fb);if(!h.air)o.push({a,b});else{if(!FLYIN[a.id])o.push({a,b:h.A});o.push({a:h.A,b:h.B,air:true});if(!FLYIN[b.id])o.push({a:h.B,b})}}return o.filter(x=>x.air||crow(x.a,x.b)>.5)};
 function calc(t){
-  const fly=flying(t),pts=ends(t),start=toD(t.start),rows=[],legs=[],full=1+SET.brk/120,day=SET.arr-SET.go;
+  const start=toD(t.start),rows=[],legs=[],full=1+SET.brk/120,day=SET.arr-SET.go,S0=startPt(t);
   let cur=start,streak=0;
   t.stops.forEach((s,i)=>{
-    const e=leg(pts[i],s),own=!(fly&&!i),hr=own?s.hr??e.hr:e.hr,mi=own?s.mi??e.mi:e.mi,air=fly&&!i?flight(pts[0]):0;
-    let least=need(hr);if(air&&air+hr*full>day+2)least=Math.max(least,1);
-    const n=own?Math.max(s.t,least):least,l={a:pts[i].n,b:s.n,mi,hr,est:e.est&&s.mi==null,days:n+1,row:i,air,ap:air?pts[0].n:''};
+    const p=i?t.stops[i-1]:S0,e=hop(p,s,s.fly),own=!e.air,hr=own?s.hr??e.hr:e.hr,mi=own?s.mi??e.mi:e.mi;
+    const least=own?need(hr):e.air+hr*full>day+2?1:0,n=own?Math.max(s.t,least):least,l={a:p.n,b:s.n,mi,hr,est:e.est&&s.mi==null,days:n+1,row:i,air:e.air,A:e.A,B:e.B,h0:e.h0||0,must:e.must,ap:e.B?.n||'',p0:e.air?(FLYIN[s.id]?s:e.B):p};
     legs.push(l);
     const dd=driveDays(hr),a=cur+n,b=a+s.d-1;
-    if(hr<3)streak=0;else streak=n+1>dd?dd:streak+dd;
-    rows.push({s,i,l,t:n,least,drive:cur,a,b,fly,streak,eta:air&&!n?SET.go+air+hr*full:SET.go+hr/(n+1)*full});
+    if(hr<3||e.air)streak=0;else streak=n+1>dd?dd:streak+dd;
+    rows.push({s,i,l,t:n,least,drive:cur,a,b,fly:!own,streak,eta:e.air&&!n?SET.go+e.air+hr*full:SET.go+hr/(n+1)*full});
     if(s.d>1)streak=0;cur=b+1;
   });
-  const has=t.stops.length>0,e=has?leg(pts.at(-2),pts.at(-1)):{mi:0,hr:0},air=fly?flight(pts.at(-1)):0;
-  const retLeast=!has?0:fly?(air+e.hr*full>day+2?2:1):Math.max(0,Math.ceil((e.hr-4.25)/cap())),ret=fly?retLeast:Math.max(has?t.ret:0,retLeast);
-  const back={a:has?pts.at(-2).n:'',b:pts.at(-1).n,mi:e.mi,hr:e.hr,est:e.est,days:Math.max(1,ret),row:-1,air,ap:fly?pts.at(-1).n:''};
+  const has=t.stops.length>0,z=t.stops.at(-1),e=has?hop(z,endPt(t),t.fb):{mi:0,hr:0,air:0},fly=!!e.air;
+  const retLeast=!has?0:fly?(e.air+e.hr*full>day+2?2:1):Math.max(0,Math.ceil((e.hr-4.25)/cap())),ret=fly?retLeast:Math.max(has?t.ret:0,retLeast);
+  const back={a:has?z.n:'',b:endPt(t).n,mi:e.mi,hr:e.hr,est:e.est,days:Math.max(1,ret),row:-1,air:e.air,A:e.A,B:e.B,must:e.must,ap:e.A?.n||'',end:fly?(FLYIN[z.id]?z:e.A):endPt(t)};
   if(has)legs.push(back);
   const end=Math.max(start,cur-1+ret);let wk=0;for(let d=start;d<=end;d++)if(wd(d)%6)wk++;
-  const road=legs.reduce((n,l)=>n+l.mi,0),hr=legs.reduce((n,l)=>n+l.hr,0),stay=t.stops.reduce((n,s)=>n+s.d,0);
-  const flown=fly||pt(t.from).id!=='home'||pt(t.to).id!=='home';
-  return {start,end,days:end-start+1,wk,rows,legs,back,ret,retLeast,road,hr,fly,flown,mi:road+stay*SET.local};
+  const road=legs.reduce((n,l)=>n+l.mi,0),hr=legs.reduce((n,l)=>n+l.hr,0),stay=t.stops.reduce((n,s)=>n+s.d,0),days=end-start+1;
+  // Your own car comes along only if you drive away from home. After a flight you need a rental.
+  const own=S0.id==='home'&&!rows[0]?.l.air,f1=rows.find(r=>r.l.air),flights=legs.filter(l=>l.air).length+(S0.id!=='home'?1:0)+(endPt(t).id!=='home'?1:0),rent=!has?0:own?f1?end-f1.a+1:0:days;
+  return {start,end,days,wk,rows,legs,back,ret,retLeast,road,hr,fly,own,flights,rent,strand:own&&(f1||fly)?(f1?f1.l.a:z.n):'',air:legs.reduce((n,l)=>n+(l.air||0),0),mi:road+stay*SET.local};
 }
 function stats(p){
-  const r={days:0,wk:0,mi:0,hr:0,cost:0,good:0,stay:0,parks:new Set()};
-  for(const t of p.trips){const c=calc(t);if(!t.stops.length)continue;r.days+=c.days;r.wk+=c.wk;r.mi+=c.mi;r.hr+=c.hr;
-    r.cost+=c.mi/SET.mpg*SET.gas+(c.days-1)*SET.bed+c.days*SET.food+(c.flown?SET.fare*SET.ppl*2+SET.rent*c.days:0);
+  const r={days:0,wk:0,mi:0,hr:0,air:0,flights:0,cost:0,good:0,stay:0,parks:new Set()};
+  for(const t of p.trips){const c=calc(t);if(!t.stops.length)continue;r.days+=c.days;r.wk+=c.wk;r.mi+=c.mi;r.hr+=c.hr;r.air+=c.air;r.flights+=c.flights;
+    r.cost+=c.mi/SET.mpg*SET.gas+(c.days-1)*SET.bed+c.days*SET.food+c.flights*SET.fare*SET.ppl+c.rent*SET.rent;
     for(const x of c.rows){if(PARKS[x.s.id]&&!isSeen(x.s.id))r.parks.add(x.s.id);if(PARKS[x.s.id]){r.stay++;if(season(x)>=2)r.good++}}}
   return r;
 }
@@ -92,8 +99,23 @@ function checks(r){
     if(a===null)say(1,'Only the 2027 ferry calendar is loaded. Check sailing days.');
     else if(!a||!b)say(2,`No Queen IV ferry ${[!a&&'out on '+dow(r.a)+' '+md(r.a),!b&&'back on '+dow(r.b)+' '+md(r.b)].filter(Boolean).join(' or ')}.`);
     else say(0,`Queen IV sails out ${dow(r.a)} ${md(r.a)} and back ${dow(r.b)} ${md(r.b)}. Book now.`);}
-  if(id==='drto')say(1,'The Key West ferry often sells out months ahead. Book it before anything else on this leg.');
+  if(id==='drto')say(1,'The Key West ferry often sells out months ahead. Book it before anything else on this trip.');
   if(id==='glac'&&iso(r.a).slice(5)<'06-25')say(1,'Going-to-the-Sun Road may not be fully open yet. It opened June 22 in 2026.');
   if(id==='noca'&&!inR(r,'05-10','11-20'))say(1,'Highway 20 is usually closed for winter.');
   return o;
 }
+
+/* ---------- when flying is worth it ---------- */
+// Tries each change on a copy of the trip, then compares days, hours at the wheel and rough cost.
+function advice(t){
+  const c=calc(t),R=c.rows,out=[];if(!R.length||!SET.fly)return out;const base=stats({trips:[t]}).cost,near=SET.flyover>8?8:SET.flyover;
+  const val=f=>{const q=JSON.parse(JSON.stringify(t));f(q);const d=calc(q);return {days:c.days-d.days,hr:Math.round(c.hr-d.hr),cost:Math.round((stats({trips:[q]}).cost-base)/50)*50,d}},worth=v=>v.days>=1||v.hr>=SET.flyover;
+  const out1=!R[0].l.air&&startPt(t).id==='home',back1=!c.back.air&&endPt(t).id==='home';
+  if(out1&&back1){if(Math.max(R[0].l.hr,c.back.hr)>=near){const v=val(q=>{q.stops[0].fly=true;q.fb=true});if(worth(v)&&v.d.rows[0].l.air&&v.d.back.air)out.push({k:'ends',a:v.d.rows[0].l,b:v.d.back,...v})}}
+  else if(out1&&R[0].l.hr>=near){const v=val(q=>{q.stops[0].fly=true});if(worth(v)&&v.d.rows[0].l.air)out.push({k:'0',l:v.d.rows[0].l,...v})}
+  else if(back1&&c.back.hr>=near){const v=val(q=>{q.fb=true});if(worth(v)&&v.d.back.air)out.push({k:'back',l:v.d.back,...v})}
+  R.slice(1).forEach(r=>{if(r.l.air||r.l.hr<near)return;const v=val(q=>{q.stops[r.i].fly=true}),l=v.d.rows[r.i].l;if(l.air&&worth(v))out.push({k:String(r.i),l,own:c.own,...v})});
+  R.forEach(r=>{if(!r.l.air||r.l.must)return;const p=r.i?t.stops[r.i-1]:startPt(t),h=leg(p,r.s).hr;if(h<=r.l.air+r.l.hr+1){const v=val(q=>{delete q.stops[r.i].fly});out.push({k:'d'+r.i,l:r.l,drive:h,...v})}});
+  return out;
+}
+const fares=(l,d)=>`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${l.A.code} to ${l.B.code} on ${iso(d)}`)}`;

@@ -136,8 +136,8 @@ function about(id,r){
   const strip=(lab,str,c,names)=>`<span>${lab}</span>${[...str].map((v,i)=>`<i class="${c}${v}${you.has(i)?' you':''}" title="${names[v]}">${M[i]}</i>`).join('')}`;
   const pm=r?permits(r):I.p.map(p=>({p,ok:true,b:{}}));
   return `<div class="pg">${alertsFor(id)}<div class="w"><h3>When to go</h3><div class="mos">${strip('Season',PARKS[id].s,'s',['Closed or severe','Poor','Good','Best'])}${strip('Crowds',I.c,'c',['Closed','Quiet','Steady','Busy'])}</div><p class="key"><span><i class="s3"></i>Best</span><span><i class="s2"></i>Good</span><span><i class="s1"></i>Poor</span><span><i class="s0"></i>Closed or severe</span><span><i class="c1"></i>Quiet</span><span><i class="c2"></i>Steady</span><span><i class="c3"></i>Busy</span>${r?'<span>Outlined months are yours</span>':''}</p></div>
-  <div><h3>Don't miss</h3><ul>${I.hi.split(', ').map(x=>`<li>${E(x[0].toUpperCase()+x.slice(1))}</li>`).join('')}</ul></div>
-  <div><h3>Well-known hikes</h3><ul>${HIKES[id].map(h=>`<li>${E(h.n)}${h.m?` <span class="m">about ${h.m} mi, ${h.d.toLowerCase()}</span>`:""}</li>`).join('')}</ul><p style="margin-top:8px"><a class="buy" href="${ATURL(id)}" target="_blank" rel="noopener">Top trails on AllTrails</a></p></div>
+  <div class="w"><h3>Don't miss</h3><ul>${I.hi.split(', ').map(x=>`<li>${E(x[0].toUpperCase()+x.slice(1))}</li>`).join('')}</ul></div>
+  ${parkHikes(id)}
   <div class="w"><h3>Closures and limits</h3>${I.cl.length?`<ul>${I.cl.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`:'<p>None noted.</p>'}</div>
   <div class="w"><h3>Passes and permits</h3><div class="pm"><b>Entrance</b><p>${I.fee==='pass'?`The annual pass covers the entrance fee. <a href="${PASS}" target="_blank" rel="noopener">Buy the pass</a>`:I.fee==='free'?'No entrance fee.':E(I.fee)}</p></div>${pm.map(x=>`<div class="pm"><b>${E(x.p.n)}</b><span class="tg ${r&&!x.ok?'':x.p.need?'w':''}">${r&&!x.ok?'Not needed on your dates':x.p.need?'Needed':'For this activity'}</span><p>${E(x.p.cost)}. ${E(x.p.how)}</p><p><a class="buy" href="${x.p.url}" target="_blank" rel="noopener">${E(x.p.go)}</a></p>${r&&x.ok?`<label style="display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--ink)"><input type="checkbox" id="bp-${x.k}" data-b="${x.k}"${x.b.done?' checked':''}>${x.b.done?'Booked':'Mark as booked'}<span class="m">${x.b.done?'':x.o.txt}</span></label>`:''}</div>`).join('')||'<div class="pm"><p>No permits or timed tickets needed for a normal visit.</p></div>'}</div></div>
   <p class="m" style="margin-top:12px">Checked ${CHECKED}. Season and crowd ratings are planning judgments. Hikes are a hand-picked list with approximate round trips, not AllTrails rankings. <a href="${NPS(id)}" target="_blank" rel="noopener">Confirm on the official park page</a></p>`;
@@ -403,7 +403,7 @@ document.addEventListener('click',e=>{
   else if(D.r)commit(p=>{const t=p.trips[tr];t.ret=clamp(calc(t).ret+ +D.r,0,20)});
   else if(D.miss){if(!picking)miss(D.miss)}
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
-  else (ACT[b.id]||HACT[b.id]||IACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id])?.();
+  else (ACT[b.id]||HACT[b.id]||IACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id])?.();
 });
 const ACT={sign:()=>signIn(),undo:()=>{$('toast').hidden=true;swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},popm:()=>{const k=pop;pop=null;moveTo(k,tr,null,false);show(k)},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
@@ -588,7 +588,7 @@ function load(txt){
   if(!ps.length&&!d?.hub){toast('That file is not a backup from this site.');return}
   for(const [k,v] of Object.entries(d.img||{}))if(/^(thumbs|photos)\/[\w-]{1,80}$/.test(k)&&JPG.test(v))idb.put('img',k,{d:v,up:true}).then(()=>markUp(k)).catch(()=>{});
   let hn=0;for(const c of COLL)for(const [k,v] of Object.entries(d.hub?.[c]||{})){const w=tidyHub(c,k,v);if(w){hubSet(c,w.id,w);hn++}}
-  for(const p of ps){past.push(snap(p.id));p.at=Date.now();P[p.id]=p;save(p.id)}next=[];if(d.settings){loadSet(d.settings);save('settings')}if(!P[cur]||P[cur].gone)cur=first();sel=null;ord=null;render(true);toast('Loaded '+[ps.length&&pl(ps.length,'trip plan'),hn&&pl(hn,'log entry, trip or note').replace(/entrys?, trip or notes?$/,hn>1?'log entries, trips and notes':'item').replace('log log','log')].filter(Boolean).join(' and ')+'.');
+  for(const p of ps){past.push(snap(p.id));p.at=Date.now();P[p.id]=p;save(p.id)}next=[];if(d.settings){loadSet(d.settings);save('settings')}if(!P[cur]||P[cur].gone)cur=first();sel=null;ord=null;render(true);toast('Loaded '+[ps.length&&pl(ps.length,'trip plan'),hn&&pl(hn,'saved item')].filter(Boolean).join(' and ')+'.');
 }
 const pipe=async(b,s)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
 async function share(){

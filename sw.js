@@ -1,7 +1,7 @@
 // Opens the saved copy of the site right away, with or without a signal. A new version downloads whole in the background, then waits until you choose Update.
 // When you change any file, raise the number here, in phone.js and in index.html, or phones will keep the old copy.
-const V='parks27-23',SDK='parks27-sdk',CFG='firebase-config.js';
-const FILES=['./','index.html','style.css','geo.js','data.js','info.js','hikes.js','far.js','art.js','stay.js','calc.js','sync.js',CFG,'hub.js','photos.js','areas.js','where.js','trip.js','treks.js','places.js','days.js','finds.js','lodging.js','journal.js','sights.js','guide.js','kit.js','phone.js','app.js','geofar.js','manifest.json','icon-180.png','icon-192.png','icon-512.png','fonts/young-serif-latin-400-normal.woff2','fonts/young-serif-latin-ext-400-normal.woff2','fonts/jost-latin-wght-normal.woff2','fonts/jost-latin-ext-wght-normal.woff2'];
+const V='parks27-24',SDK='parks27-sdk',CFG='firebase-config.js';
+const FILES=['./','index.html','style.css','geo.js','data.js','info.js','hikes.js','far.js','art.js','stay.js','calc.js','sync.js',CFG,'hub.js','photos.js','areas.js','where.js','trip.js','treks.js','places.js','days.js','finds.js','lodging.js','journal.js','sights.js','gallery.js','fixpin.js','guide.js','kit.js','phone.js','app.js','geofar.js','manifest.json','icon-180.png','icon-192.png','icon-512.png','fonts/young-serif-latin-400-normal.woff2','fonts/young-serif-latin-ext-400-normal.woff2','fonts/jost-latin-wght-normal.woff2','fonts/jost-latin-ext-wght-normal.woff2'];
 const FB='https://www.gstatic.com/firebasejs/',LIBS=['app','auth','firestore'].map(x=>FB+'13.5.1/firebase-'+x+'.js');
 const HOME=new URL('./',location).href,OURS=new Set(FILES.map(f=>new URL(f,location).href));
 const lib=async u=>{const c=await caches.open(SDK),h=await c.match(u);if(h)return h;const r=await fetch(u,{mode:'cors',credentials:'omit'});if(r.ok)await c.put(u,r.clone());return r};

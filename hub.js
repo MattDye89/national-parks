@@ -83,7 +83,7 @@ async function imgGet(k){
   if(!d&&live){try{const s=await db.doc(k).get();if(s.exists){d=s.data().d;if(JPG.test(d))idb.put('img',k,{d,up:true}).catch(()=>{})}}catch{}}
   if(!JPG.test(d||''))return null;if(k.startsWith('thumbs/'))imgMem.set(k,d);return d;
 }
-const lazy=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;lazy.unobserve(e.target);const s=await imgGet(e.target.dataset.img);if(s)e.target.src=s;else e.target.closest('.ph')?.classList.add('none')}),{rootMargin:'200px'});
+const lazy=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;lazy.unobserve(e.target);const s=await imgGet(e.target.dataset.img);if(s){e.target.src=s;const f=e.target.dataset.full;if(f){delete e.target.dataset.full;const b=await imgGet(f);if(b&&e.target.isConnected)e.target.src=b}}else e.target.closest('.ph')?.classList.add('none')}),{rootMargin:'200px'});
 const hydrate=()=>document.querySelectorAll('img[data-img]:not([src])').forEach(i=>lazy.observe(i));
 const thumb=(e,i)=>`<button class="ph" data-photo="${e.id}:${i}" aria-label="Open photo${e.photos[i].cap?': '+E(e.photos[i].cap):' '+(i+1)}"><img data-img="thumbs/${e.photos[i].id}" alt="${E(e.photos[i].cap)}"></button>`;
 // Reads the date and place a camera stored in a JPEG, when it kept them.
@@ -131,9 +131,9 @@ function visits(id){
 }
 let pall=null;
 function parkMore(id){
-  const L=entries().filter(e=>e.parks.includes(id)),v=visits(id),ph=allPics().filter(x=>x.e.parks.includes(id)).map(x=>thumb(x.e,x.i));
+  const L=entries().filter(e=>e.parks.includes(id)),v=visits(id);
   return `<div class="pg mine"><div><h3>Your visits</h3>${v.length?`<ul>${v.map(x=>`<li>${E(x.txt)}: ${E(x.n)}</li>`).join('')}</ul>`:`<p class="m">${isSeen(id)?'Visited, with no trip saved yet.':'None yet.'}</p>`}<h3 style="margin-top:16px">From your log</h3>${L.length?`<ul>${L.slice(0,pall===id?999:5).map(e=>`<li><button class="lk" data-day="${e.id}">${E(e.title||e.place||'Log entry')}</button> <span class="m">${E(longDate(toD(e.date)))}</span></li>`).join('')}</ul>${L.length>5?`<p><button class="lk" data-pall="${id}">${pall===id?'Show fewer':`See all ${L.length}`}</button></p>`:''}`:'<p class="m">No entries yet.</p>'}</div>
-  <div><label>For next time<textarea id="pn-${id}" data-pnote="${id}" rows="5" maxlength="5000" placeholder="Trails to try, where to stay, what you missed">${E(HUB.parks[id]?.note||'')}</textarea></label></div>${ph.length?`<div class="w"><h3>Photos</h3><div class="phs">${ph.slice(0,24).join('')}</div>${ph.length>24?`<p class="m">Showing 24 of ${ph.length}. The rest are on the Photos page.</p>`:''}</div>`:''}</div>`;
+  <div><label>For next time<textarea id="pn-${id}" data-pnote="${id}" rows="5" maxlength="5000" placeholder="Trails to try, where to stay, what you missed">${E(HUB.parks[id]?.note||'')}</textarea></label></div></div>`;
 }
 
 /* ---------- live alerts from the National Park Service ---------- */
@@ -150,7 +150,7 @@ async function alerts(force){
 }
 const rank=c=>/danger/i.test(c)?0:/clos/i.test(c)?1:/caution/i.test(c)?2:3,parkAlerts=id=>[...(AL.by[code(id)]||[])].sort((a,b)=>rank(a.c)-rank(b.c)),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<2?'just now':m<90?m+' minutes ago':m<2880?Math.round(m/60)+' hours ago':Math.round(m/1440)+' days ago'};
 const alertRow=(a,id)=>`<li><span class="tg ${rank(a.c)<2?'x':rank(a.c)===2?'w':''}">${E(a.c||'Notice')}</span> ${id?`<button class="lk" data-info="${id}">${E(PARKS[id].n)}</button>: `:''}<b>${E(a.t)}</b>${id?'':`<p>${E(a.d)}</p>`}${a.u&&!id?`<a href="${E(a.u)}" target="_blank" rel="noopener">More from the park</a>`:''}</li>`;
-const npsOff=()=>HOSTED?'Live alerts work on your own site. Claude blocks outside data here.':SET.nps?'':CLOUD&&!user?'Sign in to see live alerts. The Park Service key you two share comes with your account.':'<a href="#settings">Add a free Park Service key in Settings</a> to see live alerts.';
+const npsOff=()=>HOSTED?'Live alerts work on your own site. Claude blocks outside data here.':SET.nps?'':CLOUD&&!user?'Sign in to see live alerts. The Park Service key you two share comes with your account.':'<a href="#settings" data-stab="parks">Add a free Park Service key in Settings</a> to see live alerts.';
 function alertsFor(id){
   if(HOSTED)return '';if(!SET.nps)return `<div class="w"><h3>Current alerts</h3><p class="m">${npsOff()}</p></div>`;
   const L=parkAlerts(id),f=parkInfo[id];if(!f&&navigator.onLine){parkInfo[id]={};npsGet('parks?parkCode='+code(id)).then(j=>{parkInfo[id]=j.data?.[0]||{};render()}).catch(()=>{})}
@@ -354,7 +354,7 @@ function hubChange(x){
   return /^[ltsh]-/.test(i)||D.cap!==undefined;
 }
 function hubInit(){
-  picInit();placeInit();spotInit();trekInit();journalInit();mapInit('pmap');
+  picInit();galInit();fixInit();placeInit();spotInit();trekInit();journalInit();mapInit('pmap');
   const pm=$('progress');pm.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;if(e.target.closest('#hpop')){clearTimeout(hopT);return}const t=e.target.closest('#pmap [data-info]');clearTimeout(hopT);if(t)hopT=setTimeout(()=>hoverOpen(t),hopK?90:140);else if(hopK)hopT=setTimeout(hidePop,320)});
   pm.addEventListener('pointerleave',()=>{clearTimeout(hopT);if(hopK)hopT=setTimeout(hidePop,320)});document.addEventListener('click',e=>{if(hopK&&!e.target.closest('#hpop,#pmap [data-info]'))hidePop()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&hopK){const k=hopK;hidePop();document.querySelector(`#pmap .dot[data-info="${k}"]`)?.focus()}});
   $('pq').addEventListener('input',()=>{parks()});

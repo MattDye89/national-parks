@@ -47,5 +47,5 @@ function trekInit(){$('h-n').addEventListener('input',trekHints);$('h-park').add
 const ofTrip=(x,id)=>{if(x.trip===id)return true;if(!x.date)return false;const t=HUB.past[id];if(t)return t.start<=x.date&&x.date<=(t.end||t.start);const p=P[id];if(!p||p.gone||!['done','next'].includes(p.status))return false;const [a,b]=planSpan(p);return iso(a)<=x.date&&x.date<=iso(b)};
 const twins=id=>{const t=HUB.past[id];return t?Object.values(HUB.past).filter(o=>o.id!==id&&o.start<=t.end&&t.start<=o.end):[]};
 function joinTrips(id,other){const a=HUB.past[id],b=HUB.past[other];if(!a||!b)return;const end=x=>x.end||x.start;
-  hubSet('past',id,{...a,start:a.start<b.start?a.start:b.start,end:end(a)>end(b)?end(a):end(b),parks:[...new Set([...a.parks,...b.parks])],url:a.url||b.url,note:[a.note,b.note!==a.note&&b.note].filter(Boolean).join('\n\n')});
+  hubSet('past',id,{...a,start:a.start<b.start?a.start:b.start,end:end(a)>end(b)?end(a):end(b),parks:[...new Set([...a.parks,...b.parks])],url:a.url||b.url,mi:a.mi||b.mi,note:[a.note,b.note!==a.note&&b.note].filter(Boolean).join('\n\n')});
   for(const c of ['log','pics','hikes','stays'])for(const x of Object.values(HUB[c]))if(x.trip===other)hubSet(c,x.id,{...x,trip:id});hubSet('past',other,null);toast('Trips combined.')}

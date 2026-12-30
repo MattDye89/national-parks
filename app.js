@@ -104,7 +104,7 @@ const dateIn=(id,v,lab)=>`<span class="dt"><span>${dow(toD(v))}, ${md(toD(v))}${
 const TRIPV=['trips','trip'],PLNV=['plans','plan','days','guide','bookings'],STEPV=['plan','days','guide','bookings'],OLDV={ideas:'plans',compare:'plans',calendar:'home',log:'trips'};
 function header(){
   const L=plans(),p=plan(),on=STEPV.includes(view);$('bar2').hidden=!PLNV.includes(view);$('steps').hidden=$('tacts').hidden=!on;
-  if(on)$('steps').innerHTML=`<label>Trip<select id="pcur">${L.map(x=>`<option value="${x.id}"${x.id===cur?' selected':''}>${E(x.name)}${x.status==='next'?' (committed)':''}</option>`).join('')}</select></label><ol>${[['plan','Choose parks'],['days','Plan each day'],['guide','Trip guide']].map(([v,t],i)=>`<li><a href="#${v}"${view===v?' aria-current="step"':''}><i>${p.status==='next'&&i===2?'✓':i+1}</i>${t}</a></li>`).join('')}</ol>`;
+  if(on)$('steps').innerHTML=`<label>Trip<select id="pcur">${L.map(x=>`<option value="${x.id}"${x.id===cur?' selected':''}>${E(x.name)}${x.status==='next'?' (committed)':''}</option>`).join('')}</select></label><ol>${[['plan','Choose parks','Parks'],['days','Plan each day','Each day'],['guide','Trip guide','Guide']].map(([v,t,s],i)=>`<li><a href="#${v}"${view===v?' aria-current="step"':''}><i>${i+1}</i><span class="lw">${t}</span><span class="sw">${s}</span></a></li>`).join('')}<li><button type="button" id="cstep" class="${p.status?'on':''}" aria-pressed="${!!p.status}"><i>${p.status?'✓':4}</i>Committed</button></li></ol>`;
   for(const a of $('sub').children)a.hash==='#'+(on&&view!=='bookings'?'plans':view)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   for(const a of $('nav').children)(a.hash==='#'+view||a.hash==='#trips'&&TRIPV.includes(view)||a.hash==='#plans'&&PLNV.includes(view))?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   tabUI();$('share').hidden=HOSTED;$('ics').hidden=HOSTED&&!dl;
@@ -209,7 +209,7 @@ function settings(){
   if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';if(document.activeElement!==$('set-rk'))$('set-rk').value=SET.rk||'';$('set-gem').checked=!!SET.gem;$('aihost').textContent=HOSTED?'mattdye89.github.io':location.hostname;$('aisec').hidden=HOSTED;phoneSet();$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':[CLOUD?user?SET.nps?'Saved to your shared account. It works in every browser where either of you signs in.':'':'Sign in first, so the key saves to your shared account and works in every browser.':'',alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'')].filter(Boolean).join(' ');$('hostb').hidden=!HOSTED;
   $('setsum').innerHTML=`<p><b>About ${Math.round(cap()*4)/4} hours of driving fit in a day</b>, between ${clock(SET.go)} and ${SET.arr===24?'midnight':clock(SET.arr)} with breaks.</p>${plans().map(p=>{const s=stats(p);return `<p>${E(p.name)}: ${pl(s.days,'day')}, ${pl(s.wk,'weekday')}, ${N(s.hr)} hours driving, about $${N(Math.round(s.cost/100)*100)}</p>`}).join('')}`;
 }
-const VIEWS={home,parks,trips,trip:tripView,plans:plansView,days:daysView,guide:guideView,photos:photosView,settings,plan:()=>{planView();parkView()},bookings};
+const VIEWS={home,parks,sights,trips,trip:tripView,plans:plansView,days:daysView,guide:guideView,photos:photosView,settings,plan:()=>{planView();parkView()},bookings};
 // Fields whose half-typed text must survive an update from the other person
 const TYPES='main input:not([type=checkbox]):not([type=date]):not([type=search]),main textarea,.ie';let drawing=false;
 function render(refit){
@@ -386,7 +386,7 @@ const menu=o=>{$('menu').hidden=!o;$('menub').setAttribute('aria-expanded',o)};
 document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
   const b=e.target.closest('button,[data-spin],[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
-  if(journalClick(D)||guideClick(D)||kitClick(b,D)||hubClick(b,D))return;
+  if(sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||hubClick(b,D))return;
   if(D.ptog){const k=D.ptog;if(t2().stops.some(s=>s.id===k)){commit(()=>setStops(t2(),t2().stops.filter(x=>x.id!==k)),true);toast(PARKS[k].n+' removed.',true)}else if(view!=='plan'){commit(p=>{const x=mk(PARKS[k]),q=p.trips[0];insert(q,spot(q,x),x)});toast(`${PARKS[k].n} added to ${plan().name}.`,true)}else miss(k);return}
   if(D.air){setAir(D.air);return}if(D.rec){commit(()=>{const s=find(D.rec).s;s.d=recDays(s.id)});return}
   if(D.x){askDel(D.x);return}
@@ -405,7 +405,7 @@ document.addEventListener('click',e=>{
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
   else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id])?.();
 });
-const ACT={sign:()=>signIn(),undo:()=>{$('toast').hidden=true;swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},
+const ACT={cstep:()=>commitStep(),sign:()=>signIn(),undo:()=>{$('toast').hidden=true;swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
   setreset:()=>{const was=cl(SET);SET={...DEF,seen:SET.seen,nps:SET.nps,...(SET.rk?{rk:SET.rk}:{}),...(SET.gem?{gem:true}:{})};ROADS.leg={};save('settings');render()},menub:()=>menu($('menu').hidden),addb:()=>addOpen(),pclose:()=>$('park').classList.remove('open'),short:()=>gm?gshort():shortest(),groads:()=>gopen(),gx:()=>$('gdlg').close(),gon:()=>gstart(true),gsave:()=>{const k=$('gkey').value.trim();if(!k){toast('Paste your Google Maps key first.');return}gset(GK,k);SP.bad='';SP.key='';$('gdlg').close();toast('Key saved on this device.');render()},goff:()=>gstop(false),gdel:()=>gstop(true),addmv:()=>addGo(false),
   ordb:()=>{ord=[];render()},barx:()=>{const a=picking;ord=null;picking=false;render();if(a)$('add').showModal()},

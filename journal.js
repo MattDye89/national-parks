@@ -68,8 +68,8 @@ function joinReads(here,ai){
 
 /* ---------- finding each one on the map ---------- */
 async function placeAll(L,K){
-  let near=K.near;for(const x of L){if(x.park){near=PARKS[x.park];continue}if(x.lat!=null){near=x;continue}if(HOSTED||!navigator.onLine)continue;
-    const hits=await whereAll(x.n,x.near,near,K);if(!hits.length){if(x.guess||x.from===''&&x.c==='town'&&!x.w)x.drop=true;continue}
+  let near=K.near,k=0;const m0=L.filter(x=>!x.park&&x.lat==null).length;for(const x of L){if(x.park){near=PARKS[x.park];continue}if(x.lat!=null){near=x;continue}if(HOSTED||!navigator.onLine)continue;
+    if($('jdlg').open&&!JR.R)$('j-say').textContent=`Finding ${++k} of ${m0} on the map`;const hits=await whereAll(x.n,x.near,near,K);if(!hits.length){if(x.guess||x.from===''&&x.c==='town'&&!x.w)x.drop=true;continue}
     const [a,b]=hits;if(x.hike){if(a.m>=.75){x.lat=a.lat;x.lon=a.lon;near=x}continue}x.lat=a.lat;x.lon=a.lon;if(x.c==='poi'||x.c==='town'&&!x.w)x.c=a.c;x.sure=a.m>=.8&&a.d<130;x.where=a.where;if(b)x.alts=hits.slice(0,4);if(!x.sure||b)x.ask=true;else near=x}
   // A place inside a national park means you were in that park
   for(const x of [...L]){if(x.drop||x.skip||x.park||x.lat==null)continue;const k=x.hike&&x.pk||unitAt(x.lat,x.lon)?.park;if(k&&!L.some(y=>y.park===k))L.push({n:PARKS[k].n,park:k,pos:x.pos,q:'',why:x.n+' is in this park',known:true})}
@@ -81,7 +81,7 @@ async function whereAll(n,hint,near,K){
   const w=s=>plainTxt(s).replace(/[^a-z0-9 ]/g,'').split(' ').filter(x=>x.length>2&&!/^(the|and|national|park)$/.test(x)),q=w(n);let F=[];
   try{F=await named(n,near,9,10);if(hint&&!F.some(f=>w(f.properties.name||'').join()===q.join()&&(!near||crow(near,at2(f))<130)))F=F.concat(await named(n+' '+hint.replace(/ national park/i,''),near,9,8))}catch{}
   const L=F.filter(f=>f.properties.name&&/US|CA|MX|VI|AS/.test(f.properties.countrycode||'US')).map(f=>{const p=f.properties,m=w(p.name),hit=q.filter(x=>m.includes(x)).length;return {...at2(f),n:str(p.name,80),c:kindOf(p),m:q.length?2*hit/(q.length+m.length):0,d:near?Math.min(...[near,...K.all].map(z=>crow(z,at2(f)))):0,where:[p.city||p.county||'',p.state||''].filter(Boolean).join(', ')}}).filter(x=>x.m>=.6&&x.d<420).sort((a,b)=>b.m-.0025*b.d-(a.m-.0025*a.d));
-  const o=[];for(const x of L){if(o.some(y=>crow(x,y)<2))continue;if(o.length&&(o[0].m-x.m>.25||x.d>Math.max(40,o[0].d*3)))continue;o.push({...x,lat:+x.lat.toFixed(5),lon:+x.lon.toFixed(5)})}return o.slice(0,4);
+  const o=[];for(const x of L){if(o.some(y=>crow(x,y)<(y.n===x.n&&y.where===x.where?15:2)))continue;if(o.length&&(o[0].m-x.m>.25||x.d>Math.max(40,o[0].d*3)))continue;o.push({...x,lat:+x.lat.toFixed(5),lon:+x.lon.toFixed(5)})}return o.slice(0,4);
 }
 
 /* ---------- one entry that covers several days ---------- */

@@ -14,13 +14,15 @@ const tidyHub=(c,id,v)=>{
 };
 
 /* ---------- storage on this device ---------- */
-const idb=(()=>{let p;const open=()=>p??=new Promise((ok,no)=>{const r=indexedDB.open('parks27hub',1);r.onupgradeneeded=()=>{r.result.createObjectStore('docs');r.result.createObjectStore('img')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-  const run=(s,m,f)=>open().then(d=>new Promise((ok,no)=>{const t=d.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)}));
+const idb=(()=>{let p;const open=()=>p??=new Promise((ok,no)=>{const r=indexedDB.open('parks27hub',1);r.onupgradeneeded=()=>{r.result.createObjectStore('docs');r.result.createObjectStore('img')};r.onsuccess=()=>{const d=r.result;d.onclose=()=>p=null;d.onversionchange=()=>{d.close();p=null};ok(d)};r.onerror=()=>{p=null;no(r.error)}});
+  const go=(s,m,f)=>open().then(d=>new Promise((ok,no)=>{const t=d.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error||q?.error||Error('storage'))}));
+  // iPhones can drop this connection while the app is in the background, so a failure opens a new one and tries once more.
+  const run=(s,m,f)=>go(s,m,f).catch(e=>{if(e?.name==='QuotaExceededError')throw e;p=null;return go(s,m,f)});
   return {get:(s,k)=>run(s,'readonly',o=>o.get(k)),put:(s,k,v)=>run(s,'readwrite',o=>o.put(v,k)),del:(s,k)=>run(s,'readwrite',o=>o.delete(k)),keys:s=>run(s,'readonly',o=>o.getAllKeys())}})();
 let nostore=false;const keepDoc=k=>{const [c,id]=k.split('/'),v=HUB[c][id];return (v||hdirty.has(k)?idb.put('docs',k,{v:v||null,b:HB[k]||null,d:hdirty.has(k)}):idb.del('docs',k)).catch(()=>{if(!nostore&&!live){nostore=true;toast('This browser blocks storage, so log entries last only until you close the page.')}})};
 async function hubLoad(){
   try{for(const k of await idb.keys('docs')){const r=await idb.get('docs',k),[c,id]=k.split('/');if(!HUB[c]||!r)continue;const v=r.v&&tidyHub(c,id,r.v);if(v&&!HUB[c][id])HUB[c][id]=v;if(r.b)HB[k]=r.b;if(r.d)hdirty.add(k)}
-    for(const k of await idb.keys('img')){const r=await idb.get('img',k);if(r?.up==='hold')idb.del('img',k)}}catch{}
+  }catch{}
   render();if(live)hubPush();
 }
 function hubSet(c,id,v){const k=c+'/'+id;if(v){v.at=Date.now();HUB[c][id]=tidyHub(c,id,v)}else delete HUB[c][id];hdirty.add(k);const p=keepDoc(k);render();clearTimeout(hubSet.t);if(live){sync('Saving');hubSet.t=setTimeout(hubPush,400)}else sync(CLOUD&&!user?'Saved here. Sign in to share':'Saved in this browser');return p}
@@ -29,7 +31,10 @@ function hubSet(c,id,v){const k=c+'/'+id;if(v){v.at=Date.now();HUB[c][id]=tidyHu
 let hbusy=false;const soon=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Error('offline')),ms))]);
 async function hubPush(){
   if(!live||!db)return;if(hbusy){hubPush.again=true;return}hbusy=true;let bad=false;
-  try{for(const k of await idb.keys('img')){const r=await idb.get('img',k);if(r?.up!==false)continue;try{await soon(db.update?db.update(k,()=>({d:r.d})):db.doc(k).set({d:r.d}),60000);await idb.put('img',k,{d:r.d,up:true})}catch{bad=true;break}}}catch{}
+  const L=[...UP].sort((a,b)=>a.split('/')[1]<b.split('/')[1]?-1:1);if(L.length){upNow={n:upN(),i:1};lock(true);pendUI();const ids=[...new Set(L.map(k=>k.split('/')[1]))];
+    for(const k of L){upNow.i=ids.indexOf(k.split('/')[1])+1;pendUI();let r;try{r=await idb.get('img',k)}catch{bad=true;break}if(!r){await unmark(k);continue}
+      try{await soon(db.update?db.update(k,()=>({d:r.d})):db.doc(k).set({d:r.d}),60000);await idb.put('img',k,{d:r.d,up:true});await unmark(k)}catch(e){bad=true;if(!/invalid-argument|resource-exhausted/.test(e?.code||''))break}}
+    upNow=null;lock(false);pendUI()}
   for(const k of [...hdirty]){const [c,id]=k.split('/'),mine=HUB[c][id]?cl(HUB[c][id]):null,b=HB[k];hdirty.delete(k);hpush.add(k);
     try{let out=mine;
       if(db.update)out=await soon(db.update(k,raw=>{const t=raw&&tidyHub(c,id,raw);if(!mine)return null;if(!t||b&&same(t,b))return mine;return tidyHub(c,id,joinHub(c,b,mine,t))||mine}),15000);
@@ -38,7 +43,7 @@ async function hubPush(){
     catch(e){bad=true;hdirty.add(k);if(e?.code==='permission-denied'){toast('That could not be shared. Check that your Firestore rules cover the whole database.');hpush.delete(k);keepDoc(k);break}}
     hpush.delete(k);keepDoc(k)}
   hbusy=false;if(!dirty.size)sync(bad?'Saved here. Will share when connected':'All changes saved');
-  if(bad)hubPush.t=setTimeout(hubPush,10000);else if(hubPush.again){hubPush.again=false;hubPush()}
+  clearTimeout(hubPush.t);if(bad)hubPush.t=setTimeout(hubPush,10000);else if(hubPush.again){hubPush.again=false;hubPush()}
 }
 // Two notes for the same park, written apart, are both kept.
 const joinHub=(c,b,m,t)=>{const o=merge(b,m,t);if(c==='parks'&&!b&&m.note&&t.note&&m.note!==t.note)o.note=t.note+'\n'+m.note;return o};
@@ -48,12 +53,12 @@ function hubListen(){for(const c of COLL)offs.push(db.collection(c).onSnapshot(s
     if(hdirty.has(k)||hpush.has(k)){if(mine){const n=tidyHub(c,d.id,joinHub(c,b,mine,v));if(!same(n,mine)){HUB[c][d.id]=n;ch=true}}}else if(!same(mine,v)){HUB[c][d.id]=v;ch=true}
     HB[k]=v;keepDoc(k)}
   for(const k of Object.keys(HB))if(k.startsWith(c+'/')&&!seen.has(k)&&!hdirty.has(k)&&!hpush.has(k)){const id=k.split('/')[1];for(const p of HUB[c][id]?.photos||[])dropImg(p.id,true);delete HB[k];delete HUB[c][id];keepDoc(k);ch=true}
-  if(ch&&!dg)render();if(hdirty.size)hubPush();
+  if(ch&&!dg)render();if(hdirty.size||UP.size)hubPush();
 },()=>{}))}
 
 /* ---------- photos ---------- */
 const JPG=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/,imgMem=new Map();let assets=null;
-const asset=id=>id.startsWith('a_'),dropImg=(id,local)=>{for(const s of ['thumbs/','photos/']){imgMem.delete(s+id);idb.del('img',s+id).catch(()=>{});if(!local&&live&&!asset(id))(db.update?db.update(s+id,()=>null):db.doc(s+id).delete()).catch(()=>{})}if(!local&&asset(id))assets?.delete(id.slice(2)).catch(()=>{})};
+const asset=id=>id.startsWith('a_'),dropImg=(id,local)=>{for(const s of ['thumbs/','photos/']){imgMem.delete(s+id);idb.del('img',s+id).catch(()=>{});idb.del('docs','hold/'+s+id).catch(()=>{});if(UP.has(s+id))unmark(s+id);if(!local&&live&&!asset(id))(db.update?db.update(s+id,()=>null):db.doc(s+id).delete()).catch(()=>{})}if(!local&&asset(id))assets?.delete(id.slice(2)).catch(()=>{})};
 async function imgGet(k){
   const id=k.split('/')[1];if(asset(id))return '/_blob/'+encodeURIComponent(id.slice(2));if(imgMem.has(k))return imgMem.get(k);let d;try{d=(await idb.get('img',k))?.d}catch{}
   if(!d&&live){try{const s=await db.doc(k).get();if(s.exists){d=s.data().d;if(JPG.test(d))idb.put('img',k,{d,up:true}).catch(()=>{})}}catch{}}
@@ -79,8 +84,8 @@ async function shrink(file){
 // Shrinks a photo and holds it on this device until the form is saved
 async function stash(f){const {full,small}=await shrink(f);let id='p'+uid()+uid();
   if(HOSTED){const b=await (await fetch(full)).blob();return 'a_'+(await assets.upload(b)).id}
-  for(const [k,d] of [['thumbs/'+id,small],['photos/'+id,full]]){imgMem.set(k,d);await idb.put('img',k,{d,up:'hold'}).then(()=>k[0]==='p'&&imgMem.delete(k),()=>{})}return id}
-const keepImg=async id=>{if(!asset(id))for(const s of ['thumbs/','photos/']){try{const r=await idb.get('img',s+id);if(r)await idb.put('img',s+id,{d:r.d,up:false})}catch{}}};
+  for(const [k,d] of [['thumbs/'+id,small],['photos/'+id,full]]){try{await idb.put('docs','hold/'+k,{t:1});await idb.put('img',k,{d,up:'hold'})}catch(e){dropImg(id,true);throw Error('store')}if(k[0]==='t')imgMem.set(k,d)}return id}
+const keepImg=async id=>{if(!asset(id))for(const s of ['thumbs/','photos/']){await markUp(s+id);await idb.del('docs','hold/'+s+id).catch(()=>{})}if(STAND)keepData(true)};
 const nearPark=(la,lo)=>{const p={lat:la,lon:lo},k=Object.keys(PARKS).map(k=>[crow(PARKS[k],p),k]).sort((a,b)=>a[0]-b[0])[0];return k[0]<70?k[1]:null};
 
 /* ---------- what a park has ---------- */
@@ -244,15 +249,15 @@ function openEntry(e,x={}){
 const who=()=>user?.displayName?.split(' ')[0]||gget('parks27me')||'',gps=()=>{$('l-gps').textContent=form.lat!==null?'Clear the map pin':'Use where I am now';$('l-pin').textContent=form.lat!==null?`Pinned at ${form.lat.toFixed(3)}, ${form.lon.toFixed(3)}`:''};
 function shots(){$('l-shots').innerHTML=form.photos.map((p,i)=>`<div class="sh1"><span class="ph"><img data-img="thumbs/${p.id}" alt=""></span><input data-cap="${i}" maxlength="200" value="${E(p.cap)}" placeholder="Caption" aria-label="Caption for photo ${i+1}"><button class="bx" type="button" data-unshot="${i}" aria-label="Remove photo ${i+1}">×</button></div>`).join('');hydrate()}
 async function addShots(files){
-  const F0=form,room=40-form.photos.length;let bad=0,i=0;files=[...files];if(files.length>room)$('l-err').textContent='An entry holds up to 40 photos.';
+  const F0=form,room=40-form.photos.length;let bad=0,i=0,full=false;files=[...files];if(files.length>room)$('l-err').textContent='An entry holds up to 40 photos.';
   for(const f of files.slice(0,room)){$('l-busy').textContent=`Preparing photo ${++i} of ${Math.min(room,files.length)}`;
     try{const x=await exif(f),id=await stash(f);
       if(form!==F0){dropImg(id);return}
       form.photos.push({id,cap:''});form.added.push(id);
       if(x.date&&form.autoDate&&x.date<=today()){form.autoDate=false;$('l-date').value=x.date;if(form.autoTrip)$('l-trip').innerHTML=tripOpts(tripOn(x.date))}
       if(x.lat!==undefined){if(form.lat===null){form.lat=x.lat;form.lon=x.lon;gps()}const k=nearPark(x.lat,x.lon);if(k&&!form.parks.includes(k)&&!form.parks.length){form.parks.push(k);chips()}}
-      shots()}catch{bad++}}
-  if(form===F0)$('l-busy').textContent=bad?`${bad===1?'One photo':bad+' photos'} could not be read. Try a JPEG copy.`:'';
+      shots()}catch(e){bad++;full||=e?.message==='store'}}
+  if(form===F0)$('l-busy').textContent=full?'This device is out of space for photos. Free some up and try again.':bad?`${bad===1?'One photo':bad+' photos'} could not be read. Try a JPEG copy.`:'';
 }
 const readEntry=()=>({...form.doc,date:$('l-date').value,title:$('l-title').value.trim(),text:$('l-text').value.trim(),place:$('l-place').value.trim(),by:$('l-by').value.trim(),trip:$('l-trip').value,parks:form.parks,lat:form.lat,lon:form.lon,photos:form.photos});
 async function saveEntry(){
@@ -322,5 +327,5 @@ function hubInit(){
   for(const d of ['ldlg','tdlg','sdlg'])$(d).addEventListener('cancel',e=>{if(e.target!==$(d))return;e.preventDefault();$(d[0]+'-err').textContent='Save or cancel this first.'});
   $('pdlg').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')stepPhoto(-1);if(e.key==='ArrowRight')stepPhoto(1)});
   if(HOSTED)claude.use('assets').then(a=>{assets=a;if(view==='photos')photosView()}).catch(()=>{});new ResizeObserver(()=>{if(view==='home')home();else if(view==='log'&&lf.mode==='map')logOut()}).observe($('pmap').parentElement);
-  addEventListener('online',()=>{hubPush();alerts()});hubLoad();
+  phoneInit();hubLoad();
 }

@@ -104,7 +104,7 @@ function header(){
     return `<div class="ow">${on?`<div class="opt on" aria-current="true"><input id="pn" class="ie" maxlength="40" value="${E(p.name)}" aria-label="Trip name" title="Click to rename"><span class="lv">Leaves ${dateIn('pd',iso(a),'Trip departure date')}</span>${txt}${yr}</div>`:`<button class="opt" data-o="${E(p.id)}" title="Open this trip to edit its name and dates"><b>${E(p.name)}</b><span class="lv">Leaves ${md(a)}</span>${txt}${yr}</button>`}${L.length>1?`<button class="ox${on?' on':''}" data-x="${E(p.id)}" aria-label="Delete ${E(p.name)}" title="Delete this trip">×</button>`:''}</div>`}).join('')+'<button class="opt add" id="newplan"><b>+ New trip</b><span>Start from scratch</span></button>';
   $('bar2').hidden=!TRIPV.includes(view);$('opts').hidden=$('tacts').hidden=!PLANV.includes(view);for(const a of $('sub').children)a.hash==='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   for(const a of $('nav').children)(a.hash==='#'+view||a.hash==='#trips'&&TRIPV.includes(view))?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
-  $('reset').hidden=!PRE.some(p=>p.id===cur);$('share').hidden=HOSTED;$('ics').hidden=HOSTED&&!dl;$('back').hidden=!PRE.some(p=>P[p.id]?.gone);
+  tabUI();$('reset').hidden=!PRE.some(p=>p.id===cur);$('share').hidden=HOSTED;$('ics').hidden=HOSTED&&!dl;$('back').hidden=!PRE.some(p=>P[p.id]?.gone);
 }
 const figs=s=>$('figs').innerHTML=[[s.days,'days'],[s.wk,SET.pto&&stats(plan()).wk>SET.pto?'weekdays, over your limit':'weekdays'],[N(s.mi),'miles'],[N(s.hr),'hours driving'],[s.parks.size,'new parks']].map(a=>`<div><b>${a[0]}</b><span>${a[1]}</span></div>`).join('');
 
@@ -210,7 +210,7 @@ const SK=Object.fromEntries(SETS.flatMap(g=>g[2]).map(x=>[x[0],x]));
 const okSet=(k,v)=>{const x=SK[k];v=+v;return x&&v===v&&(Array.isArray(x[3])?x[3].some(c=>c[0]===v):v>=x[3]&&v<=x[4])};
 function settings(){
   $('setg').innerHTML=SETS.map(([t,d,l])=>`<section><h3>${t}</h3><p class="m">${d}</p><div class="sg">${l.map(([k,n,h,a,b,st])=>`<label>${n}${Array.isArray(a)?pick1('set-'+k,SET[k],a):`<input id="set-${k}" type="number" inputmode="decimal" min="${a}" max="${b}" step="${st}" value="${SET[k]}">`}${h?`<span>${h}</span>`:''}</label>`).join('')}</div></section>`).join('');
-  if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':[CLOUD?user?SET.nps?'Saved to your shared account. It works in every browser where either of you signs in.':'':'Sign in first, so the key saves to your shared account and works in every browser.':'',alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'')].filter(Boolean).join(' ');$('hostb').hidden=!HOSTED;
+  if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';phoneSet();$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':[CLOUD?user?SET.nps?'Saved to your shared account. It works in every browser where either of you signs in.':'':'Sign in first, so the key saves to your shared account and works in every browser.':'',alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'')].filter(Boolean).join(' ');$('hostb').hidden=!HOSTED;
   $('setsum').innerHTML=`<p><b>About ${Math.round(cap()*4)/4} hours of driving fit in a day</b>, between ${clock(SET.go)} and ${SET.arr===24?'midnight':clock(SET.arr)} with breaks.</p>${plans().map(p=>{const s=stats(p);return `<p>${E(p.name)}: ${pl(s.days,'day')}, ${pl(s.wk,'weekday')}, ${N(s.hr)} hours driving, about $${N(Math.round(s.cost/100)*100)}</p>`}).join('')}`;
 }
 const VIEWS={home,parks,trips,ideas:ideasView,log,photos:photosView,settings,plan:()=>{planView();parkView()},bookings,compare,calendar};
@@ -289,17 +289,18 @@ function join(s){
   else for(const p of Object.values(P)){if(!p.at)continue;const t=shared.get(p.id);if(!t)dirty.add(p.id);else if(!same({...t,at:0},{...p,at:0})&&!p.gone){const n=cl(p);n.id='c'+uid();n.name=p.name.slice(0,25)+' (my copy)';n.order=p.order+.5;n.at=Date.now();P[n.id]=n;dirty.add(n.id)}}
   gset('parks27cloud',FIREBASE_CONFIG.projectId);
 }
-const signUI=()=>{$('sign').hidden=!CLOUD;$('sign').textContent=user?'Sign out':'Sign in';$('sign').title=user?'Signed in as '+(user.email||''):'Sign in with Google to share trips'};
+const signUI=()=>{tabUI();pendUI();$('sign').hidden=!CLOUD;$('sign').textContent=user?'Sign out':'Sign in';$('sign').title=user?'Signed in as '+(user.email||''):'Sign in with Google to share trips'};
 async function cloud(){
-  signUI();if(fb)return;sync('Connecting');
-  try{fb=await firebaseConnect(FIREBASE_CONFIG)}catch{sync('Offline. Saved in this browser');addEventListener('online',cloud,{once:true});return}
+  signUI();if(fb||cloud.on)return;cloud.on=true;clearTimeout(cloud.t);sync('Connecting');
+  try{fb=await firebaseConnect(FIREBASE_CONFIG)}catch{sync('Offline. Saved in this browser');cloud.t=setTimeout(cloud,30000);return}finally{cloud.on=false}
+  setTimeout(()=>{if($('sync').textContent==='Connecting')sync('Weak signal. Saved on this device')},12000);
   fb.onUser(u=>{const was=user;user=u;signUI();if(!u){if(was)location.reload();else sync('Sign in to share');return}if(was)return;db=fb.db;sync('Connecting');
     listen(null,e=>{offs.forEach(f=>f?.());offs=[];live=false;if(e?.code==='permission-denied'){sync('No access');toast((u.email||'This account')+' is not on the list in your Firestore rules. Add it there, then sign in again.')}else sync('Not connected. Saved in this browser')})});
 }
 async function signIn(){
   if(!fb){toast('Still connecting to Firebase. Try again in a moment.');cloud();return}
   if(user){await fb.signOut();return}
-  try{await fb.signIn()}catch(e){const c=e?.code||'';if(/closed|cancelled/.test(c))return;toast(/unauthorized-domain/.test(c)?'Add '+location.hostname+' to the authorized domains in Firebase Authentication.':/popup-blocked/.test(c)?'Your browser blocked the sign-in window. Allow pop-ups for this site.':/operation-not-allowed|configuration-not-found/.test(c)?'Turn on Google sign-in in Firebase Authentication.':'Sign-in did not work. Check firebase-config.js. '+c)}
+  try{await fb.signIn()}catch(e){const c=e?.code||'';if(/closed|cancelled/.test(c)){if(STAND)toast('Sign-in didn\'t finish. Try again.');return}toast(/unauthorized-domain/.test(c)?'Add '+location.hostname+' to the authorized domains in Firebase Authentication.':/popup-blocked/.test(c)?'Your browser blocked the sign-in window. Allow pop-ups for this site.':/operation-not-allowed|configuration-not-found/.test(c)?'Turn on Google sign-in in Firebase Authentication.':'Sign-in did not work. Check firebase-config.js. '+c)}
 }
 
 /* ---------- route editing ---------- */
@@ -400,7 +401,7 @@ document.addEventListener('click',e=>{
   else if(D.r)commit(p=>{const t=p.trips[tr];t.ret=clamp(calc(t).ret+ +D.r,0,20)});
   else if(D.miss){if(!picking)miss(D.miss)}
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
-  else (ACT[b.id]||HACT[b.id]||IACT[b.id]||PACT[b.id]||PLACT[b.id])?.();
+  else (ACT[b.id]||HACT[b.id]||IACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id])?.();
 });
 const ACT={sign:()=>signIn(),undo:()=>{$('toast').hidden=true;swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},popm:()=>{const k=pop;pop=null;moveTo(k,tr,null,false);show(k)},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
@@ -561,7 +562,9 @@ async function gshort(){
 if(HOSTED){$('exp').hidden=true;claude.use('downloads').then(d=>{dl=d;$('exp').hidden=!d;header()}).catch(()=>{})}
 async function file(filename,data){
   if(HOSTED){try{await dl.save({filename,data})}catch{toast('The file was not saved.')}return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([].concat(data),{type:filename.endsWith('ics')?'text/calendar':'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  const type=filename.endsWith('ics')?'text/calendar':'application/json';
+  if(IOS&&STAND){const f=new File([].concat(data),filename,{type});if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError'){file.held=f;toast('Your file is ready.');const b=document.createElement('button');b.id='savef';b.textContent='Save it';$('toast').append(b);clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,60000)}}return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([].concat(data),{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 function ics(){
   const x=s=>String(s).replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n'),d=n=>iso(n).replace(/-/g,''),ev=[],p0=nextUp()?.p||plan();
@@ -581,7 +584,7 @@ async function backup(){
 function load(txt){
   let d;try{d=JSON.parse(txt)}catch{}const ps=(Array.isArray(d?.plans)?d.plans:[]).map(clean).filter(Boolean);
   if(!ps.length&&!d?.hub){toast('That file is not a backup from this site.');return}
-  for(const [k,v] of Object.entries(d.img||{}))if(/^(thumbs|photos)\/[\w-]{1,80}$/.test(k)&&JPG.test(v))idb.put('img',k,{d:v,up:false}).catch(()=>{});
+  for(const [k,v] of Object.entries(d.img||{}))if(/^(thumbs|photos)\/[\w-]{1,80}$/.test(k)&&JPG.test(v))idb.put('img',k,{d:v,up:true}).then(()=>markUp(k)).catch(()=>{});
   let hn=0;for(const c of COLL)for(const [k,v] of Object.entries(d.hub?.[c]||{})){const w=tidyHub(c,k,v);if(w){hubSet(c,w.id,w);hn++}}
   for(const p of ps){past.push(snap(p.id));p.at=Date.now();P[p.id]=p;save(p.id)}next=[];if(d.settings){loadSet(d.settings);save('settings')}if(!P[cur]||P[cur].gone)cur=first();sel=null;ord=null;render(true);toast(`Loaded ${pl(ps.length,'trip plan')} and ${pl(hn,'other item')}.`);
 }
@@ -598,7 +601,7 @@ async function fromLink(){
 
 /* ---------- start ---------- */
 const route=()=>{const v=location.hash.slice(1);setView(VIEWS[v]?v:'home');render(true)};
-addEventListener('hashchange',()=>{if(location.hash.startsWith('#s='))fromLink();else if(location.hash.slice(1)!==view)route()});
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#s='))fromLink();else if(location.hash.slice(1)!==view){route();scrollTo(0,0)}});
 const ro=new ResizeObserver(()=>{if(!dg&&!gm){vb=null;drawMap()}});ro.observe($('map'));
 window.claude?.hot?.snapshot?.(()=>({cur,tr,sel}));
 const start=d=>{let u=d;if(!u?.cur)try{u=JSON.parse(localStorage.getItem('parks27ui')||'null')}catch{}
@@ -608,4 +611,4 @@ const start=d=>{let u=d;if(!u?.cur)try{u=JSON.parse(localStorage.getItem('parks2
   const v0=location.hash.slice(1);if(VIEWS[v0]&&v0!==view){setView(v0);render(true)}
   hubInit();boot();if(link)fromLink();if(!HOSTED&&gget(GF)&&gget(GK))gstart(false)};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
-if(!HOSTED&&location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+

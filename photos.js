@@ -24,11 +24,11 @@ function picRows(){
   $('g-save').textContent=form.doc?'Save changes':form.items.length?`Save ${pl(form.items.length,'photo')}`:'Save photos';$('g-save').disabled=!form.items.length;$('g-all').hidden=!!form.doc||form.items.length<2;hydrate();
 }
 async function addPics(files){
-  const F0=form;let i=0,bad=0;files=[...files].slice(0,60);
+  const F0=form;let i=0,bad=0,full=false;files=[...files].slice(0,60);
   for(const f of files){$('g-busy').textContent=`Preparing photo ${++i} of ${files.length}`;
     try{const x=await exif(f),id=await stash(f);if(form!==F0){dropImg(id);return}
-      const near=x.lat!==undefined?nearPark(x.lat,x.lon):null;form.added.push(id);form.items.push({id,park:near||$('g-park').value||'',date:x.date&&x.date<=today()?x.date:f.lastModified?iso(Math.min(tday(),Math.floor(f.lastModified/DAY))):today(),cap:'',lat:x.lat??null,lon:x.lon??null});picRows()}catch{bad++}}
-  if(form===F0)$('g-busy').textContent=bad?`${bad===1?'One photo':bad+' photos'} could not be read. Try a JPEG copy.`:'';
+      const near=x.lat!==undefined?nearPark(x.lat,x.lon):null;form.added.push(id);form.items.push({id,park:near||$('g-park').value||'',date:x.date&&x.date<=today()?x.date:f.lastModified?iso(Math.min(tday(),Math.floor(f.lastModified/DAY))):today(),cap:'',lat:x.lat??null,lon:x.lon??null});picRows()}catch(e){bad++;full||=e?.message==='store'}}
+  if(form===F0)$('g-busy').textContent=full?'This device is out of space for photos. Free some up and try again.':bad?`${bad===1?'One photo':bad+' photos'} could not be read. Try a JPEG copy.`:'';
 }
 async function savePics(){
   if($('g-busy').textContent.startsWith('Preparing')){$('g-err').textContent='Wait for the photos to finish.';return}

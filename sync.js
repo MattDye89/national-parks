@@ -20,10 +20,14 @@ function mergePlan(b,m,t){
 // Firebase: sign-in plus a shared Firestore database. Used only when firebase-config.js is filled in.
 const FBV='13.5.1';
 async function firebaseConnect(cfg){
-  const u='https://www.gstatic.com/firebasejs/'+FBV+'/firebase-',[A,U,F]=await Promise.all(['app','auth','firestore'].map(x=>import(u+x+'.js')));
+  const u='https://www.gstatic.com/firebasejs/'+FBV+'/firebase-',c=new AbortController(),T=setTimeout(()=>c.abort(),25000);
+  try{await Promise.all(['app','auth','firestore'].map(x=>fetch(u+x+'.js',{signal:c.signal}).then(async r=>{if(!r.ok)throw Error(r.status);await r.arrayBuffer()})))}finally{clearTimeout(T)}
+  const [A,U,F]=await Promise.all(['app','auth','firestore'].map(x=>import(u+x+'.js')));
   const app=A.initializeApp(cfg),auth=U.getAuth(app),fs=F.getFirestore(app),ref=p=>F.doc(fs,...p.split('/'));
   return {
     onUser:f=>U.onAuthStateChanged(auth,f),signIn:()=>U.signInWithPopup(auth,new U.GoogleAuthProvider()),signOut:()=>U.signOut(auth),
+    // After a long pause the old connection can be dead without anyone noticing, so start a new one
+    wake:async()=>{if(!('disableNetwork' in F))return;try{await F.disableNetwork(fs)}catch{}try{await F.enableNetwork(fs)}catch{}},
     db:{collection:p=>({onSnapshot:(f,e)=>F.onSnapshot(F.collection(fs,p),f,e)}),
       doc:p=>({get:()=>F.getDoc(ref(p)).then(s=>({exists:s.exists(),data:()=>s.data()})),onSnapshot:(f,e)=>F.onSnapshot(ref(p),s=>f({exists:s.exists(),data:()=>s.data(),metadata:s.metadata}),e)}),
       // Reads the newest saved version and writes the combined one as a single step. fn returns null to delete.

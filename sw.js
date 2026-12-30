@@ -1,8 +1,25 @@
-// Keeps the planner working without a signal. Online, it always fetches the newest files first.
-const C='parks27-12',FILES=['./','index.html','style.css','geo.js','data.js','info.js','hikes.js','far.js','art.js','calc.js','sync.js','firebase-config.js','hub.js','photos.js','places.js','ideas.js','app.js','geofar.js','fonts/young-serif-latin-400-normal.woff2','fonts/young-serif-latin-ext-400-normal.woff2','fonts/jost-latin-wght-normal.woff2','fonts/jost-latin-ext-wght-normal.woff2'];
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)))});
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+// Opens the saved copy of the site right away, with or without a signal. A new version downloads whole in the background, then waits until you choose Update.
+// When you change any file, raise the number here, in phone.js and in index.html, or phones will keep the old copy.
+const V='parks27-13',SDK='parks27-sdk',CFG='firebase-config.js';
+const FILES=['./','index.html','style.css','geo.js','data.js','info.js','hikes.js','far.js','art.js','calc.js','sync.js',CFG,'hub.js','photos.js','places.js','ideas.js','phone.js','app.js','geofar.js','manifest.json','icon-180.png','icon-192.png','icon-512.png','fonts/young-serif-latin-400-normal.woff2','fonts/young-serif-latin-ext-400-normal.woff2','fonts/jost-latin-wght-normal.woff2','fonts/jost-latin-ext-wght-normal.woff2'];
+const FB='https://www.gstatic.com/firebasejs/',LIBS=['app','auth','firestore'].map(x=>FB+'13.5.1/firebase-'+x+'.js');
+const HOME=new URL('./',location).href,OURS=new Set(FILES.map(f=>new URL(f,location).href));
+const lib=async u=>{const c=await caches.open(SDK),h=await c.match(u);if(h)return h;const r=await fetch(u,{mode:'cors',credentials:'omit'});if(r.ok)await c.put(u,r.clone());return r};
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+  const got=await Promise.all(FILES.map(async f=>{const r=await fetch(new Request(f,{cache:'reload'}));if(!r.ok)throw Error(f);return [f,r]}));
+  // Every piece has to be from this version. If the site is halfway through updating, stop and try again later.
+  for(const f of ['index.html','phone.js'])if(!(await got.find(g=>g[0]===f)[1].clone().text()).includes(V))throw Error('mixed versions');
+  const c=await caches.open(V);await Promise.all(got.map(([f,r])=>c.put(f,r)));await Promise.all(LIBS.map(u=>lib(u).catch(()=>{})));
+})()));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==SDK).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('message',e=>{if(e.data==='go')self.skipWaiting();else if(e.data==='version')e.ports[0]?.postMessage(V)});
+const saved=async(k,req)=>(await (await caches.open(V)).match(k,{ignoreSearch:true}))||fetch(req);
 self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
-  e.respondWith(fetch(e.request).then(r=>{if(r.ok){const k=r.clone();caches.open(C).then(c=>c.put(e.request,k))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('./'))));
+  const q=e.request,u=new URL(q.url);if(q.method!=='GET')return;
+  if(q.url.startsWith(FB)){e.respondWith(lib(q.url));return}
+  if(u.origin!==location.origin)return;const bare=u.origin+u.pathname;
+  if(bare===new URL(CFG,location).href){   // your own settings file can change without a new version
+    const net=fetch(q).then(async r=>{if(r.ok)await (await caches.open(V)).put(CFG,r.clone());return r});e.waitUntil(net.catch(()=>{}));
+    e.respondWith(Promise.race([net,new Promise((_,no)=>setTimeout(()=>no(Error('slow')),700))]).catch(()=>saved(CFG,q)));return}
+  if(bare===HOME||OURS.has(bare))e.respondWith(saved(bare===HOME?'./':bare,q));
 });

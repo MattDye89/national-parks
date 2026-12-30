@@ -76,6 +76,7 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `far.js` | The 12 parks in Alaska, Hawaii and the territories |
 | `ideas.js` | Trip ideas from Claude |
 | `hub.js` | Home, travel log, photos, past trips, reservations and live alerts |
+| `phone.js`, `sw.js`, `manifest.json` | The phone app: tab bar, offline copy, updates, resumed uploads |
 | `photos.js` | The Photos page and phone uploads |
 | `places.js` | Search for hotels, campgrounds, sights and food near a stop |
 | `art.js` | A drawn scene for each park, in code |
@@ -92,3 +93,9 @@ The key stays in your browser. Never add it to these files, because a public rep
 Park facts were checked December 29, 2026. Confirm closures and permit rules at nps.gov before booking. When you update facts, also change the date at the top of `info.js`.
 
 Map outline: US Atlas, from US Census Bureau data. Town list: GeoNames (CC BY 4.0).
+
+## On an iPhone
+
+Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
+
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-13`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

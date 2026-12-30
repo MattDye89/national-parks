@@ -1,6 +1,6 @@
 // Hikes you've finished. Each one shows up in the travel log, on its park's page and on its trip.
 const ATOK=v=>{const m=/^https:\/\/(www\.)?alltrails\.com\/\S+$/.exec(String(v||'').trim());return m?str(m[0].split('?')[0],300):''};
-const treks=()=>Object.values(HUB.hikes).sort((a,b)=>(b.date||'0').localeCompare(a.date||'0')||b.at-a.at),dayTreks=d=>treks().filter(h=>h.date===d).reverse();
+const treks=()=>{const R=Object.values(HUB.hikes),V=plans().filter(hist).flatMap(p=>planLog(p).H);return [...R,...V.filter(v=>!R.some(h=>h.date===v.date&&flat(h.n)===flat(v.n)))].sort((a,b)=>(b.date||'0').localeCompare(a.date||'0')||b.at-a.at)},dayTreks=d=>treks().filter(h=>h.date===d).reverse();
 const miles=L=>Math.round(L.reduce((n,h)=>n+h.mi,0)*10)/10,trekSum=L=>`${pl(L.length,'hike')}${miles(L)?`, ${miles(L)} mile${miles(L)===1?'':'s'}`:''}`;
 const stars=n=>n?`<span class="strs" role="img" aria-label="${n} out of 5">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`:'';
 const flat=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'').replace(/(trail|loop|path|hike)$/,'');

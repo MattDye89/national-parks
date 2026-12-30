@@ -2,8 +2,8 @@
 // Routes and miles for the day are worked out again from the new point.
 let FX=null;
 function fixOpen(src,i){
-  const e=src==='form'?null:HUB.log[src],P=e?e.places:form?.places,p=P?.[i];if(!p)return;const day=P.map((x,k)=>({...x,k})).filter(x=>x.k!==i&&x.lat!==null),K=e?.parks[0]||form?.parks?.[0];
-  const near=p.lat!==null?p:day.sort((a,b)=>Math.abs(a.k-i)-Math.abs(b.k-i))[0]||(e||form?dayKnown(e?.trip||$('l-trip').value,e?.date||$('l-date').value||today()).near:null)||PARKS[K]||PTS.home;
+  const PD0=src==='plan'?dayNow():null,PI=PD0&&dayItems(PD0).filter(x=>!bed(x)),e=src==='form'||PD0?null:HUB.log[src],P=PI||(e?e.places:form?.places),p=P?.[i];if(!p)return;const day=P.map((x,k)=>({...x,k})).filter(x=>x.k!==i&&x.lat!==null),K=PD0?PARKS[PD0.r.s.id]?PD0.r.s.id:'':e?.parks[0]||form?.parks?.[0];
+  const near=p.lat!==null?p:day.sort((a,b)=>Math.abs(a.k-i)-Math.abs(b.k-i))[0]||(PD0?{lat:PD0.r.s.lat,lon:PD0.r.s.lon,n:PD0.r.s.n}:e||form?dayKnown(e?.trip||$('l-trip').value,e?.date||$('l-date').value||today()).near:null)||PARKS[K]||PTS.home;
   const twin=e?entries().filter(o=>o.id!==e.id&&o.places.some(q=>flat(q.n)===flat(p.n)&&(q.lat===p.lat&&q.lon===p.lon||q.lat===null))):[];
   // A wrong pin can be far away, so searches start between the stops before and after this one
   const a=[...day].reverse().find(x=>x.k<i),b=day.find(x=>x.k>i),mid=a&&b?crow(a,b)<250?between(a,b,.5):a:a||b||near;
@@ -33,6 +33,7 @@ function fixPick(k){const r=FX.res[k];FX.sel=k;if(r.k&&FX.p.c==='poi')$('fx-k').
 async function fixSave(){
   const F=FX;if(!F)return;const n=$('fx-n').value.trim();if(!n){$('fx-err').textContent='Give the place a name.';return}
   const old=F.p,mk1=(q,text)=>{const nq=q.q||(flat(n)!==flat(q.n)&&text&&findName(plainTxt(text),q.n)>=0?q.n:'');return {n:str(n,80),c:$('fx-k').value,lat:F.pt?F.pt.lat:null,lon:F.pt?F.pt.lon:null,...(nq&&flat(nq)!==flat(n)?{q:nq}:{})}};
+  if(F.src==='plan'){const w=mk1({n:F.p.n},''),D=dayNow();fixClose();if(D&&D.r.s.x?.[F.p.i]){putX(D.r.s.k,F.p.i,{n:w.n,c:w.c,lat:w.lat,lon:w.lon});toast(w.n+' is in the right spot now.',true)}return}
   if(F.src==='form'){form.places[F.i]=mk1(form.places[F.i],$('l-text').value);spotRows();fixClose();return}
   const e=HUB.log[F.src],j=e?e.places.findIndex(q=>q.n===old.n):-1;if(j<0){fixClose();toast('That place is no longer on this day.');return}
   const P=[...e.places];P[j]=mk1(P[j],e.text);const all=F.twin.length&&$('fx-twc').checked?F.twin:[];fixClose();await hubSet('log',e.id,{...e,places:P});
@@ -42,6 +43,7 @@ async function fixSave(){
 const fixClose=()=>{FX=null;$('xdlg').close()};
 function fixClick(b,D){
   if(D.fixat){const i=D.fixat.indexOf('|'),e=HUB.log[D.fixat.slice(0,i)],k=e?.places.findIndex(p=>p.n===D.fixat.slice(i+1));if(k>=0)fixOpen(e.id,k);return true}
+  if(D.fixit!==undefined){const L=dayItems(dayNow()).filter(x=>!bed(x)),k=L.findIndex(x=>x.i===D.fixit);if(k>=0)fixOpen('plan',k);return true}
   if(D.fixspot!==undefined){fixOpen('form',+D.fixspot);return true}if(D.xres!==undefined){fixPick(+D.xres);return true}if(D.emz){if(+D.emz)PE.zoom(+D.emz);else{PE.fit();PE.draw()}return true}return false;
 }
 const FXACT={'fx-go':()=>fixSearch(),'fx-save':()=>fixSave(),'fx-cancel':()=>fixClose()};

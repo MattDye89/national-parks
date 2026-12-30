@@ -19,10 +19,10 @@ const ids=Object.keys(PARKS),openParks=()=>ids.filter(k=>!isSeen(k)),nc=i=>`var(
 const num=(v,a,b,d)=>{v=+v;return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d},key=k=>/^[\w-]{1,40}$/.test(k)?k:uid();
 function clean(p){
   if(!p||!Array.isArray(p.trips)||!p.trips.length)return null;
-  const o={id:key(p.id),name:String(p.name||'Imported').slice(0,40),order:num(p.order,0,999,50),at:num(p.at,0,1e15,0),books:{},trips:p.trips.slice(0,30).map(t=>({k:key(t.k),name:String(t.name||'Leg').slice(0,50),start:/^\d{4}-\d\d-\d\d$/.test(t.start)&&!isNaN(toD(t.start))?t.start:'2027-05-01',ret:Math.round(num(t.ret,0,20,0)),from:PTS[t.from]?t.from:'home',to:PTS[t.to]?t.to:'home',...(t.fb||t.fly===true?{fb:true}:{}),
+  const o={id:key(p.id),name:String(p.name||'Imported').slice(0,60),order:num(p.order,0,999,50),at:num(p.at,0,1e15,0),books:{},trips:p.trips.slice(0,30).map(t=>({k:key(t.k),name:String(t.name||'Leg').slice(0,50),start:/^\d{4}-\d\d-\d\d$/.test(t.start)&&!isNaN(toD(t.start))?t.start:'2027-05-01',ret:Math.round(num(t.ret,0,20,0)),from:PTS[t.from]?t.from:'home',to:PTS[t.to]?t.to:'home',...(t.fb||t.fly===true?{fb:true}:{}),...(t.h?{h:1}:{}),...(/^\d{4}-\d\d-\d\d$/.test(t.fin||'')?{fin:t.fin}:{}),
     stops:(Array.isArray(t.stops)?t.stops:[]).slice(0,120).map(s=>{const r={k:key(s.k),id:key(s.id),n:String(s.n||'Stop').slice(0,60),lat:num(s.lat,-16,72,39),lon:num(s.lon,-172,-60,-98),d:Math.round(num(s.d,1,60,1)),t:Math.round(num(s.t,0,14,0)),note:String(s.note||'').slice(0,500)};if(s.mi!=null)r.mi=num(s.mi,0,9999,0);if(s.hr!=null)r.hr=num(s.hr,0,200,0);if(KP[s.c])r.c=s.c;const x={};for(const [i,q] of Object.entries(plain(s.x)?s.x:{}).slice(0,200))if(/^[a-z]\d{1,24}$/.test(i)&&KP[q?.c]&&q.n)x[i]={n:str(q.n,80),c:q.c,lat:coord(q.lat,90),lon:coord(q.lon,180),...(web(q.url)?{url:web(q.url)}:{}),...(Number.isInteger(q.w)&&Math.abs(q.w)<=60?{w:q.w}:{}),...(q.rt===1||q.rt===2?{rt:q.rt}:{}),...(Number.isFinite(q.o)?{o:num(q.o,0,9999,0)}:{}),...(/^([01]\d|2[0-3]):[0-5]\d$/.test(q.at||'')?{at:q.at}:{}),...(q.hr!=null&&q.hr!==''?{hr:num(q.hr,0,24,1)}:{}),...(q.mi>0?{mi:num(q.mi,0,500,0)}:{}),...(q.cost>0?{cost:num(q.cost,0,1e5,0)}:{}),...(q.note?{note:str(q.note,1000)}:{})};const dn={};for(const [i,q] of Object.entries(plain(s.dn)?s.dn:{}).slice(0,90))if(/^(-?\d{1,2}|h\d{1,2})$/.test(i)&&plain(q)){const z={...(q.t?{t:str(q.t,80)}:{}),...(q.n?{n:str(q.n,4000)}:{}),...(q.s!=null?{s:num(q.s,0,23,8)}:{})};if(Object.keys(z).length)dn[i]=z}if(Object.keys(dn).length)r.dn=dn;if(Object.keys(x).length)r.x=x;if(s.fly||t.fly===true&&s===t.stops[0])r.fly=true;return r})}))};
   for(const [k,v] of Object.entries(p.books||{}).slice(0,400))if(/^[\w-]{1,60}$/.test(k))o.books[k]={done:!!v?.done,ref:String(v?.ref||'').slice(0,60)};
-  if(p.par)o.par=key(p.par);const kit=kitClean(p.kit);if(kit)o.kit=kit;if(p.gone)o.gone=true;if(['next','done'].includes(p.status))o.status=p.status;
+  if(p.par)o.par=key(p.par);const kit=kitClean(p.kit);if(kit)o.kit=kit;if(p.gone)o.gone=true;if(['next','done'].includes(p.status))o.status=p.status;if(web(p.url))o.url=web(p.url);if(p.note)o.note=str(p.note,5000);if(num(p.mi,0,1e5,0)>0)o.mi=Math.round(num(p.mi,0,1e5,0));
   return o;
 }
 
@@ -102,11 +102,11 @@ const maps=(a,b)=>`https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lo
 // A trip leaves when its earliest leg does.
 const lead=p=>Math.min(...p.trips.map(t=>toD(t.start)));
 // Text that turns into a date field when clicked
-const dateIn=(id,v,lab)=>`<span class="dt"><span>${dow(toD(v))}, ${md(toD(v))}${v.startsWith('2027')?'':', '+v.slice(0,4)}</span><input id="${id}" type="date" min="2026-01-01" max="2035-12-31" value="${v}" aria-label="${E(lab)}"></span>`;
+const dateIn=(id,v,lab)=>`<span class="dt"><span>${dow(toD(v))}, ${md(toD(v))}${v.startsWith('2027')?'':', '+v.slice(0,4)}</span><input id="${id}" type="date" min="${isH(plan())?'1950-01-01':'2026-01-01'}" max="${isH(plan())?today():'2035-12-31'}" value="${v}" aria-label="${E(lab)}"></span>`;
 const TRIPV=['trips','trip'],PLNV=['plans','plan','days','guide','bookings'],STEPV=['plan','days','guide','bookings'],OLDV={ideas:'plans',compare:'plans',calendar:'home',log:'trips'};
 function header(){
-  const L=plans(),p=plan(),on=STEPV.includes(view);$('bar2').hidden=!PLNV.includes(view);$('steps').hidden=$('tacts').hidden=!on;
-  if(on)$('steps').innerHTML=`<label>Trip<select id="pcur">${L.map(x=>`<option value="${x.id}"${x.id===cur?' selected':''}>${E(x.name)}${x.status==='next'?' (committed)':''}</option>`).join('')}</select></label><ol>${[['plan','Choose parks','Parks'],['days','Plan each day','Each day'],['guide','Trip guide','Guide']].map(([v,t,s],i)=>`<li><a href="#${v}"${view===v?' aria-current="step"':''}><i>${i+1}</i><span class="lw">${t}</span><span class="sw">${s}</span></a></li>`).join('')}<li><button type="button" id="cstep" class="${p.status?'on':''}" aria-pressed="${!!p.status}"><i>${p.status?'✓':4}</i>Committed</button></li></ol>`;
+  const p=plan(),H=isH(p),L=[...plans().filter(x=>!isH(x)),...plans().filter(isH).sort((a,b)=>lead(b)-lead(a))],on=STEPV.includes(view);$('bar2').hidden=!PLNV.includes(view);$('steps').hidden=$('tacts').hidden=!on;
+  if(on)$('steps').innerHTML=`<label>Trip<select id="pcur">${L.map(x=>`<option value="${x.id}"${x.id===cur?' selected':''}>${E(x.name)}${x.status==='next'?' (committed)':isH(x)?' (past)':''}</option>`).join('')}</select></label><ol>${(H?[['plan','Where you went','Stops'],['days','What you did','Each day']]:[['plan','Choose parks','Parks'],['days','Plan each day','Each day'],['guide','Trip guide','Guide']]).map(([v,t,s],i)=>`<li><a href="#${v}"${view===v?' aria-current="step"':''}><i>${i+1}</i><span class="lw">${t}</span><span class="sw">${s}</span></a></li>`).join('')}<li>${H?`<button type="button" id="cstep" class="fin"><i>3</i>See the trip</button>`:`<button type="button" id="cstep" class="${p.status?'on':''}" aria-pressed="${!!p.status}"><i>${p.status?'✓':4}</i>Committed</button>`}</li></ol>`;
   for(const a of $('sub').children)a.hash==='#'+(on&&view!=='bookings'?'plans':view)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   for(const a of $('nav').children)(a.hash==='#'+view||a.hash==='#trips'&&TRIPV.includes(view)||a.hash==='#plans'&&PLNV.includes(view))?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   tabUI();$('share').hidden=HOSTED;$('ics').hidden=HOSTED&&!dl;
@@ -125,9 +125,10 @@ function airCards(t){
 function setAir(k){commit(p=>{const t=p.trips[0],a0=calc(t).rows[0].a;if(k==='ends'){t.stops[0].fly=true;t.fb=true}else if(k==='back')t.fb=true;else if(k==='dback')delete t.fb;else if(k[0]==='d')delete t.stops[+k.slice(1)].fly;else t.stops[+k].fly=true;t.start=iso(toD(t.start)+a0-calc(t).rows[0].a)});toast('Updated. Your first park keeps its date.',true)}
 function planView(){
   const p=plan(),t=p.trips[0],c=calc(t),st=stats(p),n=t.stops.length,np=new Set(t.stops.map(s=>s.id).filter(k=>PARKS[k])).size;
-  $('figs').innerHTML=[[np,np===1?'park':'parks'],[n?c.days:0,'days'],[N(n?c.mi:0),'miles'],[N(n?c.hr:0),'hours driving'],...(c.flights&&n?[[c.flights,c.flights===1?'flight':'flights']]:[]),[n?'$'+N(Math.round(st.cost/50)*50):'$0','rough cost']].map(a=>`<div><b>${a[0]}</b><span>${a[1]}</span></div>`).join('');
+  $('figs').innerHTML=[[np,np===1?'park':'parks'],[n?c.days:0,'days'],[N(n?c.mi:0),'miles'],[N(n?c.hr:0),'hours driving'],...(c.flights&&n?[[c.flights,c.flights===1?'flight':'flights']]:[]),...(isH(p)?[]:[[n?'$'+N(Math.round(st.cost/50)*50):'$0','rough cost']])].map(a=>`<div><b>${a[0]}</b><span>${a[1]}</span></div>`).join('');
   $('mtools').hidden=!!ord||picking||!n;$('ordb').hidden=$('short').hidden=n<3;$('zleg').hidden=!n;$('bar').hidden=!ord&&!picking;$('bargo').hidden=!ord;$('map').classList.toggle('pick',picking);
   if(ord){$('bart').textContent=ord.length<n?`Click stops in the order you want. ${ord.length} of ${n} picked. Any you skip go last.`:'All stops picked.';$('bargo').disabled=!ord.length}else if(picking)$('bart').textContent='Click the map where the stop should go.';
+  if(isH(p)){$('list').innerHTML=histList(p);return}
   const slack=t.stops.some((s,i)=>c.rows[i].t>c.rows[i].least)||c.ret>c.retLeast,hopRow=(l,k,a,b,d,x='')=>l.air?`<b>Fly ${l.A.code} to ${l.B.code}</b>, about ${dtxt(l.air)} door to door${l.mi>4?`, plus ${N(l.mi)} miles by car`:''}. <a href="${fares(l,d)}" target="_blank" rel="noopener">Check fares</a>${l.must?'':` <button class="lk" data-air="${k==='back'?'dback':'d'+k}">Drive instead</button>`}`:`${N(l.mi)} miles, ${l.hr} hrs${x} <a href="${maps(a,b)}" target="_blank" rel="noopener">Directions</a>${l.hr>=5?` <button class="lk" data-air="${k}">Fly instead</button>`:''}`;
   $('list').innerHTML=`<div id="thead"><input id="pn" class="ie big" maxlength="40" value="${E(p.name)}" aria-label="Trip name" title="Click to rename"><p class="lv">Leaves ${dateIn('pd',t.start,'Departure date')}${n?`, back ${dow(c.end)}, ${md(c.end)}`:''}</p>${slack?'<p><button class="b sm" id="tight" title="Removes extra days on the road that your settings do not require">Use fewest driving days</button></p>':''}</div>${n?airCards(t):''}
   ${n?`<ol class="dl" data-list="0">${c.rows.map(r=>{const s=r.s,ck=checks(r).filter(x=>x.l&&x.m.length&&!/season|closed or severe/.test(x.m)),hot=r.streak>SET.run,q=season(r),a=t.stops[r.i-1]||startPt(t),rc=REC[s.id];
@@ -148,14 +149,14 @@ function about(id,r){
   <p class="m" style="margin-top:12px">Checked ${CHECKED}. Season and crowd ratings are planning judgments. Hikes are a hand-picked list with approximate round trips, not AllTrails rankings. <a href="${NPS(id)}" target="_blank" rel="noopener">Confirm on the official park page</a></p>`;
 }
 function parkView(){
-  const f=sel&&find(sel);if(!f){sel=null;$('park').classList.remove('open');$('park').innerHTML='<p>Choose a stop in the list to see its season, closures, passes and permits.</p>';return}
+  const f=sel&&find(sel);if(!f){sel=null;$('park').classList.remove('open');$('park').innerHTML=`<p>${isH(plan())?'Choose a stop in the list to change its dates or notes.':'Choose a stop in the list to see its season, closures, passes and permits.'}</p>`;return}
   const r=calc(f.t).rows[f.j],s=f.s,I=INFO[s.id];
   const ck=checks(r).filter(x=>x.l||/Queen IV/.test(x.m));
   $('park').innerHTML=`<header>${ART(PARKS[s.id]?s.id:s.c||s.id,'hero')}<div style="flex:1"><h2>${E(s.n)}</h2><p>${dow(r.a)} ${md(r.a)}${r.b>r.a?' to '+dow(r.b)+' '+md(r.b):''}, stop ${f.j+1} on ${E(plan().name)}</p></div><button class="b" id="pclose">Close</button></header>
   <div class="ed"><label>Arrive<input id="e-a" type="date" value="${iso(r.a)}"></label><label>Days here<input id="e-d" type="number" min="1" max="60" value="${s.d}"></label><label>Driving days before<input id="e-t" type="number" min="${r.least}" max="14" value="${r.t}"></label><p class="m" style="align-self:end">${REC[s.id]?`Guides suggest ${recSay(s.id)}`:''}</p><label class="w">Your notes<textarea id="e-note" rows="2" maxlength="500" placeholder="Lodging, hikes, reminders">${E(s.note)}</textarea></label><details class="w"><summary>More settings</summary><div class="ed" style="padding:8px 0 0;margin:0"><label>Name<input id="e-n" maxlength="60" value="${E(s.n)}"></label><label>Miles to here<input id="e-mi" type="number" min="0" value="${r.l.mi}"></label><label>Hours to here<input id="e-hr" type="number" min="0" step=".25" value="${r.l.hr}"></label></div></details><button class="b w" id="e-rm" style="color:var(--bad);justify-self:start">Remove this stop</button></div>
-  <p><button class="b go" data-dk="${s.k}_0">Plan these days</button></p>
-  ${ck.length?`<ul style="padding:0;list-style:none;margin-top:12px;display:grid;gap:6px">${ck.map(x=>`<li><span class="tg ${x.l===2?'x':x.l?'w':''}">${x.l===2?'Fix':x.l?'Watch':'Good'}</span> ${E(x.m)}</li>`).join('')}</ul>`:''}
-  ${I?about(s.id,r):''}`;
+  <p><button class="b go" data-dk="${s.k}_0">${isH(plan())?'Fill in these days':'Plan these days'}</button></p>
+  ${isH(plan())?'':ck.length?`<ul style="padding:0;list-style:none;margin-top:12px;display:grid;gap:6px">${ck.map(x=>`<li><span class="tg ${x.l===2?'x':x.l?'w':''}">${x.l===2?'Fix':x.l?'Watch':'Good'}</span> ${E(x.m)}</li>`).join('')}</ul>`:''}
+  ${I&&!isH(plan())?about(s.id,r):''}`;
 }
 
 /* ---------- bookings, calendar ---------- */
@@ -320,7 +321,9 @@ function setStops(t,arr){
 }
 const insert=(t,j,s)=>{const a=[...t.stops];a.splice(j,0,s);setStops(t,a)},drop=(t,k)=>setStops(t,t.stops.filter(s=>s.k!==k));
 const best=(t,s)=>{let b=0,c=1/0;const S=startPt(t),Z=endPt(t);for(let j=0;j<=t.stops.length;j++){const a=t.stops[j-1]||S,z=t.stops[j]||Z,x=leg(a,s).mi+leg(s,z).mi-leg(a,z).mi;if(x<=c){c=x;b=j}}return [b,c]},spot=(t,s)=>SET.place?t.stops.length:best(t,s)[0];
-const mk=p=>({k:uid(),id:p.id||'x'+uid(),n:p.n,lat:p.lat,lon:p.lon,d:recDays(p.id)||SET.stay,t:0,note:''});
+// On a past trip a new stop takes the days that aren't spoken for yet
+const histLeft=()=>{const t=plan()?.trips[0];return t?.h?Math.max(1,(t.fin?toD(t.fin):0)-(t.stops.length?calc(t).end:toD(t.start)-1)):99};
+const mk=p=>({k:uid(),id:p.id||'x'+uid(),n:p.n,lat:p.lat,lon:p.lon,d:Math.min(histLeft(),recDays(p.id)||SET.stay),t:0,note:''});
 // Moves stop k (or a new park, 'new:id') to position j of trip i. i = -1 takes it off the plan; j = null finds the best spot.
 function moveTo(k,i,j,refit){
   const isNew=k.startsWith('new:'),f=isNew?null:find(k);if(isNew&&i<0||!isNew&&!f)return;
@@ -395,7 +398,7 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
   const b=e.target.closest('button,[data-stab],[data-spin],[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
   if(D.stab){stab=D.stab;if(view==='settings'){if(!b.matches('a'))settings()}}
-  if(srchClick(D)||binClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||hubClick(b,D))return;
+  if(srchClick(D)||binClick(D)||histClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||hubClick(b,D))return;
   if(D.ptog){const k=D.ptog;if(t2().stops.some(s=>s.id===k)){commit(()=>setStops(t2(),t2().stops.filter(x=>x.id!==k)),true);toast(PARKS[k].n+' removed.',true)}else if(view!=='plan'){commit(p=>{const x=mk(PARKS[k]),q=p.trips[0];insert(q,spot(q,x),x)});toast(`${PARKS[k].n} added to ${plan().name}.`,true)}else miss(k);return}
   if(D.air){setAir(D.air);return}if(D.rec){commit(()=>{const s=find(D.rec).s;s.d=recDays(s.id)});return}
   if(D.x){askDel(D.x);return}
@@ -420,9 +423,9 @@ const ACT={cstep:()=>commitStep(),sign:()=>signIn(),undo:()=>{$('toast').hidden=
   ordb:()=>{ord=[];render()},barx:()=>{const a=picking;ord=null;picking=false;render();if(a)$('add').showModal()},
   bargo:()=>{const t=plan().trips[tr],o=ord;ord=null;const before=calc(t).mi;commit(()=>setStops(t,[...o.map(k=>t.stops.find(s=>s.k===k)),...t.stops.filter(s=>!o.includes(s.k))]),true);const x=calc(plan().trips[tr]).mi-before;toast(x?`New order ${x>0?'adds':'saves'} ${N(Math.abs(x))} miles.`:'Order kept.')},
   'e-rm':()=>{const n=find(sel).s.n;commit(()=>drop(find(sel).t,sel),true);toast(n+' removed.',true)},
-  copy:()=>{const n=cl(P[cur]);n.name=(n.name+' copy').slice(0,40);delete n.par;delete n.status;n.at=Date.now();addPlan(n);toast('Saved as a new trip.')},ren:()=>{menu(false);$('pn').focus();$('pn').select()},
+  copy:()=>{const n=cl(P[cur]);n.name=(n.name+' copy').slice(0,60);delete n.par;delete n.status;for(const t of n.trips){delete t.h;delete t.fin}delete n.url;delete n.note;delete n.mi;n.at=Date.now();addPlan(n);toast('Saved as a new trip.')},ren:()=>{menu(false);$('pn').focus();$('pn').select()},
   newplan:()=>askName(),newplan2:()=>askName(),
-  nsave:saveName,nx:()=>$('named').close(),dyes:()=>{$('deld').close();if(plans().length<2){toast('Keep at least one plan.');return}const L=$('delr').checked?ownStays(delId):[];delPlan(delId);if(L.length)binMany(L.map(s=>['stays',s.id]))},dno:()=>$('deld').close(),
+  nsave:saveName,nx:()=>$('named').close(),dyes:()=>{$('deld').close();if(plans().length<2){toast('Keep at least one plan.');return}const L=$('delr').checked?ownStays(delId):[],id=delId,n=P[id].name,go2=isH(P[id])&&(view==='trip'||STEPV.includes(view));binPlan(id);delPlan(id);if(L.length)binMany(L.map(s=>['stays',s.id]));if(go2)go('trips');toast(n+' deleted.',()=>binBack('plans-'+id))},dno:()=>$('deld').close(),
   pick:()=>{$('add').close();if(view!=='plan')setView('plan');picking=true;render();$('mapbox').scrollIntoView({block:'center'})},addx:()=>$('add').close(),addgo:()=>addGo(true),
   exp:()=>backup(),impb:()=>$('imp').click(),
   ics:()=>file('national-park-trips.ics',ics()),share,linkc:async()=>{try{await navigator.clipboard.writeText($('linkt').value);toast('Link copied.')}catch{$('linkt').select();toast('Press Ctrl+C or Cmd+C to copy.')}},linkx:()=>$('linkd').close()};
@@ -432,7 +435,7 @@ function saveName(){
   const name=$('nname').value.trim().slice(0,40)||'My trip',start=$('ndate').value||soonDay();$('named').close();
   const n=blank();n.name=name;n.trips[0].start=start;n.at=Date.now();addPlan(n);if(view!=='plan'){setView('plan');render(true)}toast(`${name} is ready. Choose your parks.`);
 }
-function askDel(id){delId=id;const p=P[id],n=ownStays(id).length;$('delt').textContent='Delete '+p.name+'?';$('delp').textContent=`This removes the plan and its ${pl(p.trips.reduce((n,t)=>n+t.stops.length,0),'stop')}, with any notes, packing list and spending. ${n?'':' Nothing else is removed.'}`;$('delrw').hidden=!n;$('delr').checked=false;$('delrt').textContent=`Also delete its ${pl(n,'reservation')}. Otherwise ${n===1?'it waits':'they wait'} in Bookings and Details for a new trip.`;$('deld').showModal()}
+function askDel(id){delId=id;const p=P[id],n=ownStays(id).length;$('delt').textContent='Delete '+p.name+'?';$('delp').textContent=`This removes the ${isH(p)?'trip':'plan'} and its ${pl(p.trips.reduce((n,t)=>n+t.stops.length,0),'stop')}, with any notes, packing list and spending. ${isH(p)?'Its log entries and photos stay. ':''}${BINT} `;$('delrw').hidden=!n;$('delr').checked=false;$('delrt').textContent=`Also delete its ${pl(n,'reservation')}. Otherwise ${n===1?'it waits':'they wait'} in Bookings and Details for a new trip.`;$('deld').showModal()}
 function delPlan(id){if(plans().length<2)return;past.push(snap(id));next=[];const n=P[id].name;if(PRE.some(p=>p.id===id)||P[id].par)P[id]={...cl(P[id]),gone:true,at:Date.now()};else delete P[id];if(cur===id){cur=first();tr=0;sel=null;ord=null}save(id);render(true);toast(n+' deleted.',true)}
 function addPlan(n){n.id='c'+uid();n.order=Math.max(...plans().map(p=>p.order))+1;const m={};for(const t of n.trips){t.k=uid();for(const s of t.stops){const k=uid();m[s.k]=k;s.k=k}}const b={};for(const [k,v] of Object.entries(n.books||{})){const i=k.lastIndexOf('-');b[k==='pass'?k:(m[k.slice(0,i)]||k.slice(0,i))+k.slice(i)]=v}n.books=b;past.push({id:n.id,v:null});next=[];P[n.id]=n;cur=n.id;tr=0;sel=null;ord=null;save(cur);render(true)}
 // An edit that ends because you clicked something else is applied just before that click, so neither is lost.
@@ -449,7 +452,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('focusout',e=>{const x=e.target;if(drawing)return;if(x.dataset.was!==undefined){const w=x.dataset.was;delete x.dataset.was;if(x.value!==w){const o={id:x.id,value:x.value,dataset:{...x.dataset},was:w};press?wait.push(()=>changed(o)):changed(o)}return}
   if(DATES.test(x.id)&&x.value!==x.defaultValue){clearTimeout(dateT);const o={id:x.id,value:x.value,dataset:{}};press?wait.push(()=>changed(o)):changed(o)}});
-const goodDate=v=>/^20[23]\d-\d\d-\d\d$/.test(v);
+const goodDate=v=>/^(19[5-9]|20\d)\d-\d\d-\d\d$/.test(v);
 function changed(x){
   if(x.id==='pcur'){curWant=null;cur=x.value;tr=0;sel=null;dk='';render(true);return}if(jChange(x)||stayChange(x)||kitChange(x)||guideChange(x)||hubChange(x))return;
   const i=x.id,v=x.value,D=x.dataset;
@@ -459,8 +462,8 @@ function changed(x){
   if(D.seen){if(!!x.checked===SEEN.includes(D.seen))delete SET.seen[D.seen];else SET.seen[D.seen]=x.checked;save('settings');render();return}
   if(i.startsWith('set-')){const k=i.slice(4);if(v!==''&&okSet(k,v)){SET[k]=+v;if(k==='toll'||k==='hwy')ROADS.leg={};save('settings')}else toast('Enter a number from '+SK[k][3]+' to '+SK[k][4]+'.');document.activeElement?.id===i&&(document.activeElement.value=SET[k]);render();return}
   const trip=p=>i==='tn'||i==='ts'?p.trips[tr]:p.trips[+i.slice(3)];
-  if(i==='pn')commit(p=>{p.name=v.trim().slice(0,40)||p.name});
-  else if(i==='pd'){if(!goodDate(v))return render();const n=toD(v)-lead(plan());commit(p=>{for(const t of p.trips)t.start=iso(toD(t.start)+n)});if(n)toast(`${plan().name} now leaves ${md(toD(v))}. Check the season and ferry warnings.`,true)}
+  if(i==='pn')commit(p=>{p.name=v.trim().slice(0,60)||p.name});
+  else if(i==='pd'){if(!goodDate(v))return render();const n=toD(v)-lead(plan());commit(p=>{for(const t of p.trips)t.start=iso(toD(t.start)+n)});if(n&&hist(plan()))commit(p=>{const t=p.trips[0];if(t.fin)t.fin=iso(toD(t.fin)+n)});if(n)toast(isH(plan())?`Moved to start ${md(toD(v))}.`:`${plan().name} now leaves ${md(toD(v))}. Check the season and ferry warnings.`,true)}
   else if(i==='tn'||/^ln-\d+$/.test(i))commit(p=>{const t=trip(p);t.name=v.trim().slice(0,50)||t.name});
   else if(i==='ts'||/^ld-\d+$/.test(i)){if(goodDate(v))commit(p=>{trip(p).start=v});else render()}
   else if(i==='tf'||i==='tt')commit(p=>{const t=p.trips[tr],s=t.stops[0];t[i==='tf'?'from':'to']=v;if(i==='tf'&&s){delete s.mi;delete s.hr;s.t=0}},true);

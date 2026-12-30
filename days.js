@@ -4,15 +4,15 @@ const RC='parks27roads',ROUTER='https://router.project-osrm.org/route/v1/driving
 let RT={};try{RT=JSON.parse(localStorage.getItem(RC)||'{}')||{}}catch{}
 try{for(const k of ['parks27claude','parks27ideas'])localStorage.removeItem(k)}catch{}   // left over from the trip ideas page, which is gone
 const rkey=P=>P.map(p=>p.lon.toFixed(4)+','+p.lat.toFixed(4)).join(';'),estMi=P=>P.reduce((n,p,i)=>i?n+crow(P[i-1],p)*1.25:0,0);
-const tripLog=id=>entries().filter(e=>ofTrip(e,id)).sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at);
+const tripLog=id=>story().filter(e=>ofTrip(e,id)).sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at);
 // Each day starts where the last one ended. A jump of more than 400 miles is taken as a flight, not a drive.
 function tripDays(L){let last=null;const o={};for(const e of L){let n=0;const S=e.places.filter(p=>p.lat!==null).map(p=>({...p,no:++n})),far=(a,b)=>crow(a,b)>400,start=S.length&&last&&!far(last,S[0])?last:null,runs=[];
     let r=start?[start]:[];for(const p of S){if(r.length&&far(r.at(-1),p)){runs.push(r);r=[]}if(!r.length||crow(r.at(-1),p)>.05)r.push(p)}runs.push(r);
     o[e.id]={S,start:start&&S.length&&crow(start,S[0])>.3?start:null,runs:runs.filter(r=>r.length>1).flatMap(cut),pk:S.length?[]:e.parks.map(k=>PARKS[k])};if(S.length)last=S.at(-1)}return o}
 const cut=r=>{const o=[];for(let i=0;i<r.length-1;i+=20)o.push(r.slice(i,i+21));return o};
 const runMi=r=>RT[rkey(r)]?.m??estMi(r),dayMi=d=>d.runs.reduce((n,r)=>n+runMi(r),0);
-function tripMiles(id){const t=HUB.past[id];if(t?.mi)return t.mi;const p=P[id];if(p&&!p.gone&&!tripLog(id).some(e=>e.places.length))return stats(p).mi;return Math.round(Object.values(tripDays(tripLog(id))).reduce((n,d)=>n+dayMi(d),0))}
-const milesTxt=id=>{const m=tripMiles(id),h=miles(treks().filter(h=>ofTrip(h,id)));return [m?`${HUB.past[id]?.mi?'':'About '}${N(m)} miles driven`:'',h?`${h} on foot`:''].filter(Boolean).join(', ')};
+function tripMiles(id){const t=HUB.past[id]||P[id];if(t?.mi)return t.mi;const p=P[id];if(p&&!p.gone&&!tripLog(id).some(e=>e.places.length))return stats(p).mi;return Math.round(Object.values(tripDays(tripLog(id))).reduce((n,d)=>n+dayMi(d),0))}
+const milesTxt=id=>{const m=tripMiles(id),h=miles(treks().filter(h=>ofTrip(h,id)));return [m?`${(HUB.past[id]||P[id])?.mi?'':'About '}${N(m)} miles driven`:'',h?`${h} on foot`:''].filter(Boolean).join(', ')};
 const plain0=n=>n<10?Math.round(n*10)/10:Math.round(n),dayMiTxt=d=>{const m=dayMi(d);return m>=.5?`, about ${N(plain0(m))} miles`:''};
 
 /* ---------- asking for roads ---------- */

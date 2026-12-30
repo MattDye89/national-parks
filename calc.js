@@ -55,15 +55,15 @@ function calc(t){
   let cur=start,streak=0;
   t.stops.forEach((s,i)=>{
     const p=i?t.stops[i-1]:S0,e=hop(p,s,s.fly),own=!e.air,hr=own?s.hr??e.hr:e.hr,mi=own?s.mi??e.mi:e.mi;
-    const least=own?need(hr):e.air+hr*full>day+2?1:0,n=own?Math.max(s.t,least):least,l={a:p.n,b:s.n,mi,hr,est:e.est&&s.mi==null,days:n+1,row:i,air:e.air,A:e.A,B:e.B,h0:e.h0||0,must:e.must,ap:e.B?.n||'',p0:e.air?(FLYIN[s.id]?s:e.B):p};
+    const least=t.h?0:own?need(hr):e.air+hr*full>day+2?1:0,n=t.h?s.t:own?Math.max(s.t,least):least,l={a:p.n,b:s.n,mi,hr,est:e.est&&s.mi==null,days:n+1,row:i,air:e.air,A:e.A,B:e.B,h0:e.h0||0,must:e.must,ap:e.B?.n||'',p0:e.air?(FLYIN[s.id]?s:e.B):p};
     legs.push(l);
     const dd=driveDays(hr),a=cur+n,b=a+s.d-1;
-    if(hr<3||e.air)streak=0;else streak=n+1>dd?dd:streak+dd;
+    if(t.h||hr<3||e.air)streak=0;else streak=n+1>dd?dd:streak+dd;
     rows.push({s,i,l,t:n,least,drive:cur,a,b,fly:!own,streak,eta:e.air&&!n?SET.go+e.air+hr*full:SET.go+hr/(n+1)*full});
     if(s.d>1)streak=0;cur=b+1;
   });
   const has=t.stops.length>0,z=t.stops.at(-1),e=has?hop(z,endPt(t),t.fb):{mi:0,hr:0,air:0},fly=!!e.air;
-  const retLeast=!has?0:fly?(e.air+e.hr*full>day+2?2:1):Math.max(0,Math.ceil((e.hr-4.25)/cap())),ret=fly?retLeast:Math.max(has?t.ret:0,retLeast);
+  const retLeast=!has?0:fly?(e.air+e.hr*full>day+2?2:1):Math.max(0,Math.ceil((e.hr-4.25)/cap())),ret=t.h?has?t.ret:0:fly?retLeast:Math.max(has?t.ret:0,retLeast);
   const back={a:has?z.n:'',b:endPt(t).n,mi:e.mi,hr:e.hr,est:e.est,days:Math.max(1,ret),row:-1,air:e.air,A:e.A,B:e.B,must:e.must,ap:e.A?.n||'',end:fly?(FLYIN[z.id]?z:e.A):endPt(t)};
   if(has)legs.push(back);
   const end=Math.max(start,cur-1+ret);let wk=0;for(let d=start;d<=end;d++)if(wd(d)%6)wk++;

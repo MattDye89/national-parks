@@ -8,6 +8,25 @@ const merge=(b,m,t)=>{   // a value changed on one side only takes that side. If
 // Order of legs or stops. Adding or removing isn't reordering, so if only one side reordered, that side leads.
 const lineup=(b,m,t,ok)=>{const kept=l=>{const k=new Set(l);return b.filter(x=>k.has(x))},moved=l=>!same(l.filter(x=>b.includes(x)),kept(l)),[p,q]=moved(t)&&!moved(m)?[t,m]:[m,t],l=[...p];
   q.forEach((k,i)=>{if(!l.includes(k))l.splice(i?l.indexOf(q[i-1])+1:0,0,k)});return [...new Set(l)].filter(ok)};
+// Text both people changed. Paragraph by paragraph, each side's edits go in. If both rewrote the same words, both versions stay, theirs first.
+function mergeText(b,m,t){
+  b??='';m??='';t??='';if(m===b||m===t)return t;if(t===b)return m;if(!b){return t.includes(m)?t:m.includes(t)?m:t+'\n\n'+m}
+  const B=b.split('\n'),M=m.split('\n'),T=t.split('\n');
+  const pairs=(a,c)=>{let s=0,x=a.length,y=c.length;const o=[];while(s<x&&s<y&&a[s]===c[s])o.push([s,s++]);const z=[];while(x>s&&y>s&&a[x-1]===c[y-1])z.unshift([--x,--y]);const n=x-s,k=y-s;
+    if(n*k&&n*k<4e6){const d=Array.from({length:n+1},()=>new Uint16Array(k+1));for(let i=n-1;i>=0;i--)for(let j=k-1;j>=0;j--)d[i][j]=a[s+i]===c[s+j]?d[i+1][j+1]+1:Math.max(d[i+1][j],d[i][j+1]);let i=0,j=0;while(i<n&&j<k)a[s+i]===c[s+j]?o.push([s+i++,s+j++]):d[i+1][j]>=d[i][j+1]?i++:j++}
+    return new Map([...o,...z])};
+  // One stretch both changed: if the edits touch different words they combine, otherwise both are kept
+  const both1=(b,m,t)=>{if(m===t||t===b)return m;if(m===b)return t;const cut=x=>{let p=0,q=0;while(p<b.length&&p<x.length&&b[p]===x[p])p++;while(q<b.length-p&&q<x.length-p&&b[b.length-1-q]===x[x.length-1-q])q++;return {p,e:b.length-q,s:x.slice(p,x.length-q)}};
+    const x=cut(t),y=cut(m);if(b&&(x.e<=y.p||y.e<=x.p)){const [u,v]=x.p<y.p||x.p===y.p&&x.e<=y.e?[x,y]:[y,x];return b.slice(0,u.p)+u.s+b.slice(u.e,v.p)+v.s+b.slice(v.e)}return [t,m].filter(Boolean).join('\n')};
+  const pm=pairs(B,M),pt=pairs(B,T),out=[];let i=0,j=0,k=0;const flush=(I,J,K)=>{const x=B.slice(i,I),y=M.slice(j,J),z=T.slice(k,K);if(same(y,x))out.push(...z);else if(same(z,x)||same(y,z))out.push(...y);else out.push(both1(x.join('\n'),y.join('\n'),z.join('\n')))};
+  for(let n=0;n<B.length;n++)if(pm.has(n)&&pt.has(n)){flush(n,pm.get(n),pt.get(n));out.push(B[n]);i=n+1;j=pm.get(n)+1;k=pt.get(n)+1}
+  flush(B.length,M.length,T.length);return out.join('\n');
+}
+// Lists of photos, places or parks: what either person added stays, and what either removed goes.
+function mergeList(b,m,t,id){
+  const D=l=>Object.fromEntries((l||[]).map(x=>['k'+id(x),x])),B=D(b),o=merge(B,D(m),D(t))||{},K=x=>Object.keys(D(x));
+  return lineup(K(b),K(m),K(t),k=>o[k]!==undefined).map(k=>o[k]);
+}
 function mergePlan(b,m,t){
   const flat=p=>{const f={rest:{...p},legs:{},order:[],stops:{},at:{},list:{}};delete f.rest.trips;for(const x of p?.trips||[]){const {stops,...l}=x;f.legs[x.k]=l;f.order.push(x.k);f.list[x.k]=stops.map(s=>s.k);for(const s of stops){f.stops[s.k]=s;f.at[s.k]=x.k}}return f};
   const B=flat(b),M=flat(m),T=flat(t),o=merge(B.rest,M.rest,T.rest),legs=merge(B.legs,M.legs,T.legs)||{},stops=merge(B.stops,M.stops,T.stops)||{},at={};

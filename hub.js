@@ -1,13 +1,13 @@
 // Everything beyond the driving planner: home page, travel log, photos, past trips, reservations and live park alerts.
 // Each item is its own document, saved on this device first and then shared, so it works without a signal.
-const HUB={log:{},stays:{},past:{},parks:{}},COLL=Object.keys(HUB),HB={},hdirty=new Set(),hpush=new Set();
+const HUB={log:{},stays:{},past:{},parks:{},pics:{}},COLL=Object.keys(HUB),HB={},hdirty=new Set(),hpush=new Set();
 const today=()=>iso(Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/DAY)),tday=()=>toD(today()),okDate=v=>/^(19|20)\d\d-\d\d-\d\d$/.test(v)&&!isNaN(toD(v));
 const longDate=d=>F(d,{weekday:'short',month:'long',day:'numeric',year:'numeric'}),dates=(a,b)=>{const y=d=>F(d,{year:'numeric'});return y(a)===y(b)?span(a,b)+', '+y(b):md(a)+', '+y(a)+' – '+md(b)+', '+y(b)};
 const str=(v,n)=>String(v??'').slice(0,n),web=v=>/^https:\/\/\S+$/.test(v||'')?str(v,500):'',pk=a=>[...new Set((Array.isArray(a)?a:[]).filter(k=>PARKS[k]))].slice(0,64),coord=(v,m)=>v!==null&&v!==''&&Number.isFinite(+v)&&Math.abs(+v)<=m?+(+v).toFixed(5):null;
 const KINDS=['Lodging','Campsite','Permit or tour','Ferry or boat','Rental car','Flight','Other'];
 const tidyHub=(c,id,v)=>{
   if(!v||typeof v!=='object')return null;const o={id:key(id),at:num(v.at,0,1e15,0)};
-  if(c==='log'){if(!okDate(v.date))return null;return {...o,date:v.date,title:str(v.title,120),text:str(v.text,20000),parks:pk(v.parks),place:str(v.place,120),lat:coord(v.lat,90),lon:coord(v.lon,180),trip:v.trip?key(v.trip):'',by:str(v.by,40),photos:(Array.isArray(v.photos)?v.photos:[]).slice(0,40).filter(p=>/^[\w-]{1,80}$/.test(p?.id)).map(p=>({id:p.id,cap:str(p.cap,200)}))}}
+  if(c==='log'||c==='pics'){if(!okDate(v.date)||c==='pics'&&!v.photos?.[0]?.id)return null;return {...o,date:v.date,title:str(v.title,120),text:str(v.text,20000),parks:pk(v.parks),place:str(v.place,120),lat:coord(v.lat,90),lon:coord(v.lon,180),trip:v.trip?key(v.trip):'',by:str(v.by,40),photos:(Array.isArray(v.photos)?v.photos:[]).slice(0,c==='pics'?1:40).filter(p=>/^[\w-]{1,80}$/.test(p?.id)).map(p=>({id:p.id,cap:str(p.cap,200)}))}}
   if(c==='stays')return {...o,kind:KINDS.includes(v.kind)?v.kind:'Other',name:str(v.name,120)||'Reservation',park:PARKS[v.park]?v.park:'',trip:v.trip?key(v.trip):'',start:okDate(v.start)?v.start:today(),end:okDate(v.end)?v.end:'',conf:str(v.conf,80),cost:num(v.cost,0,1e6,0),cancel:okDate(v.cancel)?v.cancel:'',url:web(v.url),note:str(v.note,2000)};
   if(c==='past'){if(!okDate(v.start))return null;return {...o,name:str(v.name,60)||'Past trip',start:v.start,end:okDate(v.end)&&v.end>=v.start?v.end:v.start,parks:pk(v.parks),url:web(v.url),note:str(v.note,5000)}}
   return {...o,note:str(v.note,5000)};
@@ -76,6 +76,11 @@ async function shrink(file){
   const at=(max,q)=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)};
   let full;for(const [m,q] of [[1600,.76],[1400,.68],[1200,.6],[900,.55]]){full=at(m,q);if(full.length<620000)break}return {full,small:at(340,.68)};
 }
+// Shrinks a photo and holds it on this device until the form is saved
+async function stash(f){const {full,small}=await shrink(f);let id='p'+uid()+uid();
+  if(HOSTED){const b=await (await fetch(full)).blob();return 'a_'+(await assets.upload(b)).id}
+  for(const [k,d] of [['thumbs/'+id,small],['photos/'+id,full]]){imgMem.set(k,d);await idb.put('img',k,{d,up:'hold'}).then(()=>k[0]==='p'&&imgMem.delete(k),()=>{})}return id}
+const keepImg=async id=>{if(!asset(id))for(const s of ['thumbs/','photos/']){try{const r=await idb.get('img',s+id);if(r)await idb.put('img',s+id,{d:r.d,up:false})}catch{}}};
 const nearPark=(la,lo)=>{const p={lat:la,lon:lo},k=Object.keys(PARKS).map(k=>[crow(PARKS[k],p),k]).sort((a,b)=>a[0]-b[0])[0];return k[0]<70?k[1]:null};
 
 /* ---------- what a park has ---------- */
@@ -87,9 +92,9 @@ function visits(id){
   for(const p of plans())if(p.status==='done')p.trips.forEach(t=>calc(t).rows.forEach(r=>{if(r.s.id===id)v.push({d:r.a,txt:dates(r.a,r.b),n:p.name})}));return v.sort((a,b)=>b.d-a.d);
 }
 function parkMore(id){
-  const L=entries().filter(e=>e.parks.includes(id)),v=visits(id),ph=L.flatMap(e=>e.photos.map((_,i)=>thumb(e,i)));
+  const L=entries().filter(e=>e.parks.includes(id)),v=visits(id),ph=allPics().filter(x=>x.e.parks.includes(id)).map(x=>thumb(x.e,x.i));
   return `<div class="pg mine"><div><h3>Your visits</h3>${v.length?`<ul>${v.map(x=>`<li>${E(x.txt)}: ${E(x.n)}</li>`).join('')}</ul>`:`<p class="m">${isSeen(id)?'Visited, with no trip saved yet.':'None yet.'}</p>`}<h3 style="margin-top:16px">From your log</h3>${L.length?`<ul>${L.slice(0,5).map(e=>`<li><button class="lk" data-entry="${e.id}">${E(e.title||e.place||'Log entry')}</button> <span class="m">${E(longDate(toD(e.date)))}</span></li>`).join('')}</ul>${L.length>5?`<p><button class="lk" data-logpark="${id}">See all ${L.length}</button></p>`:''}`:'<p class="m">No entries yet.</p>'}</div>
-  <div><label>For next time<textarea id="pn-${id}" data-pnote="${id}" rows="5" maxlength="5000" placeholder="Trails to try, where to stay, what you missed">${E(HUB.parks[id]?.note||'')}</textarea></label></div>${ph.length?`<div class="w"><h3>Photos</h3><div class="phs">${ph.slice(0,24).join('')}</div>${ph.length>24?`<p class="m">Showing 24 of ${ph.length}. The rest are in the log.</p>`:''}</div>`:''}</div>`;
+  <div><label>For next time<textarea id="pn-${id}" data-pnote="${id}" rows="5" maxlength="5000" placeholder="Trails to try, where to stay, what you missed">${E(HUB.parks[id]?.note||'')}</textarea></label></div>${ph.length?`<div class="w"><h3>Photos</h3><div class="phs">${ph.slice(0,24).join('')}</div>${ph.length>24?`<p class="m">Showing 24 of ${ph.length}. The rest are on the Photos page.</p>`:''}</div>`:''}</div>`;
 }
 
 /* ---------- live alerts from the National Park Service ---------- */
@@ -106,7 +111,7 @@ async function alerts(force){
 }
 const rank=c=>/danger/i.test(c)?0:/clos/i.test(c)?1:/caution/i.test(c)?2:3,parkAlerts=id=>[...(AL.by[code(id)]||[])].sort((a,b)=>rank(a.c)-rank(b.c)),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<2?'just now':m<90?m+' minutes ago':m<2880?Math.round(m/60)+' hours ago':Math.round(m/1440)+' days ago'};
 const alertRow=(a,id)=>`<li><span class="tg ${rank(a.c)<2?'x':rank(a.c)===2?'w':''}">${E(a.c||'Notice')}</span> ${id?`<button class="lk" data-info="${id}">${E(PARKS[id].n)}</button>: `:''}<b>${E(a.t)}</b>${id?'':`<p>${E(a.d)}</p>`}${a.u&&!id?`<a href="${E(a.u)}" target="_blank" rel="noopener">More from the park</a>`:''}</li>`;
-const npsOff=()=>HOSTED?'Live alerts work on your own site. Claude blocks outside data here.':SET.nps?'':'<a href="#settings">Add a free Park Service key in Settings</a> to see live alerts.';
+const npsOff=()=>HOSTED?'Live alerts work on your own site. Claude blocks outside data here.':SET.nps?'':CLOUD&&!user?'Sign in to see live alerts. The Park Service key you two share comes with your account.':'<a href="#settings">Add a free Park Service key in Settings</a> to see live alerts.';
 function alertsFor(id){
   if(HOSTED)return '';if(!SET.nps)return `<div class="w"><h3>Current alerts</h3><p class="m">${npsOff()}</p></div>`;
   const L=parkAlerts(id),f=parkInfo[id];if(!f&&navigator.onLine){parkInfo[id]={};npsGet('parks?parkCode='+code(id)).then(j=>{parkInfo[id]=j.data?.[0]||{};render()}).catch(()=>{})}
@@ -123,9 +128,28 @@ function comingUp(){
   return o.sort((a,b)=>a.d-b.d);
 }
 const VH=730,mproj=p=>{const f=farAt(p);return f?FARP[f](p):proj(p)},onMap=p=>!!farAt(p)||p.lat>24&&p.lat<50&&p.lon>-126&&p.lon<-66;
+const MV={};   // what part of each map is showing
+// Dots that would sit on top of each other are nudged apart so each can be pressed
+const spread=(p,gap)=>{for(let n=0;n<40;n++){let hit=false;for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++){const a=p[i],b=p[j],dx=b[0]-a[0]||.01,dy=b[1]-a[1],d=Math.hypot(dx,dy);if(d<gap){const m=(gap-d)/2/d;a[0]-=dx*m;a[1]-=dy*m;b[0]+=dx*m;b[1]+=dy*m;hit=true}}if(!hit)break}};
+const mclamp=v=>{v[2]=Math.min(975,Math.max(70,v[2]));v[3]=v[2]*VH/975;v[0]=Math.min(975-v[2],Math.max(0,v[0]));v[1]=Math.min(VH-v[3],Math.max(0,v[1]));return v};
+const mdraw=id=>{const el=$(id);if(el._m)usMap(el,...el._m)};
+// f under 1 zooms in, over 1 zooms out, 0 shows everything. x and y stay put on screen, from 0 to 1.
+const mzoom=(id,f,x=.5,y=.5)=>{const v=MV[id];if(!v)return;hidePop();if(!f)MV[id]=[0,0,975,VH];else{const w=Math.min(975,Math.max(70,v[2]*f)),h=w*VH/975;MV[id]=mclamp([v[0]+(v[2]-w)*x,v[1]+(v[3]-h)*y,w,h])}mdraw(id)};
+function mapInit(id){
+  const el=$(id),P=new Map();let g=null;const pos=e=>{const r=el.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]},pair=()=>{const [a,b]=[...P.values()];return {d:Math.hypot(a[0]-b[0],a[1]-b[1])||.01,c:[(a[0]+b[0])/2,(a[1]+b[1])/2]}};
+  const begin=()=>{const v=[...MV[id]];g=P.size===2?{v,...pair()}:P.size===1?{v,c:[...P.values()][0]}:null};
+  el.addEventListener('pointerdown',e=>{if(e.button||P.size>1)return;P.set(e.pointerId,pos(e));const on=g?.on;begin();if(g)g.on=on});
+  addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!g)return;P.set(e.pointerId,pos(e));const two=P.size===2,q=two?pair():{c:[...P.values()][0]},v=g.v;
+    if(!g.on){if(!two&&(v[2]>=970||Math.hypot((q.c[0]-g.c[0])*el.clientWidth,(q.c[1]-g.c[1])*el.clientHeight)<6))return;g.on=true;hidePop()}
+    const w=Math.min(975,Math.max(70,two?v[2]*g.d/q.d:v[2])),h=w*VH/975;MV[id]=mclamp([v[0]+v[2]*g.c[0]-w*q.c[0],v[1]+v[3]*g.c[1]-h*q.c[1],w,h]);el.setAttribute('viewBox',MV[id].join(' '))});
+  const end=e=>{if(!P.delete(e.pointerId))return;const on=g?.on;if(on){supp=true;setTimeout(()=>supp=false,80);if(!P.size)mdraw(id)}begin();if(g)g.on=on};addEventListener('pointerup',end);addEventListener('pointercancel',end);
+  el.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();mzoom(id,Math.exp(Math.max(-40,Math.min(40,e.deltaY))*.012),...pos(e))},{passive:false});
+  el.addEventListener('dblclick',e=>{if(!e.target.closest('[data-info],[data-logpark]'))mzoom(id,.5,...pos(e))});
+}
 function usMap(el,marks,tag){
-  const W=el.clientWidth||600,u=975/W,g=marks.map(m=>({...m,a:mproj(m)})),box=[],lab=[];for(const m of g){const r=m.r*u;box.push([m.a[0]-r,m.a[1]-r,m.a[0]+r,m.a[1]+r]);if(m.lab!==undefined)lab.push([m.a,m.n,m.lab,tag==='data-info'?m.k:''])}
-  el.innerHTML=terrain(el.id,u,true)+compass(905,652,Math.min(1.5,Math.max(1.15,u*.8)))+g.map(m=>`<g class="dot" ${tag}="${m.k}" tabindex="0" role="button" aria-label="${E(m.al||m.n)}">${tag==='data-info'?'':`<title>${E(m.al||m.n)}</title>`}<circle cx="${m.a[0]}" cy="${m.a[1]}" r="${Math.max(m.r,8)*u}" fill="transparent"/><circle cx="${m.a[0]}" cy="${m.a[1]}" r="${m.r*u}" fill="${m.f}" stroke="${m.s||'var(--card)'}" stroke-width="${1.8*u}"/>${m.v?`<path d="M${m.a[0]-3.6*u} ${m.a[1]+.2*u}l${2.6*u} ${2.7*u}l${4.6*u} ${-5.4*u}" fill="none" stroke="#fffdf6" stroke-width="${2*u}" stroke-linecap="round" stroke-linejoin="round"/>`:m.p?`<circle cx="${m.a[0]}" cy="${m.a[1]}" r="${1.7*u}" fill="${m.p}"/>`:''}${m.t?`<text class="no" x="${m.a[0]}" y="${m.a[1]+4.3*u}" style="font-size:${12*u}px;fill:var(--ink)">${m.t}</text>`:''}</g>`).join('')+names(lab,box,u,[0,0,975,VH],el);
+  const W=el.clientWidth||600,v=MV[el.id]??=[0,0,975,VH],u=v[2]/W,g=marks.map(m=>({...m,a:mproj(m)}));el._m=[marks,tag];el.setAttribute('viewBox',v.join(' '));el.style.touchAction=v[2]<970?'none':'pan-y';el.classList.toggle('zoomed',v[2]<970);
+  spread(g.map(m=>m.a),(W<600?9:15)*u,g.map(m=>m.r));const box=[],lab=[];const near=m=>m.a[0]>v[0]&&m.a[0]<v[0]+v[2]&&m.a[1]>v[1]&&m.a[1]<v[1]+v[3];for(const m of g){const r=m.r*u;box.push([m.a[0]-r,m.a[1]-r,m.a[0]+r,m.a[1]+r]);if(m.lab!==undefined&&near(m))lab.push([m.a,m.n,m.lab,tag==='data-info'?m.k:''])}
+  el.innerHTML=terrain(el.id,u,true)+compass(905,652,1.25)+g.map(m=>`<g class="dot" ${tag}="${m.k}" tabindex="0" role="button" aria-label="${E(m.al||m.n)}">${tag==='data-info'?'':`<title>${E(m.al||m.n)}</title>`}<circle cx="${m.a[0]}" cy="${m.a[1]}" r="${Math.max(m.r,8)*u}" fill="transparent"/><circle cx="${m.a[0]}" cy="${m.a[1]}" r="${m.r*u}" fill="${m.f}" stroke="${m.s||'var(--card)'}" stroke-width="${1.8*u}"/>${m.v?`<path d="M${m.a[0]-3.6*u} ${m.a[1]+.2*u}l${2.6*u} ${2.7*u}l${4.6*u} ${-5.4*u}" fill="none" stroke="#fffdf6" stroke-width="${2*u}" stroke-linecap="round" stroke-linejoin="round"/>`:m.p?`<circle cx="${m.a[0]}" cy="${m.a[1]}" r="${1.7*u}" fill="${m.p}"/>`:''}${m.t?`<text class="no" x="${m.a[0]}" y="${m.a[1]+4.3*u}" style="font-size:${12*u}px;fill:var(--ink)">${m.t}</text>`:''}</g>`).join('')+names(lab,box,u,v,el);
 }
 // The card that opens when you point at a park on the home map. It stays open while the pointer moves onto it.
 let hopT,hopK=null,touch=false;addEventListener('pointerdown',e=>touch=e.pointerType!=='mouse',true);
@@ -147,10 +171,10 @@ async function parkShots(){   // Park Service photos fill in until your log has 
     car.off=shuffle((j.data||[]).flatMap(p=>{const k=p.parkCode==='seki'?'sequ':p.parkCode;return PARKS[k]?shuffle(p.images||[]).filter(i=>web(i.url)&&/nps/i.test(i.credit||'')).slice(0,1).map(i=>({k,u:web(i.url),c:str(i.credit,80),t:str(i.altText||i.title,160)})):[]}));sessionStorage.setItem(LP,JSON.stringify(car.off))}car.sig='';carousel()}catch{parkShots.on=false}
 }
 function carousel(){
-  const own=Object.values(HUB.log).flatMap(e=>e.photos.map((p,i)=>({e:e.id,i}))),sig=own.map(x=>x.e+x.i).join()+'|'+car.off.length+(SET.nps?'k':'');if(sig===car.sig)return;car.sig=sig;
+  const own=allPics().map(x=>({e:x.e.id,i:x.i})),sig=own.map(x=>x.e+x.i).join()+'|'+car.off.length+(SET.nps?'k':'');if(sig===car.sig)return;car.sig=sig;
   car.list=shuffle(own).slice(0,12);if(car.list.length<6){parkShots();car.list.push(...car.off.slice(0,8-car.list.length))}
-  $('cars').innerHTML=car.list.map(x=>{if(x.u)return `<button class="cs" data-info="${x.k}"><img src="${E(x.u)}" alt="${E(x.t)}" loading="lazy" referrerpolicy="no-referrer"><span><b>${E(PARKS[x.k].n)}</b><br>Park photo: ${E(x.c)}</span></button>`;const e=HUB.log[x.e],p=e.photos[x.i];return `<button class="cs" data-photo="${e.id}:${x.i}"><img data-img="photos/${p.id}" alt="${E(p.cap)}"><span><b>${E(p.cap||e.parks.map(k=>PARKS[k].n).join(', ')||e.place||'From your log')}</b><br>${E(longDate(toD(e.date)))}</span></button>`}).join('');
-  $('cars').scrollLeft=0;$('carbar').hidden=car.list.length<2;$('carno').hidden=!!car.list.length;$('carno').innerHTML=HOSTED?'Photos you add to your log show up here.':SET.nps?'Photos you add to your log show up here.':'Photos you add to your log show up here. <a href="#settings">Add a Park Service key in Settings</a> to see official park photos until then.';hydrate();
+  $('cars').innerHTML=car.list.map(x=>{if(x.u)return `<button class="cs" data-info="${x.k}"><img src="${E(x.u)}" alt="${E(x.t)}" loading="lazy" referrerpolicy="no-referrer"><span><b>${E(PARKS[x.k].n)}</b><br>Park photo: ${E(x.c)}</span></button>`;const e=picDoc(x.e),p=e.photos[x.i];return `<button class="cs" data-photo="${e.id}:${x.i}"><img data-img="photos/${p.id}" alt="${E(p.cap)}"><span><b>${E(p.cap||e.parks.map(k=>PARKS[k].n).join(', ')||e.place||'From your log')}</b><br>${E(longDate(toD(e.date)))}</span></button>`}).join('');
+  $('cars').scrollLeft=0;$('carbar').hidden=car.list.length<2;$('carno').hidden=!!car.list.length;$('carno').innerHTML='<a href="#photos">Add your first photos</a> and they show up here.'+(HOSTED||SET.nps?'':' With a Park Service key, official park photos fill in until then.');hydrate();
 }
 const slide=n=>{const c=$('cars');c.scrollBy({left:n*Math.max(240,c.clientWidth*.8),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
 function home(){
@@ -195,7 +219,7 @@ function log(){
   for(const b of $('lmode').children)b.setAttribute('aria-pressed',b.dataset.lm===lf.mode);logOut();
 }
 function logOut(){
-  const R=found(),on=lf.q||lf.park||lf.trip||lf.by||lf.from||lf.to,tot=Object.keys(HUB.log).length;$('lclear').hidden=!on;$('lcount').textContent=!tot?'':on?`${R.length} of ${tot} entries`:tot===1?'1 entry':tot+' entries';$('lmap').toggleAttribute('hidden',lf.mode!=='map'||!tot);$('lfar').hidden=true;
+  const R=found(),on=lf.q||lf.park||lf.trip||lf.by||lf.from||lf.to,tot=Object.keys(HUB.log).length;$('lclear').hidden=!on;$('lcount').textContent=!tot?'':on?`${R.length} of ${tot} entries`:tot===1?'1 entry':tot+' entries';$('lmapw').hidden=lf.mode!=='map'||!tot;$('lfar').hidden=true;
   if(!tot){$('lout').innerHTML='<div class="empty"><h3>Start your travel log</h3><p>Tag each entry with its parks, place and date, and add photos. Older trips count too.</p><p style="margin-top:12px"><button class="b go" data-newlog="">Write the first entry</button></p></div>';return}
   if(!R.length&&lf.mode!=='map'){$('lout').innerHTML='<p>No entries match. Clear a filter or try another word.</p>';return}
   if(lf.mode==='map'){const at={},far={};for(const e of R){const spots=e.lat!==null?[{lat:e.lat,lon:e.lon,k:e.parks[0]||'',n:e.place||PARKS[e.parks[0]]?.n||'Entry'}]:e.parks.map(k=>({...PARKS[k],k}));for(const s of spots){if(!onMap(s)){const k=s.k||'x';(far[k]??={k:s.k,n:PARKS[s.k]?.n||s.n,c:0}).c++;continue}const id=s.k||s.lat.toFixed(1)+s.lon.toFixed(1);(at[id]??={...s,n:PARKS[s.k]?.n||s.n,c:0,e:e.id}).c++}}
@@ -222,9 +246,7 @@ function shots(){$('l-shots').innerHTML=form.photos.map((p,i)=>`<div class="sh1"
 async function addShots(files){
   const F0=form,room=40-form.photos.length;let bad=0,i=0;files=[...files];if(files.length>room)$('l-err').textContent='An entry holds up to 40 photos.';
   for(const f of files.slice(0,room)){$('l-busy').textContent=`Preparing photo ${++i} of ${Math.min(room,files.length)}`;
-    try{const x=await exif(f),{full,small}=await shrink(f);let id='p'+uid()+uid();
-      if(HOSTED){const b=await (await fetch(full)).blob();id='a_'+(await assets.upload(b)).id}
-      else for(const [k,d] of [['thumbs/'+id,small],['photos/'+id,full]]){imgMem.set(k,d);await idb.put('img',k,{d,up:'hold'}).then(()=>k[0]==='p'&&imgMem.delete(k),()=>{})}
+    try{const x=await exif(f),id=await stash(f);
       if(form!==F0){dropImg(id);return}
       form.photos.push({id,cap:''});form.added.push(id);
       if(x.date&&form.autoDate&&x.date<=today()){form.autoDate=false;$('l-date').value=x.date;if(form.autoTrip)$('l-trip').innerHTML=tripOpts(tripOn(x.date))}
@@ -238,14 +260,14 @@ async function saveEntry(){
   if($('l-busy').textContent.startsWith('Preparing')){$('l-err').textContent='Wait for the photos to finish.';return}
   gset('parks27me',v.by);const f=form;form=null;$('ldlg').close();try{localStorage.removeItem(DR)}catch{}
   const keep=new Set(v.photos.map(p=>p.id));for(const id of [...f.added,...f.drop])if(!keep.has(id))dropImg(id);
-  for(const id of f.added)if(keep.has(id)&&!asset(id))for(const s of ['thumbs/','photos/']){try{const r=await idb.get('img',s+id);if(r)await idb.put('img',s+id,{d:r.d,up:false})}catch{}}
+  for(const id of f.added)if(keep.has(id))await keepImg(id);
   await hubSet('log',v.id,v);toast(f.isNew?'Saved to your log.':'Entry updated.');
 }
 function dropForm(){if(!form)return;const f=form;form=null;for(const id of f.added||[])dropImg(id);if(f.type==='log'&&f.isNew)try{localStorage.removeItem(DR)}catch{}}
 function openPast(t,parks=[]){const isNew=!t;t=t||{id:'t'+uid()+uid(),name:'',start:'',end:'',parks,url:'',note:''};form={type:'past',isNew,doc:t,parks:[...t.parks]};$('tt2').textContent=isNew?'Save a past trip':'Edit past trip';for(const k of ['name','start','end','url','note'])$('t-'+k).value=t[k];$('t-del').hidden=isNew;$('t-err').textContent='';chips();$('tdlg').showModal()}
 function savePast(){const v={...form.doc,parks:form.parks};for(const k of ['name','start','end','url','note'])v[k]=$('t-'+k).value.trim();if(!v.name||!okDate(v.start)){$('t-err').textContent='Give the trip a name and a start date. A rough date is fine.';return}if(v.end&&v.end<v.start){$('t-err').textContent='The end date is before the start date.';return}if(v.url&&!web(v.url)){$('t-err').textContent='The album link should start with https://';return}form=null;loose.clear();$('tdlg').close();hubSet('past',v.id,v);toast(v.name+' saved.')}
 const SF=['kind','name','park','trip','start','end','conf','cost','cancel','url','note'];
-function openStay(s){const isNew=!s,nx=nextUp();s=s||{id:'s'+uid()+uid(),kind:'Lodging',name:'',park:'',trip:nx?.p.id||'',start:'',end:'',conf:'',cost:'',cancel:'',url:'',note:''};form={type:'stay',isNew,doc:s};$('s-kind').innerHTML=KINDS.map(k=>`<option>${k}</option>`).join('');$('s-park').innerHTML='<option value="">None</option>'+Object.values(PARKS).sort((a,b)=>a.n.localeCompare(b.n)).map(p=>`<option value="${p.id}">${E(p.n)}</option>`).join('');$('s-trip').innerHTML=tripOpts(s.trip);for(const k of SF)$('s-'+k).value=s[k]||'';$('st2').textContent=isNew?'Add a reservation':'Edit reservation';$('s-del').hidden=isNew;$('s-err').textContent='';$('sdlg').showModal()}
+function openStay(s,pre={}){const isNew=!s,nx=nextUp();s=s||{id:'s'+uid()+uid(),kind:'Lodging',name:'',park:'',trip:nx?.p.id||'',start:'',end:'',conf:'',cost:'',cancel:'',url:'',note:'',...pre};form={type:'stay',isNew,doc:s};$('s-kind').innerHTML=KINDS.map(k=>`<option>${k}</option>`).join('');$('s-park').innerHTML='<option value="">None</option>'+Object.values(PARKS).sort((a,b)=>a.n.localeCompare(b.n)).map(p=>`<option value="${p.id}">${E(p.n)}</option>`).join('');$('s-trip').innerHTML=tripOpts(s.trip);for(const k of SF)$('s-'+k).value=s[k]||'';$('st2').textContent=isNew?'Add a reservation':'Edit reservation';$('s-del').hidden=isNew;$('s-err').textContent='';$('sdlg').showModal()}
 function saveStay(){const v={...form.doc};for(const k of SF)v[k]=$('s-'+k).value.trim();if(!v.name||!okDate(v.start)){$('s-err').textContent='Add a name and a start date.';return}if(v.end&&v.end<v.start){$('s-err').textContent='The end date is before the start date.';return}if(v.url&&!web(v.url)){$('s-err').textContent='The link should start with https://';return}form=null;$('sdlg').close();hubSet('stays',v.id,v);toast(v.name+' saved.')}
 function staysHtml(){
   const d=today(),A=Object.values(HUB.stays).sort((a,b)=>a.start.localeCompare(b.start)),now=A.filter(s=>(s.end||s.start)>=d),old=A.filter(s=>(s.end||s.start)<d),sum=now.reduce((n,s)=>n+s.cost,0);
@@ -253,14 +275,16 @@ function staysHtml(){
   return `<div class="phead"><h2>Your reservations</h2><button class="b go" data-stay="">Add a reservation</button></div>${now.length?now.map(row).join('')+(sum?`<p class="m" style="margin-top:8px">$${N(sum)} in all</p>`:''):'<p class="m" style="margin-top:8px">Nothing saved yet. Keep lodging, campsites, ferries, flights and rental cars here with their confirmation numbers.</p>'}${old.length?`<details><summary>${pl(old.length,'past reservation')}</summary>${old.map(row).join('')}</details>`:''}`;
 }
 /* ---------- photo viewer ---------- */
-async function openPhoto(v){lb=v;const [id,i]=v.split(':'),e=HUB.log[id],p=e?.photos[+i];if(!p)return;const im=$('pimg');im.removeAttribute('src');im.alt=p.cap;$('pcap').textContent=[p.cap,e.parks.map(k=>PARKS[k].n).join(', '),longDate(toD(e.date))].filter(Boolean).join('. ');$('pprev').hidden=+i<1;$('pnext').hidden=+i>=e.photos.length-1;if(!$('pdlg').open)$('pdlg').showModal();const s=await imgGet('photos/'+p.id)||await imgGet('thumbs/'+p.id);if(lb===v){if(s)im.src=s;else $('pcap').textContent='This photo hasn\'t reached this device yet. Connect and try again.'}}
-const stepPhoto=n=>{const [id,i]=lb.split(':');if(HUB.log[id]?.photos[+i+n])openPhoto(id+':'+(+i+n))};
+let lbl=[];
+async function openPhoto(v,list){lb=v;if(list)lbl=list;const [id,i]=v.split(':'),e=picDoc(id),p=e?.photos[+i],n=lbl.indexOf(v);if(!p)return;const im=$('pimg');im.removeAttribute('src');im.alt=p.cap;$('pcap').textContent=[p.cap,e.parks.map(k=>PARKS[k].n).join(', '),longDate(toD(e.date)),e.by&&'Added by '+e.by].filter(Boolean).join('. ');$('pprev').hidden=n<1;$('pnext').hidden=n<0||n>=lbl.length-1;$('pedit').textContent=HUB.pics[id]?'Edit tags':'Open log entry';if(!$('pdlg').open)$('pdlg').showModal();const s=await imgGet('photos/'+p.id)||await imgGet('thumbs/'+p.id);if(lb===v){if(s)im.src=s;else $('pcap').textContent='This photo hasn\'t reached this device yet. Connect and try again.'}}
+const stepPhoto=n=>{const k=lbl[lbl.indexOf(lb)+n];if(k)openPhoto(k)};
 
 /* ---------- clicks and fields ---------- */
 const openDlg=()=>document.querySelector('dialog[open]');
 function hubClick(b,D){
   if(D.newlog!==undefined){openEntry(null,{trip:D.newlog});return true}if(D.newpark){openEntry(null,{park:D.newpark});return true}if(D.entry){openEntry(HUB.log[D.entry]);return true}
-  if(D.photo){openPhoto(D.photo);return true}if(D.stay!==undefined){openStay(HUB.stays[D.stay]);return true}if(D.past!==undefined){openPast(HUB.past[D.past]);return true}
+  if(D.photo){const e=picDoc(D.photo.split(':')[0]);openPhoto(D.photo,view==='photos'?galPics().map(x=>x.k):b.closest('#cars')?car.list.filter(x=>x.e).map(x=>x.e+':'+x.i):view==='parks'&&info?allPics().filter(x=>x.e.parks.includes(info)).map(x=>x.k):e?.photos.map((_,i)=>e.id+':'+i));return true}
+  if(D.mz){const [id,f]=D.mz.split(':');mzoom(id,+f);return true}if(picClick(D)||placeClick(b,D))return true;if(D.stay!==undefined){openStay(HUB.stays[D.stay]);return true}if(D.past!==undefined){openPast(HUB.past[D.past]);return true}
   if(D.logpark){if(D.logpark[0]==='~'){openEntry(HUB.log[D.logpark.slice(1)]);return true}Object.assign(lf,{q:'',park:D.logpark,trip:'',by:'',from:'',to:'',mode:'list',n:20});go('log');return true}
   if(D.logtrip){Object.assign(lf,{q:'',park:'',trip:D.logtrip,by:'',from:'',to:'',mode:'list',n:20});go('log');return true}
   if(D.open){cur=D.open;tr=D.leg!==undefined?+D.leg:plan().trips.length>3?-1:0;sel=null;go('plan');return true}
@@ -276,6 +300,7 @@ const HACT={carp:()=>slide(-1),carn:()=>slide(1),cars2:()=>{car.sig='';car.off=s
   pprev:()=>stepPhoto(-1),pnext:()=>stepPhoto(1),px:()=>$('pdlg').close(),alre:()=>{alerts(true);$('alre').textContent='Checking'},qyes:()=>{$('qdlg').close();sure.f?.()},qno:()=>$('qdlg').close()};
 function sure(t,p,f){sure.f=f;$('qt').textContent=t;$('qp').textContent=p;$('qdlg').showModal()}
 function hubChange(x){
+  if(picChange(x)||placeChange(x))return true;
   const i=x.id,v=x.value,D=x.dataset;
   if(i==='hfind'){if(v){info=v;filt='all';$('pq').value='';go('parks');$('more')?.scrollIntoView({block:'start'})}return true}
   if(D.pnote){hubSet('parks',D.pnote,{id:D.pnote,note:v.trim()});return true}
@@ -288,6 +313,7 @@ function hubChange(x){
   return /^[lts]-/.test(i)||D.cap!==undefined;
 }
 function hubInit(){
+  picInit();placeInit();mapInit('pmap');mapInit('lmap');
   const pm=$('progress');pm.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;if(e.target.closest('#hpop')){clearTimeout(hopT);return}const t=e.target.closest('#pmap [data-info]');clearTimeout(hopT);if(t)hopT=setTimeout(()=>hoverOpen(t),hopK?90:140);else if(hopK)hopT=setTimeout(hidePop,320)});
   pm.addEventListener('pointerleave',()=>{clearTimeout(hopT);if(hopK)hopT=setTimeout(hidePop,320)});document.addEventListener('click',e=>{if(hopK&&!e.target.closest('#hpop,#pmap [data-info]'))hidePop()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&hopK){const k=hopK;hidePop();document.querySelector(`#pmap .dot[data-info="${k}"]`)?.focus()}});
   $('lf-q').addEventListener('input',e=>{lf.q=e.target.value;lf.n=20;logOut()});$('pq').addEventListener('input',()=>{parks()});
@@ -295,6 +321,6 @@ function hubInit(){
   $('ldlg').addEventListener('input',e=>{if(e.target.dataset.cap!==undefined)form.photos[+e.target.dataset.cap].cap=e.target.value;if(form?.isNew){const v=readEntry();v.photos=[];try{localStorage.setItem(DR,JSON.stringify(v))}catch{}}});
   for(const d of ['ldlg','tdlg','sdlg'])$(d).addEventListener('cancel',e=>{if(e.target!==$(d))return;e.preventDefault();$(d[0]+'-err').textContent='Save or cancel this first.'});
   $('pdlg').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')stepPhoto(-1);if(e.key==='ArrowRight')stepPhoto(1)});
-  if(HOSTED)claude.use('assets').then(a=>assets=a).catch(()=>{});new ResizeObserver(()=>{if(view==='home')home();else if(view==='log'&&lf.mode==='map')logOut()}).observe($('pmap').parentElement);
+  if(HOSTED)claude.use('assets').then(a=>{assets=a;if(view==='photos')photosView()}).catch(()=>{});new ResizeObserver(()=>{if(view==='home')home();else if(view==='log'&&lf.mode==='map')logOut()}).observe($('pmap').parentElement);
   addEventListener('online',()=>{hubPush();alerts()});hubLoad();
 }

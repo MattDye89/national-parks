@@ -50,7 +50,16 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id
 
 /* ---------- forecasts, from the National Weather Service, for the next seven days ---------- */
 const WX=new Map(),wxSoon=A=>!HOSTED&&A.some(D=>D.d>=tday()&&D.d<tday()+7);
+// Forecasts are kept, so the last one still shows with no signal, marked with its age
+const WXK='parks27wx';let WXS={};try{WXS=JSON.parse(localStorage.getItem(WXK)||'{}')||{}}catch{}
+const wxAt=D=>{const e=D.kind==='stop'?D.r.s:dayEnd(D);return e.lat.toFixed(2)+','+e.lon.toFixed(2)};
+async function wxGet(k){
+  if(navigator.onLine)try{if(!WX.has(k))WX.set(k,(async()=>{const j=await grab('https://api.weather.gov/points/'+k),P=(await grab(j.properties.forecast)).properties.periods.map(x=>({s:x.startTime.slice(0,10),day:x.isDaytime,t:x.temperature,f:str(x.shortForecast,80)}));WXS[k]={t:Date.now(),P};for(const q in WXS)if(Date.now()-WXS[q].t>8*864e5)delete WXS[q];try{localStorage.setItem(WXK,JSON.stringify(WXS))}catch{}return WXS[k]})());return await WX.get(k)}catch{WX.delete(k)}
+  return WXS[k]||null;
+}
 async function weather(A){
-  if(HOSTED||!navigator.onLine)return;for(const D of A.filter(D=>D.d>=tday()&&D.d<tday()+7)){const e=D.kind==='stop'?D.r.s:dayEnd(D),k=e.lat.toFixed(2)+','+e.lon.toFixed(2);
-    try{if(!WX.has(k)){WX.set(k,(async()=>{const j=await grab('https://api.weather.gov/points/'+k);return (await grab(j.properties.forecast)).properties.periods})())}const P=(await WX.get(k)).filter(x=>x.startTime.slice(0,10)===iso(D.d)),d=P.find(x=>x.isDaytime),n=P.find(x=>!x.isDaytime);const s=[d&&`High ${d.temperature}°. ${d.shortForecast}`,n&&`Low ${n.temperature}°`].filter(Boolean).join('. ');if(s)document.querySelectorAll(`[data-wx="${D.id}"]`).forEach(x=>x.textContent=s+'.')}catch{WX.delete(k)}}
+  if(HOSTED)return;for(const D of A.filter(D=>D.d>=tday()&&D.d<tday()+7)){const w=await wxGet(wxAt(D));if(!w)continue;
+    const P=w.P.filter(x=>x.s===iso(D.d)),d=P.find(x=>x.day),n=P.find(x=>!x.day),s=[d&&`High ${d.t}°. ${d.f}`,n&&`Low ${n.t}°`].filter(Boolean).join('. ');if(s)document.querySelectorAll(`[data-wx="${D.id}"]`).forEach(x=>x.textContent=s+'.'+(Date.now()-w.t>216e5?` Forecast from ${ago(w.t)}.`:''))}
+}
+async function weatherKeep(p){const c0=cur;cur=p.id;const K=new Set(planDays(p).filter(D=>D.d>=tday()&&D.d<tday()+7).map(wxAt));cur=c0;for(const k of K)await wxGet(k)
 }

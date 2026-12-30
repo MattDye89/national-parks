@@ -1,5 +1,5 @@
 // Everything that makes the site behave like an app on a phone: the tab bar, updates, uploads that resume, and protected storage.
-const APPV='parks27-31';   // must match V in sw.js and the version line in index.html
+const APPV='parks27-32';   // must match V in sw.js and the version line in index.html
 const STAND=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 document.documentElement.classList.toggle('app',STAND);
 // iOS reads the status bar setting only when the icon is added. A tall top inset means this icon has the old setting.
@@ -7,7 +7,7 @@ const topInset=()=>{const d=document.createElement('div');d.style.cssText='posit
 
 /* ---------- tab bar ---------- */
 const TABS={home:'home',parks:'parks',sights:'more',trips:'trips',trip:'trips',plans:'plans',plan:'plans',days:'plans',guide:'plans',photos:'photos',bookings:'plans',settings:'more'};
-function tabUI(){for(const b of $('tabbar').querySelectorAll('[data-tab]'))b.dataset.tab===TABS[view]?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');$('msign').hidden=!CLOUD;$('msign').textContent=user?'Sign out':'Sign in with Google'}
+function tabUI(){for(const b of $('tabbar').querySelectorAll('[data-tab]'))b.dataset.tab===(STEPV.includes(view)&&isH(plan())?'trips':TABS[view])?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');$('msign').hidden=!CLOUD;$('msign').textContent=user?'Sign out':'Sign in with Google'}
 const moreMenu=o=>{$('moremenu').hidden=!o;$('moreb').setAttribute('aria-expanded',o)};
 
 /* ---------- photos waiting to upload ---------- */

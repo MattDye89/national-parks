@@ -25,7 +25,7 @@ async function nextRoad(){
   catch{rbad.add(k)}
   setTimeout(()=>{rbusy=false;nextRoad()},1100);
 }
-addEventListener('online',()=>{rbad.clear();if(['trip','days'].includes(view))render()});
+addEventListener('online',()=>{rbad.clear();document.querySelectorAll('.dm').forEach(x=>x._off=x._plain=false);if(['trip','days'].includes(view))render()});
 function roadsIn(){for(const x of document.querySelectorAll('[data-tmi]'))x.textContent=milesTxt(x.dataset.tmi);if(!['trip','days','guide'].includes(view)&&!form)return;for(const el of document.querySelectorAll('.dm')){const d=dayMap.D[el.dataset.dm];if(!d)continue;const h=$('dmi-'+el.dataset.dm);if(h)h.textContent=dayMiTxt(d);if(el._w)drawDay(el)}}
 function unline(s){const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,h=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<h;h+=5}while(c>=32&&i<s.length);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push({lat:a/1e5,lon:b/1e5})}return o}
 const runLine=r=>{const x=RT[rkey(r)];return x?.g?unline(x.g):r};
@@ -40,14 +40,15 @@ const mxy=p=>{const s=Math.sin(rad(p.lat));return [(p.lon+180)/360,.5-Math.log((
 const pins=d=>[...(d.start?[{...d.start,no:'S',st:true}]:[]),...d.S,...d.pk.map(p=>({...p,no:'★',pk:true}))];
 function drawDay(el){const c=el.querySelector('.dcap'),t=c&&!c.hidden?c.dataset.n||'':'';drawDay1(el);const n=t&&el.querySelector('.dcap');if(n){pinCap(n,t,el);n.hidden=false}}   // a label that was open stays open
 function drawDay1(el){
-  const d=dayMap.D[el.dataset.dm],W=el.clientWidth,H=el.clientHeight;if(!d||!W)return;if(dayMaps.lazy&&!el._w)wantRoads(d.runs);el._w=W;if(HOSTED||!navigator.onLine||el._plain){plainDay(el,d);return}
+  const d=dayMap.D[el.dataset.dm],W=el.clientWidth,H=el.clientHeight;if(!d||!W)return;if(dayMaps.lazy&&!el._w)wantRoads(d.runs);el._w=W;const off=!navigator.onLine||el._off;if(HOSTED||el._plain||off&&!tileHave.size){plainDay(el,d);return}
   const L=d.runs.map(r=>runLine(r).map(mxy)),Q=pins(d).map(p=>({p,m:mxy(p)})),A=[...L.flat(),...Q.map(q=>q.m)],x=A.map(a=>a[0]),y=A.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),pad=36;
-  const k=Math.min((W-2*pad)/Math.max(x1-x0,1e-9),(H-2*pad)/Math.max(y1-y0,1e-9),256*2**(d.pk.length&&!d.S.length&&d.runs.length<1?8:13)),z=Math.max(2,Math.min(16,Math.ceil(Math.log2(k/256)-.3))),n=2**z,s=k/n,ox=(x0+x1)/2*k-W/2,oy=(y0+y1)/2*k-H/2;let t='';
-  for(let i=Math.floor(ox/s);i*s<ox+W;i++)for(let j=Math.max(0,Math.floor(oy/s));j*s<oy+H&&j<n;j++){const a=Math.round(i*s-ox),b=Math.round(j*s-oy);t+=`<img alt="" draggable="false" src="${TILE}${z}/${(i%n+n)%n}/${j}.png" style="left:${a}px;top:${b}px;width:${Math.round((i+1)*s-ox)-a}px;height:${Math.round((j+1)*s-oy)-b}px">`}
+  const k=Math.min((W-2*pad)/Math.max(x1-x0,1e-9),(H-2*pad)/Math.max(y1-y0,1e-9),256*2**(d.pk.length&&!d.S.length&&d.runs.length<1?8:13)),ox=(x0+x1)/2*k-W/2,oy=(y0+y1)/2*k-H/2;let z=Math.max(2,Math.min(16,Math.ceil(Math.log2(k/256)-.3))),t='';
+  if(off){z=topoLevel(z,q=>{const n=2**q,s=k/n,o=[];for(let i=Math.floor(ox/s);i*s<ox+W;i++)for(let j=Math.max(0,Math.floor(oy/s));j*s<oy+H&&j<n;j++)o.push(q+'/'+(i%n+n)%n+'/'+j);return o});if(!z){plainDay(el,d);return}}const n=2**z,s=k/n;
+  for(let i=Math.floor(ox/s);i*s<ox+W;i++)for(let j=Math.max(0,Math.floor(oy/s));j*s<oy+H&&j<n;j++){const a=Math.round(i*s-ox),b=Math.round(j*s-oy);t+=`<img alt="" draggable="false" ${off?`data-tk="${z}/${(i%n+n)%n}/${j}"`:`src="${TILE}${z}/${(i%n+n)%n}/${j}.png"`} style="left:${a}px;top:${b}px;width:${Math.round((i+1)*s-ox)-a}px;height:${Math.round((j+1)*s-oy)-b}px">`}
   const at=m=>[m[0]*k-ox,m[1]*k-oy],pos=Q.map(q=>at(q.m));spread(pos,23);for(const p of pos){p[0]=Math.max(13,Math.min(W-13,p[0]));p[1]=Math.max(13,Math.min(H-22,p[1]))}
   const path=L.map(l=>'M'+l.map(m=>at(m).map(v=>v.toFixed(1)).join()).join('L')).join('');
-  el.innerHTML=`<div class="dt0">${t}</div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${path}" stroke="#fffdf6" stroke-width="7"/><path d="${path}" stroke="#b9472f" stroke-width="3.6"/></g>${Q.map((q,i)=>pinSvg(q.p,pos[i])).reverse().join('')}</svg><span class="dcap" role="status" hidden></span><a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>`;
-  let bad=0;const I=el.querySelectorAll('.dt0 img');I.forEach(m=>m.addEventListener('error',()=>{if(++bad===I.length){el._plain=true;plainDay(el,d)}}));
+  el.innerHTML=`<div class="dt0">${t}</div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${path}" stroke="#fffdf6" stroke-width="7"/><path d="${path}" stroke="#b9472f" stroke-width="3.6"/></g>${Q.map((q,i)=>pinSvg(q.p,pos[i])).reverse().join('')}</svg><span class="dcap" role="status" hidden></span>${off?OM.credit:SM.credit}`;if(off){topoFill(el);return}
+  let bad=0;const I=el.querySelectorAll('.dt0 img');I.forEach(m=>m.addEventListener('error',()=>{if(++bad===I.length){if(tileHave.size&&!el._off){el._off=true;drawDay1(el);return}el._plain=true;plainDay(el,d)}}));
 }
 const pinSvg=(p,[x,y])=>`<g class="dpin" data-pin="${E(p.n)}" tabindex="0" role="button" aria-label="${E((p.st?'Start: ':'Stop '+p.no+': ')+p.n)}"><circle cx="${x}" cy="${y}" r="17" fill="transparent"/><circle cx="${x}" cy="${y}" r="11.5" fill="${p.st?'#1f2a24':p.pk?'#355a40':KIND[p.c][2]}" stroke="#fffdf6" stroke-width="2.4"/><text x="${x}" y="${y+4.6}">${p.no}</text></g>`;
 // With no signal, or inside Claude, the day is drawn on the site's own map

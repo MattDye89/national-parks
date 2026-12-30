@@ -65,7 +65,7 @@ export const runTransaction=async(f,fn)=>{for(let i=0;i<20;i++){const s=await ge
 
 # ---------- helpers ----------
 ERRORS = []
-JPG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z"
+JPG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHz/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCGiiisjE//2Q=="
 SEED = """async()=>{const pl=(n,lat,lon)=>({n,c:'poi',lat,lon});
   await hubSet('past','t1',{id:'t1',name:'Coast week',start:'2026-10-20',end:'2026-10-30',parks:['olym'],url:'',note:''});
   await hubSet('log','e1',{id:'e1',date:'2026-10-21',title:'Beach day',text:'Walked to the point',parks:['olym'],place:'',places:[pl('Forks',47.95,-124.38),pl('La Push',47.9,-124.63),pl('Ruby Beach',47.71,-124.41)],lat:null,lon:null,trip:'t1',by:'A',photos:[]})}"""
@@ -375,6 +375,104 @@ def plan_commit_and_undo(b):
     p.js('setLive(false)')
     p.wait()
     assert 'Test loop' not in p.g.inner_text('#hero'), 'still on Home'
+    p.c.close()
+
+
+# ---------- on the road ----------
+TRIP = """async()=>{const p=blank();p.name='Desert week';p.trips[0].start='2027-05-01';p.trips[0].stops=[mk(PARKS.zion),mk(PARKS.brca)];p.trips[0].stops.forEach(s=>s.d=3);addPlan(p);
+  await hubSet('stays','s1',{id:'s1',kind:'Campsite',name:'Watchman Campground',start:iso(calc(plan().trips[0]).rows[0].a),end:iso(calc(plan().trips[0]).rows[0].b+1),conf:'WTC4471',trip:cur,pa:'Springdale, UT',note:'Site B12',t1:'14:00'});
+  const k=plan().trips[0].stops[0].k;commit(p=>{const s=p.trips[0].stops[0];s.x={u1:{n:'Canyon Overlook',c:'hike',lat:37.213,lon:-112.94,w:1,o:1,note:'Bring the headlamp'}};p.status='next'});return [iso(calc(plan().trips[0]).rows[0].a+1),cur]}"""
+
+
+@check
+def today_view(b):
+    """During a trip Home is about today: the plan, tonight's stay with its number, and a button to write."""
+    p = Person(b, phone=True)
+    day, pid = p.js(TRIP)
+    p.wait()
+    p.go('home')
+    eq(p.js("$('today').hidden"), True, 'months before')
+    p.g.clock.set_fixed_time(day + 'T15:00:00')
+    p.js("go('parks')")
+    p.go('home')
+    t = p.g.inner_text('#today')
+    for want in ('Zion, day 2 of 3', 'Canyon Overlook', 'Watchman Campground', 'WTC4471', 'Springdale', 'Site B12'):
+        assert want in t, f'{want} is not on Today: {t[:400]}'
+    eq(p.js("[$('qlog').hidden,$('hero').hidden]"), [True, True], 'the usual boxes step aside')
+    p.g.click('#today [data-tdlog]')
+    eq(p.js("[$('ldlg').open,$('l-date').value,$('l-trip').value]"), [True, day, pid])
+    p.c.close()
+
+
+@check
+def offline_maps(b):
+    """Maps for a trip are saved, still show with no signal, and can be removed."""
+    p = Person(b, phone=True)
+    asked = []
+
+    def tile(r):
+        asked.append(r.request.url)
+        r.fulfill(body=__import__('base64').b64decode(JPG.split(',')[1]), content_type='image/jpeg', headers={'access-control-allow-origin': '*'})
+    p.c.route('https://basemap.nationalmap.gov/**', tile)
+    _, pid = p.js(TRIP)
+    p.go('guide')
+    p.g.locator('[data-pk]').first.click()
+    p.g.wait_for_function('!packing&&Object.keys(PKS).length===1', timeout=90000)
+    n = p.js('[...packTiles(plan())].length')
+    assert 100 < n < 4000, f'{n} maps for two parks'
+    eq(len(set(asked)), n, 'each map once')
+    assert 'Ready for no signal' in p.g.inner_text('#v-guide')
+    p.c.set_offline(True)
+    p.js(f"OM.open(P['{pid}'])")
+    p.wait(1200)
+    eq(p.js("[...document.querySelectorAll('#omap .dt0 img')].filter(i=>i.naturalWidth>0).length>0"), True, 'big map')
+    p.g.click('#om-x')
+    p.js("openDay(planDays(plan()).find(D=>D.w===1&&D.kind==='stop').id)")
+    p.js("document.querySelector('#dday .dm').scrollIntoView()")
+    p.wait(1000)
+    eq(p.js("[...document.querySelectorAll('#dday .dm .dt0 img')].filter(i=>i.naturalWidth>0).length>0"), True, "the day's map")
+    p.c.set_offline(False)
+    p.js(f"packDrop('{pid}')")
+    p.wait(900)
+    eq(p.js('[tileHave.size,Object.keys(PKS).length]'), [0, 0], 'removed')
+    p.c.close()
+
+
+@check
+def search_finds_bookings(b):
+    """Hotel names, confirmation numbers and notes turn up in Search and open the right thing."""
+    p = Person(b)
+    p.js(TRIP)
+    p.js("commit(p=>{p.kit={...p.kit,info:{i1:{t:'House and pets',v:'Gate code 5512'}}}})")
+    for words, kind in (('watchman', 'stay:s1'), ('WTC4471', 'stay:s1'), ('headlamp', 'day:'), ('5512', 'kit:')):
+        p.js(f"srchOpen();$('fq').value='{words}';srchDraw()")
+        got = p.js("[...document.querySelectorAll('#fout [data-fgo]')].map(x=>x.dataset.fgo)")
+        assert any(g.startswith(kind) for g in got), f'{words}: {got}'
+        p.js("$('fnd').close()")
+    p.js("srchOpen();$('fq').value='WTC4471';srchDraw()")
+    p.g.click('#fout [data-fgo]')
+    eq(p.js("[$('sdlg').open,$('s-name').value]"), [True, 'Watchman Campground'])
+    p.c.close()
+
+
+@check
+def one_place_to_edit_a_trip(b):
+    """A past trip has one Edit button that leads to everything, and lives in the Trip Log."""
+    p = Person(b, phone=True)
+    p.js(SEED)
+    p.go('plans')
+    assert 'Coast week' not in p.g.inner_text('#v-plans'), 'past trips belong in the Trip Log'
+    p.js("openTrip('t1')")
+    for part, view in (('stops', 'plan'), ('days', 'days'), ('book', 'bookings')):
+        p.js("openTrip('t1')")
+        p.g.click('[data-tedit]')
+        p.g.click(f'[data-te^={part}]')
+        p.wait()
+        eq(p.js('[view,plan().id]'), [view, 't1'], part)
+    p.js("openTrip('t1')")
+    p.g.click('[data-tedit]')
+    p.g.click('[data-te^=name]')
+    eq(p.g.input_value('#t-name'), 'Coast week')
     p.c.close()
 
 

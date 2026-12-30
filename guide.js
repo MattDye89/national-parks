@@ -148,15 +148,17 @@ function planSum(p,log){
 }
 
 /* ---------- step 3: the guide ---------- */
+const gFold=new Map();document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('.gday')&&d.isConnected&&view==='guide')gFold.set(d.id.slice(3),d.open)},true);
+const dayShow=id=>{const d=$('gd-'+id);if(!d)return;d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'})};
 function guideView(){
   const p=plan(),A=planDays(p),el=$('v-guide');if(!A.length){el.innerHTML='<div class="empty"><h3>Nothing to show yet</h3><p>Choose your parks first.</p><p style="margin-top:12px"><a class="b go" href="#plan">Choose parks</a></p></div>';return}
   const t=p.trips[0],c=calc(t),G=gaps(p,A),bad=c.rows.flatMap(r=>checks(r).filter(x=>x.l===2).map(x=>[r,x.m]));
-  el.innerHTML=`<div class="phead"><div><h2>${E(p.name)}</h2><p>${dates(A[0].d,A.at(-1).d)}</p></div><p class="row np">${c.rows.length>2?`<label class="stl">Go to<select id="gjump"><option value="">A stop</option>${c.rows.map(r=>`<option value="${r.s.k}_0">${E(r.s.n)}, ${md(r.a)}</option>`).join('')}</select></label>`:''}<button class="b" id="gprint">Print or save as PDF</button><button class="b" data-ics="1">Add to your calendar</button></p></div>
-  ${commitBox(p,G,bad)}
+  el.innerHTML=`<div class="phead"><div><h2>${E(p.name)}</h2><p>${dates(A[0].d,A.at(-1).d)}</p></div><p class="row np">${c.rows.length>2?`<label class="stl">Go to<select id="gjump"><option value="">A stop</option>${c.rows.map(r=>`<option value="${r.s.k}_0">${E(r.s.n)}, ${md(r.a)}</option>`).join('')}</select></label>`:''}<button class="b" data-gopen="1">Open every day</button><button class="b" id="gprint">Print or save as PDF</button><button class="b" data-ics="1">Add to your calendar</button></p></div>
+  ${commitBox(p,G,bad)}${packBox(p)}
   ${planSum(p)}
   <div class="umw" id="gmapw"><svg id="gomap" class="umap" viewBox="0 0 975 730" role="group" aria-label="Map of the whole trip"></svg><div class="mz" id="gomapz" role="group" aria-label="Zoom the map"><button class="b" data-mz="gomap:.5" aria-label="Zoom in">+</button><button class="b" data-mz="gomap:2" aria-label="Zoom out">−</button><button class="b" data-mz="gomap:0">Whole map</button></div></div>
   <div class="days gd">${A.map(D=>{const B=bedOf(D,p),k=PARKS[D.r.s.id]&&D.kind==='stop'?D.r.s.id:'',L=k&&daylight(k,D.d),nt=dnote(D),pm=k&&D.w===0?permits(D.r,p).filter(x=>x.ok&&(x.p.need||x.b.done)):[],any=dayItems(D).some(x=>!bed(x));
-    return `<article class="lc" id="gd-${D.id}"><div class="gh"><div><p class="ld">Day ${D.n}, ${E(longDate(D.d))}<span id="dmi-${D.id}"></span></p><h3><button class="lk" data-dk="${D.id}">${E(dayName(D))}</button></h3>${L?`<p class="m">Sunrise ${L.up.s}, sunset ${L.down.s}</p>`:''}<p class="m" data-wx="${D.id}"></p></div><button class="b sm np" data-dk="${D.id}">Edit this day</button></div>${dayMap({id:D.id},planMap(D))}<ol class="sch">${schedHtml(D,false)}</ol>${any||D.kind!=='stop'?'':`<p class="m">Open day. <button class="lk np" data-dk="${D.id}">Plan it</button></p>`}${nt.n?`<p class="tx">${E(nt.n)}</p>`:''}${D.r.s.note&&D.w===0&&D.kind==='stop'?`<p class="tx">${E(D.r.s.note)}</p>`:''}${pm.length?`<p>${pm.map(x=>`<span class="tg ${x.b.done?'':'w'}">${x.b.done?'Booked':'Book'}</span> ${E(x.p.n)}${x.b.ref?', confirmation '+E(x.b.ref):''}`).join('<br>')}</p>`:''}<p class="tn"><b>Tonight:</b> ${B?B.home?'Home':E(B.n)+(B.conf?`, confirmation ${E(B.conf)}`:''):`Not chosen yet. <button class="lk np" data-dk="${D.id}">Choose a place</button>`}</p></article>`}).join('')}</div>${commitBox(p,G,bad)}`;
+    const nI=dayItems(D).filter(x=>!bed(x)).length,op=gFold.has(D.id)?gFold.get(D.id):!low.matches||D.d===tday();return `<details class="lc gday" id="gd-${D.id}"${op?' open':''}><summary><span><b>${dow(D.d)} ${md(D.d)}</b> ${E(dayName(D))}</span><small>${E([nI?pl(nI,'stop'):D.kind==='stop'?'Open day':'',B?B.home?'Home':B.n:'Nowhere to stay yet'].filter(Boolean).join(', '))}</small></summary><div class="gh"><div><p class="ld">Day ${D.n}, ${E(longDate(D.d))}<span id="dmi-${D.id}"></span></p><h3><button class="lk" data-dk="${D.id}">${E(dayName(D))}</button></h3>${L?`<p class="m">Sunrise ${L.up.s}, sunset ${L.down.s}</p>`:''}<p class="m" data-wx="${D.id}"></p></div><button class="b sm np" data-dk="${D.id}">Edit this day</button></div>${dayMap({id:D.id},planMap(D))}<ol class="sch">${schedHtml(D,false)}</ol>${any||D.kind!=='stop'?'':`<p class="m">Open day. <button class="lk np" data-dk="${D.id}">Plan it</button></p>`}${nt.n?`<p class="tx">${E(nt.n)}</p>`:''}${D.r.s.note&&D.w===0&&D.kind==='stop'?`<p class="tx">${E(D.r.s.note)}</p>`:''}${pm.length?`<p>${pm.map(x=>`<span class="tg ${x.b.done?'':'w'}">${x.b.done?'Booked':'Book'}</span> ${E(x.p.n)}${x.b.ref?', confirmation '+E(x.b.ref):''}`).join('<br>')}</p>`:''}<p class="tn"><b>Tonight:</b> ${B?B.home?'Home':E(B.n)+(B.conf?`, confirmation ${E(B.conf)}`:''):`Not chosen yet. <button class="lk np" data-dk="${D.id}">Choose a place</button>`}</p></details>`}).join('')}</div>${commitBox(p,G,bad)}`;
   const M=$('gomap');mapInit('gomap');const sg=segs(t);M._line=u=>tripLine(sg,u);if(guideView.fit!==p.id+c.rows.length||!MV.gomap){guideView.fit=p.id+c.rows.length;MV.gomap=fitTrip(t)}
   usMap(M,c.rows.map((r,i)=>({lat:r.s.lat,lon:r.s.lon,n:r.s.n,k:r.s.k+'_0',tag:'data-gday',r:c.rows.length>24?8:11,f:PARKS[r.s.id]?'var(--jasmine)':'var(--card)',s:'var(--ink)',t:c.rows.length>24?'':i+1,lab:i?1:0,al:`${r.s.n}, ${span(r.a,r.b)}`})),'data-gday');
   dayMaps(Object.fromEntries(A.map(D=>[D.id,planMap(D)])),true);weather(A);
@@ -172,7 +174,7 @@ function commitBox(p,G,bad){
   return `<div class="cbox np"><div><h3>${L.length?'Almost ready':'Ready to go'}</h3>${L.length?`<ul>${L.map(([m,id])=>`<li>${id==='#'?`<a href="#bookings">${E(m)}</a>`:`<button class="lk" data-dk="${id}">${E(m)}</button>`}</li>`).join('')}</ul><p class="m">You can commit now and settle these later.</p>`:'<p>Every day has a plan and every night has a bed.</p>'}</div><button class="b go" data-lock="1">Commit this trip</button></div>`;
 }
 // Maps that haven't been scrolled to yet get a simple drawing, however you print
-function printMaps(){document.querySelectorAll('main .dm').forEach(el=>{if(!el._w&&el.clientWidth&&dayMap.D[el.dataset.dm]){el._plain=true;el._w=el.clientWidth;plainDay(el,dayMap.D[el.dataset.dm])}})}
+function printMaps(){document.querySelectorAll('#v-guide .gday').forEach(x=>x.open=true);document.querySelectorAll('main .dm').forEach(el=>{if(!el._w&&el.clientWidth&&dayMap.D[el.dataset.dm]){el._plain=true;el._w=el.clientWidth;plainDay(el,dayMap.D[el.dataset.dm])}})}
 addEventListener('beforeprint',printMaps);
 function guidePrint(){printMaps();setTimeout(()=>print(),60)}
 
@@ -183,7 +185,7 @@ function guideClick(D){
   if(D.lock==='2'){const id=cur;commit(q=>{q.status='done'});openTrip(id);toast('Moved to your Trip Log.',true);return true}
   if(D.lock!==undefined){D.lock==='1'?commitAsk():setLive(false);return true}
   if(D.cgo){$('cdlg').close();D.cgo==='#'?go('bookings'):openDay(D.cgo);return true}
-  if(D.dk){openDay(D.dk);return true}if(D.today){cur=nextUp().p.id;openDay(D.today);return true}if(D.gday){$('gd-'+D.gday)?.scrollIntoView({block:'start',behavior:'smooth'});return true}if(D.guide){cur=D.guide;go('guide');return true}
+  if(D.dk){openDay(D.dk);return true}if(D.today){cur=nextUp().p.id;openDay(D.today);return true}if(D.gday){dayShow(D.gday);return true}if(D.guide){cur=D.guide;go('guide');return true}
   if(D.jump){fopen='stay';drawFinds(dayNow());$('dfinds').scrollIntoView({block:'start',behavior:'smooth'});return true}if(stayClick(null,D)||findClick(D))return true;
   if(D.near){nearOpen(dayNow(),D.near);return true}
   if(D.gitem){const i=D.gitem.lastIndexOf('|');dk=D.gitem.slice(0,i);dopen=D.gitem.slice(i+1);go('days');document.querySelector('.it.open')?.scrollIntoView({block:'center'});return true}
@@ -195,7 +197,7 @@ function guideClick(D){
   return false;
 }
 function guideChange(x){
-  const D=x.dataset,v=x.value;if(x.id==='gjump'){if(v)$('gd-'+v)?.scrollIntoView({block:'start',behavior:'smooth'});return true}
+  const D=x.dataset,v=x.value;if(x.id==='gjump'){if(v)dayShow(v);return true}
   if(D.dn){const d=dayNow(),k=dkey(d),V=D.dn==='s'?+v:v.trim();commit(()=>{const s=find(d.r.s.k).s,n={...s.dn?.[k]};if(D.dn==='s'&&V===SET.go||V==='')delete n[D.dn];else n[D.dn]=V;s.dn={...s.dn};Object.keys(n).length?s.dn[k]=n:delete s.dn[k];if(!Object.keys(s.dn).length)delete s.dn});return true}
   if(D.if){const d=dayNow(),k=d.r.s.k,f=D.if,X=d.r.s.x?.[dopen];if(!X)return true;const set=o=>commit(()=>{const s=find(k).s,n={...s.x[dopen],...o};for(const q in n)if(n[q]===undefined)delete n[q];s.x={...s.x,[dopen]:n}});
     if(f==='n'){if(v.trim())set({n:v.trim()})}else if(f==='url'){const u=v.trim();if(u&&!web(u)){toast('The link should start with https://');return true}set({url:u.split('?utm_')[0]||undefined})}else if(f==='rt')set({rt:v?+v:undefined});

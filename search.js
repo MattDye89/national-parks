@@ -1,5 +1,5 @@
 // Search across everything you've written and saved: entries, places, hikes, photo captions, parks and trips.
-const FKS=[['all','All'],['log','Log entries'],['place','Places'],['hike','Hikes'],['photo','Photos']];let fkd='all',fL=[],fmore=false;
+const FKS=[['all','All'],['log','Log entries'],['place','Places'],['hike','Hikes'],['photo','Photos'],['book','Bookings and notes']];let fkd='all',fL=[],fmore=false;
 const terms=q=>[...new Set(plainTxt(q).split(/[^a-z0-9']+/).filter(Boolean))];
 // Every word has to match the start of a word, so "elk" doesn't turn up "welkin"
 const fHit=(t,W)=>{const T=' '+plainTxt(t).replace(/[^a-z0-9']+/g,' ');return W.every(w=>T.includes(' '+w))};
@@ -18,16 +18,28 @@ function searchAll(q){
   const hike=treks().filter(h=>fHit([h.n,h.note,h.park?PARKS[h.park].n:''].join(' '),W)).sort((a,b)=>score(a.n)-score(b.n)||(b.date||'').localeCompare(a.date||''));
   const photo=allPics().filter(({e,p})=>fHit([p.cap,HUB.pics[e.id]?[e.place,...e.places.map(x=>x.n),pn(e.parks)].join(' '):''].join(' '),W));
   const jump=[...Object.values(PARKS).filter(p=>fHit(p.n+' National Park',W)&&W.some(w=>!'national park'.includes(w))).map(p=>({k:'park:'+p.id,n:p.n,s:'National park'})),...[...new Set([...taken(),...plans().filter(ours).map(p=>p.id)])].filter(id=>fHit(tripName(id),W)).map(id=>({k:'trip:'+id,n:tripName(id),s:taken().includes(id)?'Trip':'Draft trip'}))];
-  return {W,log,place,hike,photo,jump};
+  return {W,log,place,hike,photo,jump,book:bookHits(W)};
+}
+// Reservations, confirmation numbers, plans that aren't in the log yet, packing lists and trip notes
+function bookHits(W){
+  const o=[],put=(k,n,s,x='')=>o.push({k,n,s,x});
+  for(const s of Object.values(HUB.stays))if(fHit([s.name,s.kind,s.conf,s.note,s.pa,s.pb,s.park&&PARKS[s.park]?.n].join(' '),W))put('stay:'+s.id,s.name,[s.kind,s.start&&longDate(toD(s.start)),s.conf&&'confirmation '+s.conf].filter(Boolean).join(', '),s.note&&fHit(s.note,W)?s.note:'');
+  const c0=cur;for(const p of plans().filter(p=>(ours(p)||p.status)&&!isH(p))){cur=p.id;
+    if(p.trips[0].stops.length)for(const r of calc(p.trips[0]).rows)for(const x of permits(r,p))if(x.b.ref&&fHit(x.b.ref+' '+x.p.n,W))put('kit:'+p.id+':tix',x.p.n,p.name+', confirmation '+x.b.ref);
+    for(const D of planDays(p)){const nt=dnote(D),sn=D.w===0&&D.kind==='stop'?D.r.s.note:'';if((nt.t||nt.n||sn)&&fHit([nt.t,nt.n,sn].join(' '),W))put('day:'+p.id+':'+D.id,dayName(D),p.name+', '+longDate(D.d),[sn,nt.n].filter(t=>t&&fHit(t,W))[0]||'');for(const x of dayItems(D))if(!x.stay&&fHit(x.n+' '+(x.note||''),W))put('day:'+p.id+':'+D.id,x.n,'Planned, '+p.name+', '+longDate(D.d),x.note&&fHit(x.note,W)?x.note:'')}
+    for(const x of Object.values(p.kit?.info||{}))if(fHit(x.t+' '+x.v,W))put('kit:'+p.id+':info',x.t,p.name+', good to know',x.v);
+    for(const x of Object.values(p.kit?.pack||{}))if(fHit(x.t,W))put('kit:'+p.id+':pack',x.t,p.name+', packing list')}
+  cur=c0;return o;
 }
 function srchDraw(){
-  const q=$('fq').value,R=searchAll(q),n=R?{log:R.log.length,place:R.place.length,hike:R.hike.length,photo:R.photo.length}:{};if(R)n.all=n.log+n.place+n.hike+n.photo+R.jump.length;
+  const q=$('fq').value,R=searchAll(q),n=R?{log:R.log.length,place:R.place.length,hike:R.hike.length,photo:R.photo.length,book:R.book.length}:{};if(R)n.all=n.log+n.place+n.hike+n.photo+n.book+R.jump.length;
   $('fk').hidden=!R;$('fk').innerHTML=R?FKS.map(([k,t])=>`<button class="chip${fkd===k?' on':''}" type="button" data-fk="${k}" aria-pressed="${fkd===k}">${t} (${n[k]})</button>`).join(''):'';
-  if(!R){$('fsay').textContent='Finds words in your log entries, place names, hikes and photo captions.';$('fout').innerHTML='';fL=[];return}
+  if(!R){$('fsay').textContent='Finds words in your log, places, hikes, photo captions, bookings, confirmation numbers and trip notes.';$('fout').innerHTML='';fL=[];return}
   $('fsay').textContent=n[fkd]?'':fkd==='all'?`Nothing matches "${q.trim()}". Try fewer words.`:'None of these match.';fL=R.photo.map(x=>x.k);const W=R.W,one=fkd!=='all';
   const sec1=(k,t,L,f,wrap=h=>`<ul class="fr">${h}</ul>`)=>{if(!L.length||one&&fkd!==k)return '';const c=one?fmore?1e4:60:k==='photo'?8:5;return `<section><h3>${t}</h3>${wrap(L.slice(0,c).map(f).join(''))}${L.length>c?`<p><button class="b sm" data-${one?'fmore="1"':`fkd="${k}"`}>See all ${L.length}</button></p>`:''}</section>`};
   const row=(k,h,s,x='')=>`<li><button data-fgo="${E(k)}"><b>${h}</b><span class="m">${s}</span>${x?`<span class="fx1">${x}</span>`:''}</button></li>`;
   $('fout').innerHTML=(one||!R.jump.length?'':`<section><h3>Parks and trips</h3><ul class="fr">${R.jump.slice(0,6).map(x=>row(x.k,fMark(x.n,W),x.s)).join('')}</ul></section>`)
+   +sec1('book','Bookings and notes',R.book,x=>row(x.k,fMark(x.n,W),fMark(x.s,W),x.x?fClip(x.x,W):''))
    +sec1('log','Log entries',R.log,({e,t})=>row('log:'+e.id,fMark(e.title||e.place||'Log entry',W),[longDate(toD(e.date)),tripName(homeOf(e)||'')].filter(Boolean).map(E).join(', '),e.text&&(t>1||fHit(e.text,W))?fClip(e.text,W):e.places.length?'Places: '+fMark(e.places.map(p=>p.n).join(', ').slice(0,300),W):''))
    +sec1('place','Places',R.place,({p,L})=>row('log:'+L[0].id+':'+p.n,`<i style="background:${KIND[p.c][2]}"></i>${fMark(p.n,W)}`,E(KIND[p.c][1])+', '+(L.length>1?`${L.length} days, last ${E(longDate(toD(L[0].date)))}`:E(longDate(toD(L[0].date))))))
    +sec1('hike','Hikes',R.hike,h=>row('hike:'+h.id,fMark(h.n,W),[h.mi&&h.mi+' miles',h.park&&PARKS[h.park].n,h.date?longDate(toD(h.date)):'Not done yet'].filter(Boolean).map(E).join(', '),h.note&&fHit(h.note,W)?fClip(h.note,W):''))
@@ -47,6 +59,9 @@ function srchClick(D){
   const [t,id,...r]=D.fgo.split(':'),W=terms($('fq').value);$('fnd').close();
   if(t==='park'){info=id;filt='all';$('pq').value='';go('parks');$('more')?.scrollIntoView({block:'start'})}
   else if(t==='trip'){if(taken().includes(id))openTrip(id);else{cur=id;go(plan().trips[0].stops.length?'days':'plan')}}
+  else if(t==='stay')openStay(HUB.stays[id]);
+  else if(t==='kit'){cur=id;ktab.v=r[0];bookings.set=true;go('bookings')}
+  else if(t==='day'){cur=id;openDay(r.join(':'))}
   else if(t==='log'){const e=logBy(id),h=homeOf(e);if(!h){e.virt?openVirt(e.id):openEntry(e);return true}openTrip(h,id);srchShow(id,W);if(r.length){const n=r.join(':');setTimeout(()=>[...document.querySelectorAll(`#day-${id} [data-spot]`)].find(x=>x.dataset.spot===n)?.click(),400)}}
   else if(t==='hike'){const h=treks().find(h=>h.id===id),e=h.date&&story().find(e=>e.date===h.date);if(e&&homeOf(e))openTrip(homeOf(e),e.id);else if(tripOf(h.trip)&&taken().includes(h.trip))openTrip(h.trip);else openTrek(h)}
   return true;

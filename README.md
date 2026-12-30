@@ -16,12 +16,12 @@ On a free GitHub plan, Pages needs a public repository, and the site itself is o
 
 ## The sections
 
-- **Home** opens with how many parks you have completed and a map. Point at a park for a quick card. Below are the next trip, photos, dates to book, park alerts and the latest log entry.
+- **Home** opens with how many parks you have completed and a map. Point at a park for a quick card. Below are the next trip, photos, dates to book, park alerts and the latest log entry. During a trip, Home becomes that day instead: its plan, what's booked, tonight's stay with its confirmation number, and a button to write about it.
 - **Parks** has all 64 parks, with your visits, notes and photos. A park counts as visited once it's in the log, a past trip or a finished plan. You can also mark one by hand.
 - **Other Sights** lists every state park, historic site, beach, trail and point of interest in your log, with a photo, location, dates and a link.
-- **Trip Log** has a badge for every trip you've taken or committed to. Inside each one are its miles, everything you saw, its hikes and photos, and a map and story for every day. Every log entry belongs to a trip. Past trips also go through the Trip Planner: say where you went, then add places and a note for each day. A log entry takes over its day. Write it like a journal, and the site picks out the places, hikes and parks for you to check.
-- **Trip Planner** holds drafts and committed trips. Each trip has three steps: choose parks, plan each day, then review the trip guide and commit it. A committed plan is locked until you reopen it. **Bookings and Details** holds destinations, a calendar, flights, cars, lodging, tickets, budget, packing and notes. All 64 parks work, with flights where there's no road.
-- **Search** in the top bar looks through log entries, places, hikes and photo captions. Press `/` on a keyboard.
+- **Trip Log** has a badge for every trip you've taken or committed to. Inside each one are its miles, everything you saw, its hikes and photos, and a map and story for every day. Every log entry belongs to a trip. A past trip has one **Edit trip** button for its dates, stops, days and bookings. A log entry takes over its day. Write it like a journal, and the site picks out the places, hikes and parks for you to check.
+- **Trip Planner** holds drafts and committed trips. Each trip has its steps along the top: choose parks, plan each day, review the trip guide, keep its bookings, and commit it. **Save for offline** on the trip guide keeps maps of every stop on your device, and shows where you are on them with no signal. A committed plan is locked until you reopen it. **Bookings and Details** holds destinations, a calendar, flights, cars, lodging, tickets, budget, packing and notes. All 64 parks work, with flights where there's no road.
+- **Search** in the top bar looks through log entries, places, hikes, photo captions, bookings, confirmation numbers and trip notes. Press `/` on a keyboard.
 - **Settings** has the Park Service key, backups, the calendar file, driving limits and **Recently deleted**, which keeps deleted entries, photos, hikes, reservations and past trips for 30 days.
 
 ## How saving works
@@ -97,6 +97,8 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `gallery.js` | Photos for each park, from your own, the Park Service and Wikipedia, and the full-screen viewer |
 | `pick.js` | Finding a place as you type, dragging places into order, and how pop-ups open and close |
 | `safe.js` | Half-written edits, loading a backup, the Back button and signing out |
+| `today.js` | Home during a trip, and the one place to edit a past trip |
+| `offline.js` | Topographic maps saved on the device, from the U.S. Geological Survey's public domain map service |
 | `tests/`, `.github/workflows/` | Checks that run in a real browser on GitHub for every pull request |
 | `fixpin.js` | Correcting where a logged place is |
 | `sights.js` | Other Sights: every logged place that isn't a national park, with photos and descriptions from Wikipedia |
@@ -127,4 +129,4 @@ Every pull request runs `tests/site_test.py` on GitHub: it opens every page at p
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-31`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-32`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

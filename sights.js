@@ -20,7 +20,7 @@ async function sightInfo(s){
   const ask=async q=>(await grab(WP+`&generator=search&gsrlimit=5&gsrsearch=${encodeURIComponent(q)}&prop=extracts|pageimages|description|coordinates&exintro=1&explaintext=1&exsentences=3&exlimit=max&piprop=thumbnail|name&pithumbsize=640&pilimit=max&colimit=max`)).query?.pages||[],q=sgWords(s.n);
   let P=await ask(s.lat===null?s.n:`${s.n} nearcoord:15km,${s.lat.toFixed(3)},${s.lon.toFixed(3)}`);const fit=P=>P.map(p=>{const m=sgWords(p.title),h=q.filter(x=>m.includes(x)).length;return {p,m:q.length&&m.length?2*h/(q.length+m.length):plainTxt(p.title)===plainTxt(s.n)?1:0}}).filter(x=>x.m>=.66&&!/^List of/.test(x.p.title)).sort((a,b)=>b.m-a.m||(a.p.index||9)-(b.p.index||9))[0]?.p;
   let g=fit(P);if(!g&&s.lat!==null){P=await ask(`intitle:"${s.n.replace(/"/g,'')}"`);g=fit(P.filter(p=>{const c=p.coordinates?.[0];return c&&crow(s,c)<25}))}
-  SGI[s.key]=g?{t:Date.now(),u:'https://en.wikipedia.org/wiki/'+encodeURIComponent(g.title.replace(/ /g,'_')),x:short(str(g.extract||g.description,900),260),i:/^https:\/\/upload\.wikimedia\.org\//.test(g.thumbnail?.source||'')?g.thumbnail.source:'',f:str(g.pageimage,200)}:{t:Date.now()};
+  SGI[s.key]=g?{t:Date.now(),u:'https://en.wikipedia.org/wiki/'+encodeURIComponent(g.title.replace(/ /g,'_')),x:short(str(g.extract||g.description,900),260),i:/^https:\/\/[a-z]+\.wikimedia\.org\//.test(g.thumbnail?.source||'')?g.thumbnail.source:'',f:str(g.pageimage,200)}:{t:Date.now()};
   const K=Object.keys(SGI);if(K.length>600)delete SGI[K[0]];try{localStorage.setItem(SGC,JSON.stringify(SGI))}catch{}return SGI[s.key];
 }
 const sgScene=s=>`<div class="sgs">${ART(s.c)}</div>`;

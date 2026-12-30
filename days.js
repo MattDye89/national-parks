@@ -1,0 +1,64 @@
+// The map for each day of a trip, and how far you drove.
+// Roads and miles come from the OpenStreetMap routing service, one request at a time, and are kept on this device so each day is only asked for once.
+const RC='parks27roads',ROUTER='https://router.project-osrm.org/route/v1/driving/',TILE='https://tile.openstreetmap.org/';
+let RT={};try{RT=JSON.parse(localStorage.getItem(RC)||'{}')||{}}catch{}
+try{for(const k of ['parks27claude','parks27ideas'])localStorage.removeItem(k)}catch{}   // left over from the trip ideas page, which is gone
+const rkey=P=>P.map(p=>p.lon.toFixed(4)+','+p.lat.toFixed(4)).join(';'),estMi=P=>P.reduce((n,p,i)=>i?n+crow(P[i-1],p)*1.25:0,0);
+const tripLog=id=>entries().filter(e=>ofTrip(e,id)).sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at);
+// Each day starts where the last one ended. A jump of more than 400 miles is taken as a flight, not a drive.
+function tripDays(L){let last=null;const o={};for(const e of L){let n=0;const S=e.places.filter(p=>p.lat!==null).map(p=>({...p,no:++n})),far=(a,b)=>crow(a,b)>400,start=S.length&&last&&!far(last,S[0])?last:null,runs=[];
+    let r=start?[start]:[];for(const p of S){if(r.length&&far(r.at(-1),p)){runs.push(r);r=[]}if(!r.length||crow(r.at(-1),p)>.05)r.push(p)}runs.push(r);
+    o[e.id]={S,start:start&&S.length&&crow(start,S[0])>.3?start:null,runs:runs.filter(r=>r.length>1).flatMap(cut),pk:S.length?[]:e.parks.map(k=>PARKS[k])};if(S.length)last=S.at(-1)}return o}
+const cut=r=>{const o=[];for(let i=0;i<r.length-1;i+=20)o.push(r.slice(i,i+21));return o};
+const runMi=r=>RT[rkey(r)]?.m??estMi(r),dayMi=d=>d.runs.reduce((n,r)=>n+runMi(r),0);
+function tripMiles(id){const t=HUB.past[id];if(t?.mi)return t.mi;const p=P[id];if(p&&!p.gone&&!tripLog(id).some(e=>e.places.length))return stats(p).mi;return Math.round(Object.values(tripDays(tripLog(id))).reduce((n,d)=>n+dayMi(d),0))}
+const milesTxt=id=>{const m=tripMiles(id),h=miles(treks().filter(h=>ofTrip(h,id)));return [m?`${HUB.past[id]?.mi?'':'About '}${N(m)} miles driven`:'',h?`${h} on foot`:''].filter(Boolean).join(', ')};
+const plain0=n=>n<10?Math.round(n*10)/10:Math.round(n),dayMiTxt=d=>{const m=dayMi(d);return m>=.5?`, about ${N(plain0(m))} miles`:''};
+
+/* ---------- asking for roads ---------- */
+const rq=[],rbad=new Set();let rbusy=false;
+function wantRoads(runs){if(HOSTED)return;for(const r of runs){const k=rkey(r);if(!RT[k]&&!rbad.has(k)&&!rq.includes(k))rq.push(k)}nextRoad()}
+async function nextRoad(){
+  if(rbusy||!rq.length||!navigator.onLine)return;rbusy=true;const k=rq.shift();
+  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000),r=await fetch(ROUTER+k+'?overview=simplified&geometries=polyline',{signal:c.signal});clearTimeout(t);const j=await r.json(),x=j.routes?.[0];
+    if(j.code==='Ok'&&x?.distance>=0){RT[k]={m:+(x.distance/1609.344).toFixed(1),g:str(x.geometry,20000)};const K=Object.keys(RT);if(K.length>400)for(const o of K.slice(0,100))delete RT[o];try{localStorage.setItem(RC,JSON.stringify(RT))}catch{}roadsIn()}else rbad.add(k)}
+  catch{rbad.add(k)}
+  setTimeout(()=>{rbusy=false;nextRoad()},1100);
+}
+addEventListener('online',()=>{rbad.clear();if(['trip','trips'].includes(view))render()});
+function roadsIn(){for(const x of document.querySelectorAll('[data-tmi]'))x.textContent=milesTxt(x.dataset.tmi);if(view!=='trip')return;for(const el of document.querySelectorAll('.dm')){const d=dayMap.D[el.dataset.dm];if(!d)continue;const h=$('dmi-'+el.dataset.dm);if(h)h.textContent=dayMiTxt(d);if(el._w)drawDay(el)}}
+function unline(s){const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,h=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<h;h+=5}while(c>=32&&i<s.length);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push({lat:a/1e5,lon:b/1e5})}return o}
+const runLine=r=>{const x=RT[rkey(r)];return x?.g?unline(x.g):r};
+
+/* ---------- drawing a day ---------- */
+const dirs=d=>{const A=[...(d.start?[d.start]:[]),...d.S].filter((p,i,a)=>!i||crow(a[i-1],p)>.05),B=A.length>10?A.filter((_,i)=>i===0||i===A.length-1||Math.floor(i*8/(A.length-1))!==Math.floor((i-1)*8/(A.length-1))).slice(0,10):A,f=p=>p.lat+','+p.lon;return B.length>1?`https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${f(B[0])}&destination=${f(B.at(-1))}${B.length>2?'&waypoints='+encodeURIComponent(B.slice(1,-1).map(f).join('|')):''}`:B[0]?`https://www.google.com/maps/search/?api=1&query=${f(B[0])}`:''};
+const dayMap=(e,d)=>d.S.length||d.pk.length?`<div class="dmw"><div class="dm" data-dm="${e.id}" role="group" aria-label="Map of this day"></div><p class="row dmf">${d.start?`<span class="m"><b class="dst" aria-hidden="true">S</b> Started from ${E(d.start.n)}</span>`:''}${(u=>u?`<a class="b sm" href="${E(u)}" target="_blank" rel="noopener">Open in Google Maps</a>`:'')(dirs(d))}</p></div>`:'';
+dayMap.D={};
+let dio=null;function dayMaps(D){dayMap.D=D;dio?.disconnect();dio=new IntersectionObserver(a=>{for(const x of a)if(x.isIntersecting){dio.unobserve(x.target);drawDay(x.target)}},{rootMargin:'250px'});document.querySelectorAll('.dm').forEach(x=>dio.observe(x));wantRoads(Object.values(D).flatMap(d=>d.runs))}
+addEventListener('resize',()=>{clearTimeout(dayMaps.t);dayMaps.t=setTimeout(()=>document.querySelectorAll('.dm').forEach(x=>x._w&&x._w!==x.clientWidth&&drawDay(x)),200)});
+const mxy=p=>{const s=Math.sin(rad(p.lat));return [(p.lon+180)/360,.5-Math.log((1+s)/(1-s))/(4*Math.PI)]};
+const pins=d=>[...(d.start?[{...d.start,no:'S',st:true}]:[]),...d.S,...d.pk.map(p=>({...p,no:'★',pk:true}))];
+function drawDay(el){
+  const d=dayMap.D[el.dataset.dm],W=el.clientWidth,H=el.clientHeight;if(!d||!W)return;el._w=W;if(HOSTED||!navigator.onLine||el._plain){plainDay(el,d);return}
+  const L=d.runs.map(r=>runLine(r).map(mxy)),Q=pins(d).map(p=>({p,m:mxy(p)})),A=[...L.flat(),...Q.map(q=>q.m)],x=A.map(a=>a[0]),y=A.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),pad=36;
+  const k=Math.min((W-2*pad)/Math.max(x1-x0,1e-9),(H-2*pad)/Math.max(y1-y0,1e-9),256*2**(d.pk.length?8:13)),z=Math.max(2,Math.min(16,Math.ceil(Math.log2(k/256)-.3))),n=2**z,s=k/n,ox=(x0+x1)/2*k-W/2,oy=(y0+y1)/2*k-H/2;let t='';
+  for(let i=Math.floor(ox/s);i*s<ox+W;i++)for(let j=Math.max(0,Math.floor(oy/s));j*s<oy+H&&j<n;j++){const a=Math.round(i*s-ox),b=Math.round(j*s-oy);t+=`<img alt="" draggable="false" src="${TILE}${z}/${(i%n+n)%n}/${j}.png" style="left:${a}px;top:${b}px;width:${Math.round((i+1)*s-ox)-a}px;height:${Math.round((j+1)*s-oy)-b}px">`}
+  const at=m=>[m[0]*k-ox,m[1]*k-oy],pos=Q.map(q=>at(q.m));spread(pos,23);for(const p of pos){p[0]=Math.max(13,Math.min(W-13,p[0]));p[1]=Math.max(13,Math.min(H-22,p[1]))}
+  const path=L.map(l=>'M'+l.map(m=>at(m).map(v=>v.toFixed(1)).join()).join('L')).join('');
+  el.innerHTML=`<div class="dt0">${t}</div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${path}" stroke="#fffdf6" stroke-width="7"/><path d="${path}" stroke="#b9472f" stroke-width="3.6"/></g>${Q.map((q,i)=>pinSvg(q.p,pos[i])).reverse().join('')}</svg><span class="dcap" role="status" hidden></span><a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>`;
+  let bad=0;const I=el.querySelectorAll('.dt0 img');I.forEach(m=>m.addEventListener('error',()=>{if(++bad===I.length){el._plain=true;plainDay(el,d)}}));
+}
+const pinSvg=(p,[x,y])=>`<g class="dpin" data-pin="${E(p.n)}" tabindex="0" role="button" aria-label="${E((p.st?'Start: ':'Stop '+p.no+': ')+p.n)}"><circle cx="${x}" cy="${y}" r="17" fill="transparent"/><circle cx="${x}" cy="${y}" r="11.5" fill="${p.st?'#1f2a24':p.pk?'#355a40':KIND[p.c][2]}" stroke="#fffdf6" stroke-width="2.4"/><text x="${x}" y="${y+4.6}">${p.no}</text></g>`;
+// With no signal, or inside Claude, the day is drawn on the site's own map
+function plainDay(el,d){
+  const id='pm-'+el.dataset.dm;el.innerHTML=`<svg id="${id}" class="umap" viewBox="0 0 975 730"></svg><span class="dcap" role="status" hidden></span>`;const s=$(id),ln=d.runs.map(r=>runLine(r).map(mproj)),M=pins(d),A=[...ln.flat(),...M.map(mproj)],x=A.map(a=>a[0]),y=A.map(a=>a[1]),w=Math.max(d.pk.length?60:9,(Math.max(...x)-Math.min(...x))*1.3,(Math.max(...y)-Math.min(...y))*1.3*975/VH),h=w*VH/975;
+  MV[id]=[(Math.max(...x)+Math.min(...x)-w)/2,(Math.max(...y)+Math.min(...y)-h)/2,w,h];
+  s._gap=21;s._line=u=>`<path d="${ln.map(l=>'M'+l.map(p=>p.map(v=>v.toFixed(2)).join()).join('L')).join('')}" fill="none" stroke="var(--clay)" stroke-width="${3*u}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  usMap(s,M.map(p=>({lat:p.lat,lon:p.lon,n:p.n,k:E(p.n),r:10.5,f:p.st?'var(--card)':'var(--jasmine)',s:p.c?KIND[p.c][2]:'var(--green)',t:p.no,lab:0,al:(p.st?'Start: ':'')+p.n})),'data-pin');
+}
+function pinClick(b){const c=b.closest('.dm')?.querySelector('.dcap');if(!c)return false;const n=b.dataset.pin,same=!c.hidden&&c.textContent===n;c.textContent=n;c.hidden=same;return true}
+
+/* ---------- everything you saw ---------- */
+const SITES=['hist','state','beach','hike','poi','town'];
+function siteList(L,hk){const S=uniq(L.flatMap(e=>e.places.map(p=>({...p,e:e.id})))),have=new Set(S.map(p=>flat(p.n)));for(const h of hk)if(!have.has(flat(h.n))){const e=L.find(e=>e.date===h.date);if(e)S.push({n:h.n,c:'hike',e:e.id})}
+  const G=SITES.map(c=>[c,S.filter(p=>p.c===c)]).filter(g=>g[1].length);return G.length?`<div class="sites"><h4>Everything we saw</h4>${G.map(([c,a])=>`<p><b><i style="background:${KIND[c][2]}"></i>${KIND[c][0]}</b><span>${a.map(p=>`<button data-day="${p.e}">${E(p.n)}</button>`).join(' ')}</span></p>`).join('')}</div>`:''}

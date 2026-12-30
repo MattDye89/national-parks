@@ -18,8 +18,7 @@ On a free GitHub plan, Pages needs a public repository, and the site itself is o
 
 - **Home** opens with how many parks you have completed and a map. Point at a park for a quick card. Below are the next trip, photos, dates to book, park alerts and the latest log entry.
 - **Parks** has all 64 parks, with your visits, notes and photos. A park counts as visited once it's in the log, a past trip or a finished plan. You can also mark one by hand.
-- **Trips** holds committed, possible and past trips, plus the driving planner. A trip has one or more **legs**. The planner covers the lower 48.
-- **Trip ideas**, inside Trips, asks Claude for three trips you can save and edit. It needs a Claude API key, kept only in your browser, or you can copy and paste with no key.
+- **Trips** opens on your past trips. Each has its miles, everything you saw, and a map for every day. **Plan a Trip** holds ideas, committed trips and the driving planner, which covers the lower 48.
 - **Travel log** entries carry parks, a place, a date, a trip and photos, and you can search all of it.
 - **Bookings** has your reservations, and the passes and permits each trip needs.
 - **Settings** has the Park Service key, backups, the calendar file and driving limits.
@@ -74,12 +73,12 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `info.js` | Highlights, crowds, closures, fees, permits and booking links for each park |
 | `hikes.js` | Well-known hikes with approximate round trips, and AllTrails links |
 | `far.js` | The 12 parks in Alaska, Hawaii and the territories |
-| `ideas.js` | Trip ideas from Claude |
 | `hub.js` | Home, travel log, photos, past trips, reservations and live alerts |
 | `phone.js`, `sw.js`, `manifest.json` | The phone app: tab bar, offline copy, updates, resumed uploads |
 | `where.js`, `areas.js` | Works out where a photo was taken. Outlines come from the Park Service's public domain files |
 | `treks.js` | Hikes you've finished, and matching log entries to trips |
 | `trip.js` | Places that aren't national parks, and the page for one trip |
+| `days.js` | Each day's map and miles driven. Map images come from OpenStreetMap and roads from its routing service, router.project-osrm.org, which receives the coordinates of that day's stops |
 | `photos.js` | The Photos page and phone uploads |
 | `places.js` | Search for hotels, campgrounds, sights and food near a stop |
 | `art.js` | A drawn scene for each park, in code |
@@ -101,4 +100,4 @@ Map outline: US Atlas, from US Census Bureau data. Town list: GeoNames (CC BY 4.
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-16`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-17`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

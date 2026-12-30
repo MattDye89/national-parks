@@ -38,7 +38,7 @@ let dio=null;function dayMaps(D,lazy){dayMap.D=D;dayMaps.lazy=lazy;dio?.disconne
 addEventListener('resize',()=>{clearTimeout(dayMaps.t);dayMaps.t=setTimeout(()=>document.querySelectorAll('.dm').forEach(x=>x._w&&x._w!==x.clientWidth&&drawDay(x)),200)});
 const mxy=p=>{const s=Math.sin(rad(p.lat));return [(p.lon+180)/360,.5-Math.log((1+s)/(1-s))/(4*Math.PI)]};
 const pins=d=>[...(d.start?[{...d.start,no:'S',st:true}]:[]),...d.S,...d.pk.map(p=>({...p,no:'★',pk:true}))];
-function drawDay(el){const c=el.querySelector('.dcap'),t=c&&!c.hidden?c.textContent:'';drawDay1(el);const n=t&&el.querySelector('.dcap');if(n){n.textContent=t;n.hidden=false}}   // a label that was open stays open
+function drawDay(el){const c=el.querySelector('.dcap'),t=c&&!c.hidden?c.dataset.n||'':'';drawDay1(el);const n=t&&el.querySelector('.dcap');if(n){pinCap(n,t,el);n.hidden=false}}   // a label that was open stays open
 function drawDay1(el){
   const d=dayMap.D[el.dataset.dm],W=el.clientWidth,H=el.clientHeight;if(!d||!W)return;if(dayMaps.lazy&&!el._w)wantRoads(d.runs);el._w=W;if(HOSTED||!navigator.onLine||el._plain){plainDay(el,d);return}
   const L=d.runs.map(r=>runLine(r).map(mxy)),Q=pins(d).map(p=>({p,m:mxy(p)})),A=[...L.flat(),...Q.map(q=>q.m)],x=A.map(a=>a[0]),y=A.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),pad=36;
@@ -57,9 +57,10 @@ function plainDay(el,d){if(!el.isConnected)return;
   s._gap=21;s._line=u=>`<path d="${ln.map(l=>'M'+l.map(p=>p.map(v=>v.toFixed(2)).join()).join('L')).join('')}" fill="none" stroke="var(--clay)" stroke-width="${3*u}" stroke-linejoin="round" stroke-linecap="round"/>`;
   usMap(s,M.map(p=>({lat:p.lat,lon:p.lon,n:p.n,k:E(p.n),r:10.5,f:p.st?'var(--card)':'var(--jasmine)',s:p.c?KIND[p.c][2]:'var(--green)',t:p.no,lab:0,al:(p.st?'Start: ':'')+p.n})),'data-pin');
 }
-function pinClick(b){const c=b.closest('.dm')?.querySelector('.dcap');if(!c)return false;const n=b.dataset.pin,same=!c.hidden&&c.textContent===n;c.textContent=n;c.hidden=same;return true}
+function pinClick(b){const c=b.closest('.dm')?.querySelector('.dcap');if(!c)return false;const n=b.dataset.pin,same=!c.hidden&&c.dataset.n===n;pinCap(c,n,b.closest('.dm'));c.hidden=same;return true}
+const pinCap=(c,n,el)=>{const e=HUB.log[el.dataset.dm],own=e?.places.some(p=>p.n===n);c.dataset.n=n;c.innerHTML=E(n)+(own?` <button type="button" class="lk" data-fixat="${E(e.id+'|'+n)}">Fix this pin</button>`:'')};
 
 /* ---------- everything you saw ---------- */
 const SITES=['hist','state','beach','hike','tour','poi','town'];
 function siteList(L,hk){const S=uniq(L.flatMap(e=>e.places.map(p=>({...p,e:e.id})))),have=new Set(S.map(p=>flat(p.n)));for(const h of hk)if(!have.has(flat(h.n))){const e=L.find(e=>e.date===h.date);if(e)S.push({n:h.n,c:'hike',e:e.id})}
-  const G=SITES.map(c=>[c,S.filter(p=>p.c===c)]).filter(g=>g[1].length);return G.length?`<div class="sites"><h4>Everything we saw</h4>${G.map(([c,a])=>`<p><b><i style="background:${KIND[c][2]}"></i>${KIND[c][0]}</b><span>${a.map(p=>`<button data-day="${p.e}">${E(p.n)}</button>`).join(' ')}</span></p>`).join('')}</div>`:''}
+  const G=SITES.map(c=>[c,S.filter(p=>p.c===c)]).filter(g=>g[1].length);return G.length?`<div class="sites"><h4>Other Sights</h4>${G.map(([c,a])=>`<p><b><i style="background:${KIND[c][2]}"></i>${KIND[c][0]}</b><span>${a.map(p=>`<button data-day="${p.e}">${E(p.n)}</button>`).join(' ')}</span></p>`).join('')}</div>`:''}

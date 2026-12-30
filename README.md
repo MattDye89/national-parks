@@ -92,6 +92,8 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `finds.js` | Ideas for each day and drive, from the Park Service, Wikivoyage, Wikipedia and OpenStreetMap. Those services receive the coordinates being searched |
 | `lodging.js` | Where to stay: hotels, campgrounds and RV parks on a map, from OpenStreetMap, the Park Service, and Google if you add a key |
 | `journal.js` | Reads a log entry and picks out its places, hikes and parks for you to check |
+| `gallery.js` | Photos for each park, from your own, the Park Service and Wikipedia, and the full-screen viewer |
+| `fixpin.js` | Correcting where a logged place is |
 | `sights.js` | Other Sights: every logged place that isn't a national park, with photos and descriptions from Wikipedia |
 | `guide.js` | The day-by-day planner and the trip guide |
 | `kit.js` | Bookings and Details: budget, packing list, notes, and forecasts from the National Weather Service |
@@ -116,4 +118,4 @@ Map outline: US Atlas, from US Census Bureau data. Town list: GeoNames (CC BY 4.
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-23`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-25`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

@@ -132,7 +132,12 @@ function dayEditor(D,p,A){
 
 // Committing makes the trip live: it shows on Home and in the Trip Log. Reopening takes it back to drafts.
 function setLive(on){if(on&&!plan().trips[0].stops.length){toast('Choose at least one park first.');go('plan');return}commit(q=>{if(on)q.status='next';else delete q.status});toast(on?`${plan().name} is committed. It's on Home and in your Trip Log.`:'Reopened. Commit it again when you\'re done.',true)}
-const commitStep=()=>{const p=plan();if(p.status==='done'){openTrip(p.id);return}if(p.status!=='next'){setLive(true);return}const n=entries().some(e=>e.trip===p.id);sure('Reopen this trip?',`${p.name} goes back to your drafts so you can change it. ${n?'It stays in the Trip Log, because you\'ve already written about it.':'It leaves Home and the Trip Log until you commit it again.'}`,()=>setLive(false),'Reopen')};
+function commitAsk(){
+  const p=plan(),t=p.trips[0];if(!t.stops.length){setLive(true);return}const c=calc(t),L=leftOver(gaps(p,planDays(p)),c.rows.flatMap(r=>checks(r).filter(x=>x.l===2).map(x=>[r,x.m])));
+  $('ct2').textContent=`Is ${p.name} ready?`;$('c-out').innerHTML=`<p>${dates(c.start,c.end)}, ${pl(c.days,'day')}. Committing puts it on Home and in your Trip Log, and locks the plan until you reopen it.</p>${L.length?`<div class="cbox"><div><h3>Still to settle</h3><ul class="cl">${L.map(([m,id])=>`<li><button class="lk" data-cgo="${id}">${E(m)}</button></li>`).join('')}</ul><p class="m">Press one to go and fix it, or commit now and settle these later. Bookings stay open either way.</p></div></div>`:'<div class="cbox on"><div><h3>Nothing left to settle</h3><p>Every day has a plan and every night has a bed.</p></div></div>'}`;$('c-yes').textContent=L.length?'Commit anyway':'Commit this trip';$('cdlg').showModal();
+}
+const CMACT={'c-yes':()=>{$('cdlg').close();setLive(true)},'c-no':()=>$('cdlg').close()};
+const commitStep=()=>{const p=plan();if(p.status==='done'){openTrip(p.id);return}if(p.status!=='next'){commitAsk();return}const n=entries().some(e=>e.trip===p.id);sure('Reopen this trip?',`${p.name} goes back to your drafts so you can change it. ${n?'It stays in the Trip Log, because you\'ve already written about it.':'It leaves Home and the Trip Log until you commit it again.'}`,()=>setLive(false),'Reopen')};
 // The numbers and the green summary for a plan, used by the trip guide and by a committed trip in the Trip Log
 function planSum(p,log){
   const A=planDays(p),t=p.trips[0],c=calc(t),st=stats(p),ks=[...new Set(c.rows.filter(r=>PARKS[r.s.id]).map(r=>r.s.id))],all=A.flatMap(D=>dayItems(D).filter(x=>!bed(x)).map(x=>({...x,e:D.id}))),hk=all.filter(x=>x.c==='hike'),ft=Math.round(hk.reduce((n,x)=>n+(x.mi||0),0)*10)/10,sites=SITES.map(c=>[c,uniq(all.filter(x=>x.c===c))]).filter(g=>g[1].length),nights=A.filter(D=>!bedOf(D,p)?.home),bn=nights.filter(D=>bedOf(D,p)).length,B=budget(p),at=id=>log?`data-cday="${p.id}:${id}"`:`data-gday="${id}"`;
@@ -158,9 +163,11 @@ function guideView(){
 const fitTrip=t=>{const P=ends(t).map(mproj),x=P.map(p=>p[0]),y=P.map(p=>p[1]),w=Math.max(120,(Math.max(...x)-Math.min(...x))*1.3,(Math.max(...y)-Math.min(...y))*1.3*975/VH);return mclamp([(Math.max(...x)+Math.min(...x)-w)/2,(Math.max(...y)+Math.min(...y))/2-w*VH/975/2,w,0])};
 const tripLine=(sg,u)=>sg.map(x=>{const a=mproj(x.a),b=mproj(x.b),d=Math.hypot(a[0]-b[0],a[1]-b[1]);return x.air?`<path d="M${a.join()}Q${(a[0]+b[0])/2} ${(a[1]+b[1])/2-d*.2} ${b.join()}" fill="none" stroke="var(--green)" stroke-width="${2.2*u}" stroke-dasharray="${1*u} ${6*u}" stroke-linecap="round"/>`:`<path d="M${a.join()}L${b.join()}" stroke="var(--clay)" stroke-width="${2.6*u}" stroke-linecap="round"/>`}).join('');
 // Committing locks the plan. Reopening puts it back in drafts, with everything kept.
+// What's still open: days, nights, tickets and date problems, each with a day to jump to
+const leftOver=(G,bad)=>[G.e.length&&[pl(G.e.length,'open day')+' in a park',G.e[0].id],G.b.length&&[pl(G.b.length,'night')+' without a place to stay',G.b[0].id],G.it.length&&[(G.it.length===1?'1 ticket or permit':G.it.length+' tickets or permits')+' to book','#'],...bad.slice(0,3).map(([r,m])=>[r.s.n+': '+m,r.s.k+'_0'])].filter(Boolean);
 function commitBox(p,G,bad){
   if(p.status==='done')return '';if(p.status==='next'&&planSpan(p)[1]<tday())return `<div class="cbox on np"><div><h3>Welcome home</h3><p>Move this trip to the Trip Log to mark its parks visited and add your days and photos.</p></div><button class="b go" data-lock="2">Move to the Trip Log</button></div>`;if(p.status==='next')return `<div class="cbox on np"><div><h3>This trip is committed</h3><p>It shows on Home with a countdown. The plan is locked, and bookings, packing and spending stay open.</p></div><button class="b" data-lock="0">Reopen for edits</button></div>`;
-  const L=[G.e.length&&[pl(G.e.length,'open day')+' in a park',G.e[0].id],G.b.length&&[pl(G.b.length,'night')+' without a place to stay',G.b[0].id],G.it.length&&[(G.it.length===1?'1 ticket or permit':G.it.length+' tickets or permits')+' to book','#'],...bad.slice(0,3).map(([r,m])=>[r.s.n+': '+m,r.s.k+'_0'])].filter(Boolean);
+  const L=leftOver(G,bad);
   return `<div class="cbox np"><div><h3>${L.length?'Almost ready':'Ready to go'}</h3>${L.length?`<ul>${L.map(([m,id])=>`<li>${id==='#'?`<a href="#bookings">${E(m)}</a>`:`<button class="lk" data-dk="${id}">${E(m)}</button>`}</li>`).join('')}</ul><p class="m">You can commit now and settle these later.</p>`:'<p>Every day has a plan and every night has a bed.</p>'}</div><button class="b go" data-lock="1">Commit this trip</button></div>`;
 }
 function guidePrint(){document.querySelectorAll('#v-guide .dm').forEach(el=>{if(!el._w){el._plain=true;el._w=el.clientWidth;plainDay(el,dayMap.D[el.dataset.dm])}});setTimeout(()=>print(),60)}
@@ -170,7 +177,8 @@ const openDay=id=>{dk=id;dopen='';if(view!=='days')go('days');else{render();if(l
 function nearOpen(D,m){pf.day=D.id;pf.way=m==='way';const e=D.kind==='stop'?D.r.s:dayEnd(D);pf.pt=m==='way'?null:{n:e.n||'the halfway point',lat:e.lat,lon:e.lon};pf.kind=m==='bed'?'hotel':m==='camp'?'camp':'poi';pf.bed=m==='bed'||m==='camp';placesOpen(D.r.s.k,true)}
 function guideClick(D){
   if(D.lock==='2'){const id=cur;commit(q=>{q.status='done'});openTrip(id);toast('Moved to your Trip Log.',true);return true}
-  if(D.lock!==undefined){setLive(D.lock==='1');return true}
+  if(D.lock!==undefined){D.lock==='1'?commitAsk():setLive(false);return true}
+  if(D.cgo){$('cdlg').close();D.cgo==='#'?go('bookings'):openDay(D.cgo);return true}
   if(D.dk){openDay(D.dk);return true}if(D.today){cur=nextUp().p.id;openDay(D.today);return true}if(D.gday){$('gd-'+D.gday)?.scrollIntoView({block:'start',behavior:'smooth'});return true}if(D.guide){cur=D.guide;go('guide');return true}
   if(D.jump){fopen='stay';drawFinds(dayNow());$('dfinds').scrollIntoView({block:'start',behavior:'smooth'});return true}if(stayClick(null,D)||findClick(D))return true;
   if(D.near){nearOpen(dayNow(),D.near);return true}

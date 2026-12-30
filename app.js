@@ -34,10 +34,10 @@ const compass=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" aria-hid
 const unproj=(X,Y)=>{const x=(X-487.5)/1300+C0[0],y=A.r0-((305-Y)/1300+C0[1]);return {lon:Math.atan2(x,y)/A.n*180/Math.PI-96,lat:Math.asin((A.c-(x*x+y*y)*A.n*A.n)/(2*A.n))*180/Math.PI}};
 let fitW=0;
 function fit(leg){
-  const W=$('map').clientWidth||900,H=$('map').clientHeight||W/1.75,q=leg&&tr>=0&&plan().trips[tr].stops.length?ends(plan().trips[tr]).map(mproj):[[0,10],[975,725]];
+  const W=$('map').clientWidth||900,H=($('map').clientHeight||W/1.75),up=+getComputedStyle($('mapbox')).getPropertyValue('--two')*54,q=leg&&tr>=0&&plan().trips[tr].stops.length?ends(plan().trips[tr]).map(mproj):[[0,10],[975,725]];
   const xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys);
-  const k=Math.max((b-a)/(W-Math.min(170,W*.3)),(d-c)/(H-125),260/W);   // leaves room for labels and the buttons along the bottom
-  if(!leg||!fitW)fitW=W*k;vb=[(a+b)/2-W*k/2,(c+d)/2-(H-45)*k/2,W*k,H*k];
+  const k=Math.max((b-a)/(W-Math.min(170,W*.3)),(d-c)/(H-125-up),260/W);   // leaves room for labels and the buttons along the bottom
+  if(!leg||!fitW)fitW=W*k;vb=[(a+b)/2-W*k/2,(c+d)/2-(H-45-up)*k/2,W*k,H*k];
 }
 // Places as many names as fit without covering dots, buttons or each other.
 function names(labs,boxes,u,vb,el){
@@ -183,7 +183,7 @@ function parks(){
   const has={all:()=>true,seen:isSeen,no:k=>!isSeen(k)};
   $('pf').innerHTML=[['all','All'],['seen','Visited'],['no','Not Visited'],...REGIONS.map(x=>[x,x])].map(([k,t])=>`<button class="b" data-f="${k}" aria-pressed="${filt===k}">${E(t)}</button>`).join('');
   $('grid').innerHTML=all.filter(k=>(has[filt]?has[filt](k.id):REG[k.id]===filt)&&(!q||plain(k.n+' '+k.st+' '+(k.far||'')).includes(q))||info===k.id).map(k=>{const o=on[k.id]?.[0],sn=isSeen(k.id),nd=INFO[k.id].p.some(x=>x.need),op=info===k.id,cm=committed(k.id),when=cm?`Committed, ${span(cm.r.a,cm.r.b)}`:'';
-    return `<button class="tile${sn?' seen':''}${op?' cur':''}" id="tile-${k.id}" data-info="${k.id}" aria-expanded="${op}">${ART(k.id)}<span class="cap"><b>${E(k.n)}</b><span>${E(k.st)}</span>${sn?'<span class="pt">Visited</span>':''}${when?`<span class="pt">${when}</span>`:''}${nd&&!sn?'<span class="pt">Ticket needed</span>':''}</span></button>${op?`<article class="more" id="more"><header>${ART(k.id,'hero')}<div style="flex:1"><h2>${E(k.n)}</h2><p>${E(k.st)}</p><p>${cm?`On ${E(cm.p.name)}, ${span(cm.r.a,cm.r.b)}`:o?`On ${E(p.name)}`:'Not on '+E(p.name)}</p><div class="row" style="margin-top:10px"><button class="b go" data-newpark="${k.id}">Write a log entry</button>${o?`<button class="b" data-sel="${o.s.k}">Show on route</button>`:`<button class="b" data-ptog="${k.id}">Add to ${E(p.name)}</button>`}<label class="vis"><input type="checkbox" id="seen-${k.id}" data-seen="${k.id}"${sn?' checked':''}${EV.has(k.id)?' disabled':''}>Visited${EV.has(k.id)?', from your trips and log':''}</label></div></div><button class="b" data-info="${k.id}">Close</button></header>${parkMore(k.id)}${about(k.id,cm?.r)}</article>`:''}`}).join('')||'<p>No parks match.</p>';
+    return `<button class="tile${sn?' seen':''}${op?' cur':''}" id="tile-${k.id}" data-info="${k.id}" aria-expanded="${op}">${ART(k.id)}<span class="cap"><b>${E(k.n)}</b><span>${E(k.st)}</span>${sn?'<span class="pt">Visited</span>':''}${when?`<span class="pt">${when}</span>`:''}${nd&&!sn?'<span class="pt">Ticket needed</span>':''}</span></button>${op?`<article class="more" id="more"><header>${ART(k.id,'hero')}<div style="flex:1"><h2>${E(k.n)}</h2><p>${E(k.st)}</p><p>${cm?`On ${E(cm.p.name)}, ${span(cm.r.a,cm.r.b)}`:o?`On ${E(p.name)}`:'Not on '+E(p.name)}</p><div class="row" style="margin-top:10px"><button class="b go" data-newpark="${k.id}">Write a log entry</button>${o?`<button class="b" data-sel="${o.s.k}">Show on route</button>`:`<button class="b" data-ptog="${k.id}">Add to ${E(p.name)}</button>`}<label class="vis"><input type="checkbox" id="seen-${k.id}" data-seen="${k.id}"${sn?' checked':''}${EV.has(k.id)?' disabled':''}>Visited${EV.has(k.id)?', from your trips and log':''}</label></div></div><button class="b" data-info="${k.id}">Close</button></header>${parkGal(k.id)}${parkMore(k.id)}${about(k.id,cm?.r)}</article>`:''}`}).join('')||'<p>No parks match.</p>';if(info&&$('pcar'))galMount(info);
 }
 
 /* ---------- settings ---------- */
@@ -204,10 +204,13 @@ const SETS=[
   ['mpg','Miles per gallon','',1,150,1],['gas','Gas, $ per gallon','',0,20,.05],['bed','Lodging, $ per night','',0,3000,5],['food','Food for everyone, $ per day','',0,2000,5],['local','Miles around each stop per day','',0,300,5]]]];
 const SK=Object.fromEntries(SETS.flatMap(g=>g[2]).map(x=>[x[0],x]));
 const okSet=(k,v)=>{const x=SK[k];v=+v;return x&&v===v&&(Array.isArray(x[3])?x[3].some(c=>c[0]===v):v>=x[3]&&v<=x[4])};
+const STABS=[['trip','Trip planning'],['maps','Google Maps'],['journal','Journal reading'],['parks','Park alerts'],['backup','Backup and calendar'],['phone','Phone app']];let stab='trip';
 function settings(){
-  $('setg').innerHTML=SETS.map(([t,d,l])=>`<section><h3>${t}</h3><p class="m">${d}</p><div class="sg">${l.map(([k,n,h,a,b,st])=>`<label>${n}${Array.isArray(a)?pick1('set-'+k,SET[k],a):`<input id="set-${k}" type="number" inputmode="decimal" min="${a}" max="${b}" step="${st}" value="${SET[k]}">`}${h?`<span>${h}</span>`:''}</label>`).join('')}</div></section>`).join('');
-  if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';if(document.activeElement!==$('set-rk'))$('set-rk').value=SET.rk||'';$('set-gem').checked=!!SET.gem;$('aihost').textContent=HOSTED?'mattdye89.github.io':location.hostname;$('aisec').hidden=HOSTED;phoneSet();$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':[CLOUD?user?SET.nps?'Saved to your shared account. It works in every browser where either of you signs in.':'':'Sign in first, so the key saves to your shared account and works in every browser.':'',alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'')].filter(Boolean).join(' ');$('hostb').hidden=!HOSTED;
-  $('setsum').innerHTML=`<p><b>About ${Math.round(cap()*4)/4} hours of driving fit in a day</b>, between ${clock(SET.go)} and ${SET.arr===24?'midnight':clock(SET.arr)} with breaks.</p>${plans().map(p=>{const s=stats(p);return `<p>${E(p.name)}: ${pl(s.days,'day')}, ${pl(s.wk,'weekday')}, ${N(s.hr)} hours driving, about $${N(Math.round(s.cost/100)*100)}</p>`}).join('')}`;
+  const TB=STABS.filter(([k])=>!(HOSTED&&(k==='journal'||k==='maps')));if(!TB.some(x=>x[0]===stab))stab='trip';$('setnav').innerHTML=TB.map(([k,t])=>`<button class="b" data-stab="${k}" aria-pressed="${stab===k}">${t}</button>`).join('');
+  document.querySelectorAll('#v-settings [data-sp]').forEach(x=>x.hidden=x.dataset.sp!==stab);$('gsay').textContent=gget(GK)?`A key is saved on this device. Google roads ${ROADS.on?'are on':'are off'}, and star ratings show under Where to stay.`:'No key on this device yet. With one, you get star ratings under Where to stay and real roads on the planning map.';
+  const grp=L=>L.map(([t,d,l])=>`<section><h3>${t}</h3><p class="m">${d}</p><div class="sg">${l.map(([k,n,h,a,b,st])=>`<label>${n}${Array.isArray(a)?pick1('set-'+k,SET[k],a):`<input id="set-${k}" type="number" inputmode="decimal" min="${a}" max="${b}" step="${st}" value="${SET[k]}">`}${h?`<span>${h}</span>`:''}</label>`).join('')}</div></section>`).join('');$('setg').innerHTML=grp(SETS.filter(x=>x[0]!=='Google roads'));$('setgg').innerHTML=grp(SETS.filter(x=>x[0]==='Google roads'));
+  if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';if(document.activeElement!==$('set-rk'))$('set-rk').value=SET.rk||'';$('set-gem').checked=!!SET.gem;$('aihost').textContent=HOSTED?'mattdye89.github.io':location.hostname;phoneSet();$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':[CLOUD?user?SET.nps?'Saved to your shared account. It works in every browser where either of you signs in.':'':'Sign in first, so the key saves to your shared account and works in every browser.':'',alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'')].filter(Boolean).join(' ');$('hostb').hidden=!HOSTED;
+  $('setsum').innerHTML=`<p><b>About ${Math.round(cap()*4)/4} hours of driving fit in a day</b>, between ${clock(SET.go)} and ${SET.arr===24?'midnight':clock(SET.arr)} with breaks.</p>${plans().filter(p=>ours(p)||p.status==='next').map(p=>{const s=stats(p);return `<p>${E(p.name)}: ${pl(s.days,'day')}, ${pl(s.wk,'weekday')}, ${N(s.hr)} hours driving, about $${N(Math.round(s.cost/100)*100)}</p>`}).join('')}`;
 }
 const VIEWS={home,parks,sights,trips,trip:tripView,plans:plansView,days:daysView,guide:guideView,photos:photosView,settings,plan:()=>{planView();parkView()},bookings};
 // Fields whose half-typed text must survive an update from the other person
@@ -385,8 +388,9 @@ const dot=k=>{if(picking)return;if(ord){const i=ord.indexOf(k);i<0?ord.push(k):o
 const menu=o=>{$('menu').hidden=!o;$('menub').setAttribute('aria-expanded',o)};
 document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
-  const b=e.target.closest('button,[data-spin],[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
-  if(sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||hubClick(b,D))return;
+  const b=e.target.closest('button,[data-stab],[data-spin],[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
+  if(D.stab){stab=D.stab;if(view==='settings'){if(!b.matches('a'))settings()}}
+  if(galClick(b,D)||fixClick(b,D)||sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||hubClick(b,D))return;
   if(D.ptog){const k=D.ptog;if(t2().stops.some(s=>s.id===k)){commit(()=>setStops(t2(),t2().stops.filter(x=>x.id!==k)),true);toast(PARKS[k].n+' removed.',true)}else if(view!=='plan'){commit(p=>{const x=mk(PARKS[k]),q=p.trips[0];insert(q,spot(q,x),x)});toast(`${PARKS[k].n} added to ${plan().name}.`,true)}else miss(k);return}
   if(D.air){setAir(D.air);return}if(D.rec){commit(()=>{const s=find(D.rec).s;s.d=recDays(s.id)});return}
   if(D.x){askDel(D.x);return}
@@ -403,7 +407,7 @@ document.addEventListener('click',e=>{
   else if(D.r)commit(p=>{const t=p.trips[tr];t.ret=clamp(calc(t).ret+ +D.r,0,20)});
   else if(D.miss){if(!picking)miss(D.miss)}
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
-  else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id])?.();
+  else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id]||GVACT[b.id]||FXACT[b.id]||CMACT[b.id])?.();
 });
 const ACT={cstep:()=>commitStep(),sign:()=>signIn(),undo:()=>{$('toast').hidden=true;swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},

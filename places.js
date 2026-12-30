@@ -15,13 +15,13 @@ async function placesSearch(){
   const f=find(pf.at==='*'?pf.stop:pf.at);if(!f)return;const way=pf.at==='*'&&pf.way,s=pf.at==='*'&&!way?pf.pt:f.s,line=way?await wayLine():null,ck=[pf.kind,pf.mi,way?'w'+pf.day:'',s.lat.toFixed(3),s.lon.toFixed(3)].join();pf.n=30;pf.err='';
   if(pcache.has(ck)){Object.assign(pf,pcache.get(ck));placesShow();return}
   if(!navigator.onLine){pf.err='You\'re offline. Search again when you\'re connected.';placesShow();return}
-  pf.busy?.abort();const c=pf.busy=new AbortController(),T=setTimeout(()=>c.abort(),30000);pf.res=null;placesShow();
-  try{const near=`(around:${Math.round(pf.mi*1609)},${line?line.ask.map(p=>p.lat.toFixed(4)+','+p.lon.toFixed(4)).join(','):s.lat+','+s.lon})`,ql=`[out:json][timeout:25];(${KP[pf.kind][2].map(x=>`nwr[${x}][name]${near};`).join('')});out center tags ${PMAX};`;
+  pf.busy?.abort();const c=pf.busy=new AbortController(),T=setTimeout(()=>c.abort(),+pf.mi>25?60000:30000);pf.res=null;placesShow();
+  try{const near=`(around:${Math.round(pf.mi*1609)},${line?line.ask.map(p=>p.lat.toFixed(4)+','+p.lon.toFixed(4)).join(','):s.lat+','+s.lon})`,ql=`[out:json][timeout:${+pf.mi>25?50:25}];(${KP[pf.kind][2].map(x=>`nwr[${x}][name]${near};`).join('')});out center tags ${+pf.mi>25?1800:PMAX};`;
     let j;try{const r=await fetch(OVER,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(ql),signal:c.signal});if(!r.ok)throw Error(r.status);j=await r.json();if(/error|timed out/i.test(j.remark||'')&&!j.elements?.length)throw Error(504)}catch(e){if(e.name==='AbortError')throw e;j=await backupFind(line?line.few:[s],pf.kind,+pf.mi);if(!j)throw e}
     const out=[];
     for(const e of j.elements||[]){const g=e.tags||{},lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(!Number.isFinite(lat)||!Number.isFinite(lon)||!g.name)continue;const u=str(g.website||g['contact:website']||g.url,500).replace(/^http:/,'https:');
       out.push({id:e.type[0]+e.id,n:str(g.name,80),c:pf.kind,lat:+lat.toFixed(5),lon:+lon.toFixed(5),url:web(u),t:KIND1[g.tourism]||KIND1[g.amenity]||KIND1[g.waterway]||KIND1[g.natural]||KIND1[g.historic]||(g.historic?'Historic site':KP[pf.kind][1]),op:str(g.operator,60),rs:/required/.test(g.reservation||''),...(line?along(line,{lat,lon}):{mi:crow(s,{lat,lon})})})}
-    if(line)out.splice(0,out.length,...out.filter(x=>x.mi<=+pf.mi+.5));out.sort((a,b)=>line?a.at-b.at:a.mi-b.mi);const res=out.filter((x,i)=>!out.slice(Math.max(0,i-12),i).some(y=>y.n===x.n&&crow(x,y)<.4)),v={res,full:(j.elements||[]).length>=PMAX};pcache.set(ck,v);if(pf.busy===c)Object.assign(pf,v)}
+    if(line)out.splice(0,out.length,...out.filter(x=>x.mi<=+pf.mi+.5));out.sort((a,b)=>line?a.at-b.at:a.mi-b.mi);const res=out.filter((x,i)=>!out.slice(Math.max(0,i-12),i).some(y=>y.n===x.n&&crow(x,y)<.4)),v={res,full:(j.elements||[]).length>=(+pf.mi>25?1800:PMAX)};pcache.set(ck,v);if(pf.busy===c)Object.assign(pf,v)}
   catch(e){if(pf.busy===c)pf.err=e.name==='AbortError'?'That took too long. Try a smaller distance.':/429|504/.test(e.message)?'The map service is busy. Wait a minute, then search again.':'Could not reach the map service. Try again shortly.'}
   finally{clearTimeout(T);if(pf.busy===c)pf.busy=null}
   placesShow();

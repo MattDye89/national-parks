@@ -24,7 +24,15 @@ async function firebaseConnect(cfg){
   try{await Promise.all(['app','auth','firestore'].map(x=>fetch(u+x+'.js',{signal:c.signal}).then(async r=>{if(!r.ok)throw Error(r.status);await r.arrayBuffer()})))}finally{clearTimeout(T)}
   const [A,U,F]=await Promise.all(['app','auth','firestore'].map(x=>import(u+x+'.js')));
   const app=A.initializeApp(cfg),auth=U.getAuth(app),fs=F.getFirestore(app),ref=p=>F.doc(fs,...p.split('/'));
+  let ck=null,ai=null;
   return {
+    // Asks Gemini through Firebase AI Logic. The reCAPTCHA site key proves the request comes from this site.
+    ask:async({key,models,system,text})=>{
+      const [M,C]=await Promise.all([import(u+'ai.js'),import(u+'app-check.js')]);ck??=C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(key),isTokenAutoRefreshEnabled:true});ai??=M.getAI(app,{backend:new M.GoogleAIBackend()});
+      const Z=M.Schema,t=d=>Z.string(d?{description:d}:{}),schema=Z.object({properties:{title:t(),items:Z.array({items:Z.object({properties:{name:t(),quote:t(),kind:Z.enumString({enum:['park','hist','state','beach','hike','poi','tour','town','food','camp','hotel','shop']}),status:Z.enumString({enum:['visited','passed','skipped']}),near:t(),hike:Z.boolean(),miles:Z.number()}})}),starts:Z.array({items:Z.object({properties:{date:t('YYYY-MM-DD'),words:t()}})})}});
+      let err;for(const model of models)try{const g=M.getGenerativeModel(ai,{model,systemInstruction:system,generationConfig:{responseMimeType:'application/json',responseSchema:schema,maxOutputTokens:12000}},{timeout:45000});return (await g.generateContent(text)).response.text()}catch(e){err=e;if(!/404|not.?found|429|quota|overloaded|503/i.test(String(e?.message||e)))break}
+      throw err;
+    },
     onUser:f=>U.onAuthStateChanged(auth,f),signIn:()=>U.signInWithPopup(auth,new U.GoogleAuthProvider()),signOut:()=>U.signOut(auth),
     // After a long pause the old connection can be dead without anyone noticing, so start a new one
     wake:async()=>{if(!('disableNetwork' in F))return;try{await F.disableNetwork(fs)}catch{}try{await F.enableNetwork(fs)}catch{}},

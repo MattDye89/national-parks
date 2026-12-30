@@ -7,7 +7,7 @@ const str=(v,n)=>String(v??'').slice(0,n),web=v=>/^https:\/\/\S+$/.test(v||'')?s
 const KINDS=['Lodging','Campsite','Permit or tour','Ferry or boat','Rental car','Flight','Other'];
 const tidyHub=(c,id,v)=>{
   if(!v||typeof v!=='object')return null;const o={id:key(id),at:num(v.at,0,1e15,0)};
-  if(c==='log'||c==='pics'){if(!okDate(v.date)||c==='pics'&&!v.photos?.[0]?.id)return null;return {...o,date:v.date,title:str(v.title,120),text:str(v.text,20000),parks:pk(v.parks),place:str(v.place,120),places:spots(v.places),lat:coord(v.lat,90),lon:coord(v.lon,180),trip:v.trip?key(v.trip):'',...(v.geo?{geo:1}:{}),by:str(v.by,40),photos:(Array.isArray(v.photos)?v.photos:[]).slice(0,c==='pics'?1:40).filter(p=>/^[\w-]{1,80}$/.test(p?.id)).map(p=>({id:p.id,cap:str(p.cap,200)}))}}
+  if(c==='log'||c==='pics'){if(!okDate(v.date)||c==='pics'&&!v.photos?.[0]?.id)return null;return {...o,date:v.date,title:str(v.title,120),text:str(v.text,20000),parks:pk(v.parks),place:str(v.place,120),places:spots(v.places),lat:coord(v.lat,90),lon:coord(v.lon,180),trip:v.trip?key(v.trip):'',...(v.geo?{geo:1}:{}),...(v.todo?{todo:1}:{}),...(Array.isArray(v.no)&&v.no.length?{no:v.no.slice(-60).map(x=>str(x,80))}:{}),by:str(v.by,40),photos:(Array.isArray(v.photos)?v.photos:[]).slice(0,c==='pics'?1:40).filter(p=>/^[\w-]{1,80}$/.test(p?.id)).map(p=>({id:p.id,cap:str(p.cap,200)}))}}
   if(c==='hikes')return !str(v.n,1).trim()?null:{...o,n:str(v.n,100).trim(),park:PARKS[v.park]?v.park:'',date:okDate(v.date)?v.date:'',trip:v.trip?key(v.trip):'',mi:Math.round(num(v.mi,0,500,0)*100)/100,rate:Math.round(num(v.rate,0,5,0)),url:ATOK(v.url),note:str(v.note,2000),by:str(v.by,40)};
   if(c==='stays')return {...o,kind:KINDS.includes(v.kind)?v.kind:'Other',name:str(v.name,120)||'Reservation',park:PARKS[v.park]?v.park:'',trip:v.trip?key(v.trip):'',start:okDate(v.start)?v.start:today(),end:okDate(v.end)?v.end:'',conf:str(v.conf,80),cost:num(v.cost,0,1e6,0),cancel:okDate(v.cancel)?v.cancel:'',url:web(v.url),note:str(v.note,2000),...(/^\d\d:\d\d$/.test(v.t1||'')?{t1:v.t1}:{}),...(/^\d\d:\d\d$/.test(v.t2||'')?{t2:v.t2}:{}),...(v.pa?{pa:str(v.pa,120)}:{}),...(v.pb?{pb:str(v.pb,120)}:{})};
   if(c==='past'){if(!okDate(v.start))return null;return {...o,name:str(v.name,60)||'Past trip',start:v.start,end:okDate(v.end)&&v.end>=v.start?v.end:v.start,parks:pk(v.parks),url:web(v.url),note:str(v.note,5000),...(num(v.mi,0,1e5,0)>0?{mi:Math.round(num(v.mi,0,1e5,0))}:{})}}
@@ -273,8 +273,8 @@ function openEntry(e,x={}){
   const isNew=!e;let d=null;if(isNew){try{d=JSON.parse(localStorage.getItem(DR)||'null')}catch{}}const nx=nextUp(),now=nx&&nx.c.start<=tday()?nx.c.rows.find(r=>r.a<=tday()&&tday()<=r.b):null;
   const D0=x.date||(x.trip?nextDay(x.trip):today());e=e?cl(e):{id:'e'+uid()+uid(),date:D0,title:x.title||'',text:x.text||'',parks:x.parks||(x.park?[x.park]:now&&!x.trip&&PARKS[now.s.id]?[now.s.id]:[]),place:'',places:x.places||[],lat:null,lon:null,trip:x.trip||'',by:who(),photos:[]};
   if(isNew&&d&&(d.text||d.title)&&!x.places){e={...e,...tidyHub('log',e.id,{...d,photos:[]})};toast('Picked up the entry you hadn\'t saved.')}
-  if(isNew&&!e.trip)e.trip=tripOn(e.date);form={type:'log',isNew,doc:e,parks:[...e.parks],places:cl(e.places),photos:cl(e.photos),added:[],drop:[],lat:e.lat,lon:e.lon,autoTrip:isNew&&!x.trip,autoDate:isNew};
-  $('lt2').textContent=isNew?'New log entry':'Edit log entry';$('l-date').value=e.date;$('l-title').value=e.title;$('l-text').value=e.text;$('l-place').value=e.place;$('l-by').value=e.by;$('l-trip').innerHTML=logTrips(e.trip);$('l-tn').value='';tripSay();$('l-del').hidden=isNew;$('l-ph').hidden=HOSTED&&!assets;$('l-err').textContent='';chips();gps();shots();spotRows();formTreks();$('ldlg').showModal();$('ldlg').scrollTop=0;if(!low.matches)$('l-title').focus();
+  if(isNew&&!e.trip)e.trip=tripOn(e.date);e.text0=isNew?'':e.text;form={type:'log',isNew,doc:e,parks:[...e.parks],places:cl(e.places),photos:cl(e.photos),added:[],drop:[],lat:e.lat,lon:e.lon,autoTrip:isNew&&!x.trip,autoDate:isNew};
+  $('lt2').textContent=isNew?'New log entry':'Edit log entry';$('l-date').value=e.date;$('l-title').value=e.title;$('l-text').value=e.text;$('l-place').value=e.place;$('l-by').value=e.by;$('l-trip').innerHTML=logTrips(e.trip);$('l-tn').value='';tripSay();$('l-del').hidden=isNew;$('l-ph').hidden=HOSTED&&!assets;$('l-err').textContent='';chips();gps();shots();spotRows();formTreks();$('ldlg').showModal();$('ldlg').scrollTop=0;$('l-more').open=false;moreSay();if(!low.matches)$('l-text').focus();
 }
 const who=()=>user?.displayName?.split(' ')[0]||gget('parks27me')||'',gps=()=>{$('l-gps').textContent=form.lat!==null?'Clear the map pin':'Use where I am now';$('l-pin').textContent=form.lat!==null?`Pinned at ${form.lat.toFixed(3)}, ${form.lon.toFixed(3)}`:''};
 function shots(){$('l-shots').innerHTML=form.photos.map((p,i)=>`<div class="sh1"><span class="ph"><img data-img="thumbs/${p.id}" alt=""></span><input data-cap="${i}" maxlength="200" value="${E(p.cap)}" placeholder="Caption" aria-label="Caption for photo ${i+1}"><button class="bx" type="button" data-unshot="${i}" aria-label="Remove photo ${i+1}">×</button></div>`).join('');hydrate()}
@@ -285,15 +285,16 @@ async function addShots(files){
     try{const x=await exif(f),id=await stash(f);
       if(form!==F0){dropImg(id);return}
       got.push({n,id,cap:''});form.photos=[...form.photos.filter(p=>!got.some(q=>q.id===p.id)),...got.sort((a,b)=>a.n-b.n).map(({id})=>({id,cap:F0.photos.find(p=>p.id===id)?.cap||''}))];form.added.push(id);
-      if(x.date&&form.autoDate&&x.date<=today()){form.autoDate=false;$('l-date').value=x.date;if(form.autoTrip)$('l-trip').innerHTML=logTrips(tripOn(x.date))}
+      if(x.date)PD.set(id,x.date);if(x.date&&form.autoDate&&x.date<=today()){form.autoDate=false;$('l-date').value=x.date;if(form.autoTrip)$('l-trip').innerHTML=logTrips(tripOn(x.date))}
       if(x.lat!==undefined){if(form.lat===null){form.lat=x.lat;form.lon=x.lon;gps()}whereIs(x.lat,x.lon).then(w=>{if(form!==F0)return;if(w.park&&!form.parks.includes(w.park)){form.parks.push(w.park);chips()}for(const p of [w.also,w.place])if(p&&p.c!=='town')addSpot(p);if(!w.park&&!w.also&&w.place?.c==='town'&&!form.places.length)addSpot(w.place)})}
       shots()}catch(e){bad++;full||=e?.message==='store'}i++;say()});
   if(form===F0)$('l-busy').textContent=full?'This device is out of space for photos. Free some up and try again.':bad?`${bad===1?'One photo':bad+' photos'} could not be read. Try a JPEG copy.`:'';
 }
-const readEntry=()=>({...form.doc,date:$('l-date').value,title:$('l-title').value.trim(),text:$('l-text').value.trim(),place:$('l-place').value.trim(),by:$('l-by').value.trim(),trip:$('l-trip').value,parks:form.parks,places:form.places,lat:form.lat,lon:form.lon,photos:form.photos});
+const readEntry=()=>({...form.doc,date:$('l-date').value,title:$('l-title').value.trim(),text:$('l-text').value.trim().normalize('NFC'),place:$('l-place').value.trim(),by:$('l-by').value.trim(),trip:$('l-trip').value,parks:form.parks,places:form.places,lat:form.lat,lon:form.lon,photos:form.photos});
+const moreSay=()=>{const n=form.places.length+form.parks.length;$('l-sum').textContent='Places, hikes and details'+(n?` (${n} added)`:'')};
 async function saveEntry(){
   const v=readEntry(),tn=$('l-tn').value.trim(),bad=(m,k)=>{$('l-err').textContent=m;$(k).focus()};if(!v.trip){bad('Choose the trip this belongs to.','l-trip');return}if(v.trip==='+'&&!tn){bad('Give the new trip a name.','l-tn');return}
-  if(!okDate(v.date)){$('l-err').textContent='Choose a date.';$('l-date').focus();return}if(!v.title&&!v.text&&!v.photos.length&&!v.parks.length&&!v.place&&!v.places.length){$('l-err').textContent='Add a park, some words or a photo first.';return}
+  if(!okDate(v.date)){$('l-err').textContent='Choose a date.';$('l-date').focus();return}if(!v.title&&!v.text&&!v.photos.length&&!v.parks.length&&!v.place&&!v.places.length){$('l-err').textContent='Write a few words or add a photo first.';return}
   if($('l-busy').textContent.startsWith('Preparing')){$('l-err').textContent='Wait for the photos to finish.';return}
   const x=toD(v.date),T0=HUB.past[v.trip];if(v.trip!=='+'){const t=tripOf(v.trip),off=t?Math.max(t.a-x,x-t.b):0;if(off>3||off>0&&!T0){bad(`That date is ${pl(off,'day')} outside this trip, which runs ${dates(t.a,t.b)}. Change the date, or the trip's dates.`,'l-date');return}
     if(off>0){hubSet('past',T0.id,{...T0,start:v.date<T0.start?v.date:T0.start,end:v.date>T0.end?v.date:T0.end})}}
@@ -301,7 +302,8 @@ async function saveEntry(){
   gset('parks27me',v.by);const f=form;form=null;$('ldlg').close();try{localStorage.removeItem(DR)}catch{}
   const keep=new Set(v.photos.map(p=>p.id));for(const id of [...f.added,...f.drop])if(!keep.has(id))dropImg(id);
   await keepImgs(f.added.filter(id=>keep.has(id)));
-  await hubSet('log',v.id,v);toast(f.isNew?`Added to ${tripName(v.trip)}.`:'Entry updated.');if(f.isNew)openTrip(v.trip,v.id);
+  const fresh=v.text&&v.text!==f.doc.text0;if(fresh)v.todo=1;delete v.text0;await hubSet('log',v.id,v);toast(f.isNew?`Added to ${tripName(v.trip)}.`:'Entry updated.');if(f.isNew)openTrip(v.trip,v.id);
+  if(fresh){if(navigator.onLine||HOSTED)readEntryNow(v.id,'save');else toast('Saved. When you have a signal, open the trip to check the places in it.')}
 }
 function dropForm(){if(!form)return;const f=form;form=null;f.dead=true;for(const id of f.added||[])dropImg(id);if(f.type==='log'&&f.isNew)try{localStorage.removeItem(DR)}catch{}}
 function openPast(t,parks=[]){const isNew=!t;t=t||{id:'t'+uid()+uid(),name:'',start:'',end:'',parks,url:'',note:''};form={type:'past',isNew,doc:t,parks:[...t.parks]};$('tt2').textContent=isNew?'Save a past trip':'Edit past trip';for(const k of ['name','start','end','url','note','mi'])$('t-'+k).value=t[k]||'';$('t-del').hidden=isNew;$('t-err').textContent='';chips();$('tdlg').showModal()}
@@ -344,11 +346,12 @@ function hubChange(x){
   if(i==='l-add'||i==='t-add'){if(v){form.parks.push(v);chips()}return true}
   if(i==='l-date'){form.autoDate=false;if(form.autoTrip&&okDate(v))$('l-trip').innerHTML=logTrips(tripOn(v));tripSay();return true}
   if(i==='l-trip'){form.autoTrip=false;if(form.isNew&&form.autoDate&&tripOf(v))$('l-date').value=nextDay(v);tripSay();formTreks();return true}if(D.orph){if(v&&v!=='+'){const e=HUB.log[D.orph],t=tripOf(v),x=toD(e.date);hubSet('log',e.id,{...e,trip:v});toast(`Moved to ${t.name}.`)}else if(v)openEntry(HUB.log[D.orph]);return true}if(i==='s-kind'){stayForm();return true}
+  if(i==='set-rk'){const k=v.trim();if(k&&!/^[\w-]{20,80}$/.test(k)){toast('That doesn\'t look like a reCAPTCHA site key.');return true}SET.rk=k;if(k)SET.gem=true;save('settings');render();return true}if(i==='set-gem'){SET.gem=x.checked;save('settings');return true}
   if(i==='npskey'){const k=v.trim();if(k&&!/^[\w-]{10,80}$/.test(k)){toast('That doesn\'t look like a Park Service key.');return true}SET.nps=k;save('settings');render();if(k){toast('Key saved. Checking for alerts.');alerts(true)}return true}
   return /^[ltsh]-/.test(i)||D.cap!==undefined;
 }
 function hubInit(){
-  picInit();placeInit();spotInit();trekInit();mapInit('pmap');
+  picInit();placeInit();spotInit();trekInit();journalInit();mapInit('pmap');
   const pm=$('progress');pm.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;if(e.target.closest('#hpop')){clearTimeout(hopT);return}const t=e.target.closest('#pmap [data-info]');clearTimeout(hopT);if(t)hopT=setTimeout(()=>hoverOpen(t),hopK?90:140);else if(hopK)hopT=setTimeout(hidePop,320)});
   pm.addEventListener('pointerleave',()=>{clearTimeout(hopT);if(hopK)hopT=setTimeout(hidePop,320)});document.addEventListener('click',e=>{if(hopK&&!e.target.closest('#hpop,#pmap [data-info]'))hidePop()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&hopK){const k=hopK;hidePop();document.querySelector(`#pmap .dot[data-info="${k}"]`)?.focus()}});
   $('pq').addEventListener('input',()=>{parks()});

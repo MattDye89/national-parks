@@ -28,7 +28,7 @@ function bedOf(D,p=plan()){
 }
 const between=(a,b,f)=>({lat:a.lat+(b.lat-a.lat)*f,lon:a.lon+(b.lon-a.lon)*f}),lastPt=D=>D.r.l.p0,homeTo=D=>D.c.back.end,flyDay=D=>D.r.l.air&&(D.kind==='drive'||D.kind==='stop'&&D.w===0&&!D.r.t);
 // The place a day ends: your bed, the last pinned stop on a drive day, or the park
-function dayEnd(D){const b=bedOf(D);if(b?.lat!=null)return {...b,n:b.n};if(D.kind==='drive'&&D.r.l.air)return {n:D.r.l.p0.n,lat:D.r.l.p0.lat,lon:D.r.l.p0.lon};if(D.kind==='stop')return {n:D.r.s.n,lat:D.r.s.lat,lon:D.r.s.lon};const L=dayItems(D).filter(x=>x.lat!=null);if(L.length)return L.at(-1);
+function dayEnd(D,bare){const b=bare?null:bedOf(D);if(b?.lat!=null)return {...b,n:b.n};if(D.kind==='drive'&&D.r.l.air)return {n:D.r.l.p0.n,lat:D.r.l.p0.lat,lon:D.r.l.p0.lon};if(D.kind==='stop')return {n:D.r.s.n,lat:D.r.s.lat,lon:D.r.s.lon};const L=dayItems(D).filter(x=>x.lat!=null&&!(bare&&bed(x)));if(L.length)return L.at(-1);
   const A=D.kind==='home'?D.r.s:lastPt(D),B=D.kind==='home'?homeTo(D):D.r.s,n=D.kind==='home'?D.c.ret:D.r.t+1,k=D.kind==='home'?D.w:D.r.t+D.w+1;return {n:'On the road',...between(A,B,k/n),mid:true}}
 const dayFrom=D=>{if(D.kind==='stop'&&D.w===0&&D.r.l.air)return {n:D.r.l.p0.n,lat:D.r.l.p0.lat,lon:D.r.l.p0.lon};if(D.prev&&D.prev.ti===D.ti)return dayEnd(D.prev);const s=startPt(D.t);return {n:s.n,lat:s.lat,lon:s.lon}};
 const ltime=(a,b,D,road)=>{if(!a||!b||a.lat==null||b.lat==null)return .15;const m=crow(a,b);if(road){const A=D.kind==='home'?D.r.s:lastPt(D),B=D.kind==='home'?homeTo(D):D.r.s,L=D.kind==='home'?D.c.back:D.r.l;return Math.min(1.3,m/Math.max(1,crow(A,B)))*(L.hr-(L.h0||0))*(1+SET.brk/120)}return m<.1?0:m*1.25/(m<25?32:50)+.05};
@@ -98,7 +98,7 @@ function daysView(){
     const n=dayItems(x).filter(y=>!bed(y)).length,b=bedOf(x,p);g+=`<button class="dd${x.id===dk?' on':''}" data-dk="${x.id}"${x.id===dk?' aria-current="true"':''}><b>${dow(x.d)} ${md(x.d)}</b><span>${x.kind==='stop'?'':x.kind==='home'?(x.c.back.air?'Fly home':'Drive home'):x.r.l.air?'Fly':'Drive'}${x.kind==='stop'?(n?pl(n,'plan'):'Open'):n?', '+pl(n,'stop'):''}</span>${b?'':'<i title="Nowhere to stay yet" aria-label="Nowhere to stay yet"></i>'}</button>`}
   $('v-days').innerHTML=`<div class="dgap">${G.e.length?`<button class="b sm" data-dk="${(G.e.find(x=>x.d>D.d)||G.e[0]).id}">${pl(G.e.length,'open day')}, go to the next</button><button class="b sm" id="draftall">Draft every open day</button>`:'<span class="tg">Every park day has a plan</span>'}${G.b.length?`<button class="b sm" data-dk="${(G.b.find(x=>x.d>D.d)||G.b[0]).id}">${pl(G.b.length,'night')} with nowhere to stay</button>`:'<span class="tg">Every night has a bed</span>'}${G.it.length?`<a class="b sm" href="#bookings">${pl(G.it.length,'ticket or permit').replace('permits','permits').replace('ticket or permits','tickets or permits')} to book</a>`:''}</div><div class="dbd"><div id="dlist" aria-label="Days">${g}</div></div><div id="dday">${dayEditor(D,p,A)}</div></div>`;
   $('dlist').scrollTop=wasY;$('dlist').scrollLeft=wasX;if(daysView.at!==dk){const b=document.querySelector('.dd.on'),l=$('dlist');l.scrollTop=b.offsetTop-l.clientHeight/2;l.scrollLeft=b.offsetLeft-l.clientWidth/2+b.offsetWidth/2;daysView.at=dk}
-  dayMaps({[D.id]:planMap(D)});loadFinds(D);
+  dayMaps({[D.id]:planMap(D)});loadFinds(D);stayMount(D);
 }
 const flightOn=(d,p=plan())=>tripStays(p).find(s=>s.kind==='Flight'&&toD(s.start)===d);
 function schedHtml(D,edit){
@@ -163,7 +163,7 @@ function guideClick(D){
   if(D.lock==='2'){const id=cur;commit(q=>{q.status='done'});openTrip(id);toast('Moved to your Trip Log.',true);return true}
   if(D.lock!==undefined){const on=D.lock==='1';commit(q=>{if(on)q.status='next';else delete q.status});toast(on?`${plan().name} is committed. See you out there.`:'Reopened. Commit it again when you\'re done.',true);return true}
   if(D.dk){openDay(D.dk);return true}if(D.today){cur=nextUp().p.id;openDay(D.today);return true}if(D.gday){$('gd-'+D.gday)?.scrollIntoView({block:'start',behavior:'smooth'});return true}if(D.guide){cur=D.guide;go('guide');return true}
-  if(D.jump){fopen='stay';drawFinds(dayNow());$('dfinds').scrollIntoView({block:'start',behavior:'smooth'});return true}if(findClick(D))return true;
+  if(D.jump){fopen='stay';drawFinds(dayNow());$('dfinds').scrollIntoView({block:'start',behavior:'smooth'});return true}if(stayClick(null,D)||findClick(D))return true;
   if(D.near){nearOpen(dayNow(),D.near);return true}
   if(D.gitem){const i=D.gitem.lastIndexOf('|');dk=D.gitem.slice(0,i);dopen=D.gitem.slice(i+1);go('days');document.querySelector('.it.open')?.scrollIntoView({block:'center'});return true}
   if(D.idea!==undefined){const d=dayNow(),x=parkIdeas(d.r.s)[+D.idea];if(x)addDay(d,x.n,{c:x.c,...(x.mi?{mi:x.mi}:{})});return true}

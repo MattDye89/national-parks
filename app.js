@@ -110,7 +110,6 @@ function header(){
   tabUI();$('share').hidden=HOSTED;$('ics').hidden=HOSTED&&!dl;
 }
 /* ---------- step 1: choose parks ---------- */
-const pkf={q:'',reg:'',hide:true};
 // Every trip is about the parks, so one without any gets a suggestion
 const goalNote=t=>{if(!t.stops.length||t.stops.some(s=>PARKS[s.id]))return '';const k=openParks().map(k=>[Math.min(...t.stops.map(s=>crow(s,PARKS[k]))),k]).sort((a,b)=>a[0]-b[0])[0];return `<p class="goal">No national park on this trip yet.${k?` The closest one you haven't seen is ${E(PARKS[k[1]].n)}, about ${N(Math.round(k[0]))} miles away. <button class="b sm" data-ptog="${k[1]}">Add it</button>`:''}</p>`};
 const money=v=>v===0?'costs about the same':`costs about $${N(Math.abs(v))} ${v>0?'more':'less'}`,saves=v=>[v.days>0?`saves ${pl(v.days,'day')}`:'',v.hr>0?`means ${N(v.hr)} fewer hours driving`:'',money(v.cost)].filter(Boolean).join(', '),apN=a=>E(a.n.replace(' airport',''));
@@ -122,15 +121,9 @@ function airCards(t){
   return `${c.strand?`<p class="goal">Your own car would be left at ${E(c.strand)}. Fly from home at the start, or drive this part.</p>`:''}${L.length?`<details class="advs" open><summary><h3>Worth flying (${L.length})</h3></summary>${L.slice(0,6).join('')}<p class="m">Times and costs are rough estimates from your settings, not live fares.</p></details>`:''}`;
 }
 function setAir(k){commit(p=>{const t=p.trips[0],a0=calc(t).rows[0].a;if(k==='ends'){t.stops[0].fly=true;t.fb=true}else if(k==='back')t.fb=true;else if(k==='dback')delete t.fb;else if(k[0]==='d')delete t.stops[+k.slice(1)].fly;else t.stops[+k].fly=true;t.start=iso(toD(t.start)+a0-calc(t).rows[0].a)});toast('Updated. Your first park keeps its date.',true)}
-// The park picker
-function pickDraw(){
-  const t=plan().trips[0],on=new Map(t.stops.map(s=>[s.id,s])),pl0=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036fʻ]/g,''),q=pl0(pkf.q),y=$('pkl')?.scrollTop||0;
-  const all=Object.values(PARKS).filter(k=>q?pl0(k.n+' '+k.st).includes(q):(!pkf.hide||!isSeen(k.id)||on.has(k.id))&&(!pkf.reg||REG[k.id]===pkf.reg)).sort((a,b)=>a.n.localeCompare(b.n));
-  $('pick').innerHTML=`<div class="phead"><h2>Which parks do you want to visit?</h2><label class="ck"><input type="checkbox" id="pk-h"${pkf.hide?' checked':''}>Hide parks we've seen</label></div><div class="pkb"><input id="pk-q" type="search" autocomplete="off" placeholder="Find a park" aria-label="Find a park" value="${E(pkf.q)}"><select id="pk-r" aria-label="Region"><option value="">Every region</option>${REGIONS.map(r=>`<option${r===pkf.reg?' selected':''}>${r}</option>`).join('')}</select></div><div id="pkl">${all.map(k=>{const s=on.get(k.id);return `<button class="pkt${s?' on':''}" data-ptog="${k.id}" aria-pressed="${!!s}">${ART(k.id)}<span><b>${E(k.n)}</b><span>${E(k.st)}</span><span>${s?pl(s.d,'day'):recSay(k.id)}${isSeen(k.id)?', visited':''}</span></span><i aria-hidden="true">${s?'✓':'+'}</i></button>`}).join('')||'<p class="m">No parks match.</p>'}</div>`;$('pkl').scrollTop=y;
-}
 function planView(){
   const p=plan(),t=p.trips[0],c=calc(t),st=stats(p),n=t.stops.length,np=new Set(t.stops.map(s=>s.id).filter(k=>PARKS[k])).size;
-  $('figs').innerHTML=[[np,np===1?'park':'parks'],[n?c.days:0,'days'],[N(n?c.mi:0),'miles'],[N(n?c.hr:0),'hours driving'],...(c.flights&&n?[[c.flights,c.flights===1?'flight':'flights']]:[]),[n?'$'+N(Math.round(st.cost/50)*50):'$0','rough cost']].map(a=>`<div><b>${a[0]}</b><span>${a[1]}</span></div>`).join('');pickDraw();
+  $('figs').innerHTML=[[np,np===1?'park':'parks'],[n?c.days:0,'days'],[N(n?c.mi:0),'miles'],[N(n?c.hr:0),'hours driving'],...(c.flights&&n?[[c.flights,c.flights===1?'flight':'flights']]:[]),[n?'$'+N(Math.round(st.cost/50)*50):'$0','rough cost']].map(a=>`<div><b>${a[0]}</b><span>${a[1]}</span></div>`).join('');
   $('mtools').hidden=!!ord||picking||!n;$('ordb').hidden=$('short').hidden=n<3;$('zleg').hidden=!n;$('bar').hidden=!ord&&!picking;$('bargo').hidden=!ord;$('map').classList.toggle('pick',picking);
   if(ord){$('bart').textContent=ord.length<n?`Click stops in the order you want. ${ord.length} of ${n} picked. Any you skip go last.`:'All stops picked.';$('bargo').disabled=!ord.length}else if(picking)$('bart').textContent='Click the map where the stop should go.';
   const slack=t.stops.some((s,i)=>c.rows[i].t>c.rows[i].least)||c.ret>c.retLeast,hopRow=(l,k,a,b,d,x='')=>l.air?`<b>Fly ${l.A.code} to ${l.B.code}</b>, about ${dtxt(l.air)} door to door${l.mi>4?`, plus ${N(l.mi)} miles by car`:''}. <a href="${fares(l,d)}" target="_blank" rel="noopener">Check fares</a>${l.must?'':` <button class="lk" data-air="${k==='back'?'dback':'d'+k}">Drive instead</button>`}`:`${N(l.mi)} miles, ${l.hr} hrs${x} <a href="${maps(a,b)}" target="_blank" rel="noopener">Directions</a>${l.hr>=5?` <button class="lk" data-air="${k}">Fly instead</button>`:''}`;
@@ -138,7 +131,7 @@ function planView(){
   ${n?`<ol class="dl" data-list="0">${c.rows.map(r=>{const s=r.s,ck=checks(r).filter(x=>x.l&&x.m.length&&!/season|closed or severe/.test(x.m)),hot=r.streak>SET.run,q=season(r),a=t.stops[r.i-1]||startPt(t),rc=REC[s.id];
     return `<li class="dr${hot?' hot':''}${r.l.air?' air':''}">${hopRow(r.l,String(r.i),a,s,r.a-r.t,r.t&&!r.l.air?`, ${pl(r.t,'day')} on the road first`:'')}${hot?` ${r.streak} long driving days in a row.`:''}</li><li class="st${sel===s.k?' on':''}" data-k="${s.k}"><button class="grip" id="g-${s.k}" aria-label="Move ${E(s.n)}. Use the arrow keys."></button><span class="th">${ART(PARKS[s.id]?s.id:s.c||s.id)}<b style="background:${col(0)};color:${nc(0)}">${r.i+1}</b></span><button class="nm" data-sel="${s.k}"><b>${E(s.n)}</b><span>${dow(r.a)}, ${span(r.a,r.b)}</span></button><span class="step"><button class="b" id="m-${s.k}" data-d="-1" data-k2="${s.k}" aria-label="One day less at ${E(s.n)}"${s.d<2?' disabled':''}>−</button><output aria-label="days">${s.d}d</output><button class="b" id="p-${s.k}" data-d="1" data-k2="${s.k}" aria-label="One day more at ${E(s.n)}">+</button></span><span class="tags">${rc?`<span class="tg n">Guides suggest ${recSay(s.id)}</span>${s.d<rc.lo||s.d>rc.hi?`<button class="lk" data-rec="${s.k}">Use ${rc.d}</button>`:''}`:''}${seasonTag(q)}${ck.some(x=>x.l===2)?'<span class="tg x">Date problem</span>':''}<button class="rm" id="x-${s.k}" data-rm="${s.k}" aria-label="Remove ${E(s.n)}">Remove</button></span></li>`}).join('')}</ol>
   <p class="dr${c.back.air?' air':''}">${hopRow(c.back,'back',t.stops.at(-1),endPt(t),c.end)}</p><p class="hm"><b>${E(endPt(t).n)}</b>, ${c.ret?'back '+dow(c.end)+' '+md(c.end):'the same day as the last stop'}</p>
-  ${goalNote(t)}<p class="row" style="padding-top:12px"><a class="b go" href="#days">Next: plan each day</a><button class="b" id="addb">Add a town or other stop</button></p><details class="srcs"><summary>Where the suggested days come from</summary><p class="m">The middle of what six guides recommend, most by people who've been to nearly every park: ${STAYSRC.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(', ')}. Miles and hours are estimates.</p></details>`:'<p style="padding:16px 4px">Press a park above, or on the map, to begin.</p>'}`;
+  ${goalNote(t)}<p class="row" style="padding-top:12px"><a class="b go" href="#days">Next: plan each day</a><button class="b" id="addb">Find a park or town by name</button></p><details class="srcs"><summary>Where the suggested days come from</summary><p class="m">The middle of what six guides recommend, most by people who've been to nearly every park: ${STAYSRC.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(', ')}. Miles and hours are estimates.</p></details>`:'<p style="padding:16px 4px">Press any park on the map to add it. Zoom in where they crowd together.</p><p><button class="b" id="addb">Find a park or town by name</button></p>'}`;
 }
 // What there is to know about a park. r is the visit, when it is on the open trip.
 function about(id,r){
@@ -213,7 +206,7 @@ const SK=Object.fromEntries(SETS.flatMap(g=>g[2]).map(x=>[x[0],x]));
 const okSet=(k,v)=>{const x=SK[k];v=+v;return x&&v===v&&(Array.isArray(x[3])?x[3].some(c=>c[0]===v):v>=x[3]&&v<=x[4])};
 function settings(){
   $('setg').innerHTML=SETS.map(([t,d,l])=>`<section><h3>${t}</h3><p class="m">${d}</p><div class="sg">${l.map(([k,n,h,a,b,st])=>`<label>${n}${Array.isArray(a)?pick1('set-'+k,SET[k],a):`<input id="set-${k}" type="number" inputmode="decimal" min="${a}" max="${b}" step="${st}" value="${SET[k]}">`}${h?`<span>${h}</span>`:''}</label>`).join('')}</div></section>`).join('');
-  if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';phoneSet();$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':[CLOUD?user?SET.nps?'Saved to your shared account. It works in every browser where either of you signs in.':'':'Sign in first, so the key saves to your shared account and works in every browser.':'',alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'')].filter(Boolean).join(' ');$('hostb').hidden=!HOSTED;
+  if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';if(document.activeElement!==$('set-rk'))$('set-rk').value=SET.rk||'';$('set-gem').checked=!!SET.gem;$('aihost').textContent=HOSTED?'mattdye89.github.io':location.hostname;$('aisec').hidden=HOSTED;phoneSet();$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':[CLOUD?user?SET.nps?'Saved to your shared account. It works in every browser where either of you signs in.':'':'Sign in first, so the key saves to your shared account and works in every browser.':'',alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'')].filter(Boolean).join(' ');$('hostb').hidden=!HOSTED;
   $('setsum').innerHTML=`<p><b>About ${Math.round(cap()*4)/4} hours of driving fit in a day</b>, between ${clock(SET.go)} and ${SET.arr===24?'midnight':clock(SET.arr)} with breaks.</p>${plans().map(p=>{const s=stats(p);return `<p>${E(p.name)}: ${pl(s.days,'day')}, ${pl(s.wk,'weekday')}, ${N(s.hr)} hours driving, about $${N(Math.round(s.cost/100)*100)}</p>`}).join('')}`;
 }
 const VIEWS={home,parks,trips,trip:tripView,plans:plansView,days:daysView,guide:guideView,photos:photosView,settings,plan:()=>{planView();parkView()},bookings};
@@ -263,7 +256,7 @@ async function flush(){
     pushing.delete(id)}
   busy=false;mirror();sync(bad?'Saved here. Will share when connected':'All changes saved');if(bad&&dirty.size)saveT=setTimeout(flush,8000);
 }
-const loadSet=v=>{const was=SET.toll+','+SET.hwy;for(const k in DEF)if(okSet(k,v?.[k]))SET[k]=+v[k];if(v?.fly===2)SET.fly=1;if(typeof v?.nps==='string')SET.nps=v.nps.replace(/[^\w-]/g,'').slice(0,80);if(v?.seen&&typeof v.seen==='object'){SET.seen={};for(const k in v.seen)if(PARKS[k])SET.seen[k]=!!v.seen[k]}if(SET.toll+','+SET.hwy!==was)ROADS.leg={}};
+const loadSet=v=>{const was=SET.toll+','+SET.hwy;for(const k in DEF)if(okSet(k,v?.[k]))SET[k]=+v[k];if(v?.fly===2)SET.fly=1;if(typeof v?.nps==='string')SET.nps=v.nps.replace(/[^\w-]/g,'').slice(0,80);if(typeof v?.rk==='string')SET.rk=v.rk.replace(/[^\w-]/g,'').slice(0,80);if(v&&'gem' in v)SET.gem=!!v.gem;if(v?.seen&&typeof v.seen==='object'){SET.seen={};for(const k in v.seen)if(PARKS[k])SET.seen[k]=!!v.seen[k]}if(SET.toll+','+SET.hwy!==was)ROADS.leg={}};
 // Free Draft is now part of Plan. An old draft becomes a trip once, so nothing is lost.
 function oldDraft(){try{const d=clean(JSON.parse(localStorage.getItem(LD)||'null'));localStorage.removeItem(LD);if(!d?.trips[0].stops.length)return;const c=cur,t=tr;addPlan({...d,name:'My draft'});past.pop();cur=c;tr=t;render(true);toast('Your free draft is now a trip called My draft.')}catch{}}
 function useLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){for(const [k,v] of Object.entries(d.P||{})){const c=clean(v);if(c&&key(k)===k&&c.at>(P[k]?.at||0))P[k]={...c,id:k}}loadSet(d.SET)}}catch{}if(!P[cur]||P[cur].gone)cur=first();sync(CLOUD?'Sign in to share':'Saved in this browser');render(true);if(!CLOUD||!gget('parks27cloud'))oldDraft()}
@@ -392,8 +385,8 @@ const dot=k=>{if(picking)return;if(ord){const i=ord.indexOf(k);i<0?ord.push(k):o
 const menu=o=>{$('menu').hidden=!o;$('menub').setAttribute('aria-expanded',o)};
 document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
-  const b=e.target.closest('button,[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
-  if(guideClick(D)||kitClick(b,D)||hubClick(b,D))return;
+  const b=e.target.closest('button,[data-spin],[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
+  if(journalClick(D)||guideClick(D)||kitClick(b,D)||hubClick(b,D))return;
   if(D.ptog){const k=D.ptog;if(t2().stops.some(s=>s.id===k)){commit(()=>setStops(t2(),t2().stops.filter(x=>x.id!==k)),true);toast(PARKS[k].n+' removed.',true)}else if(view!=='plan'){commit(p=>{const x=mk(PARKS[k]),q=p.trips[0];insert(q,spot(q,x),x)});toast(`${PARKS[k].n} added to ${plan().name}.`,true)}else miss(k);return}
   if(D.air){setAir(D.air);return}if(D.rec){commit(()=>{const s=find(D.rec).s;s.d=recDays(s.id)});return}
   if(D.x){askDel(D.x);return}
@@ -410,11 +403,11 @@ document.addEventListener('click',e=>{
   else if(D.r)commit(p=>{const t=p.trips[tr];t.ret=clamp(calc(t).ret+ +D.r,0,20)});
   else if(D.miss){if(!picking)miss(D.miss)}
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
-  else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id])?.();
+  else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id])?.();
 });
 const ACT={sign:()=>signIn(),undo:()=>{$('toast').hidden=true;swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
-  setreset:()=>{const was=cl(SET);SET={...DEF,seen:SET.seen,nps:SET.nps};ROADS.leg={};save('settings');render()},menub:()=>menu($('menu').hidden),addb:()=>addOpen(),pclose:()=>$('park').classList.remove('open'),short:()=>gm?gshort():shortest(),groads:()=>gopen(),gx:()=>$('gdlg').close(),gon:()=>gstart(true),goff:()=>gstop(false),gdel:()=>gstop(true),addmv:()=>addGo(false),
+  setreset:()=>{const was=cl(SET);SET={...DEF,seen:SET.seen,nps:SET.nps,...(SET.rk?{rk:SET.rk}:{}),...(SET.gem?{gem:true}:{})};ROADS.leg={};save('settings');render()},menub:()=>menu($('menu').hidden),addb:()=>addOpen(),pclose:()=>$('park').classList.remove('open'),short:()=>gm?gshort():shortest(),groads:()=>gopen(),gx:()=>$('gdlg').close(),gon:()=>gstart(true),gsave:()=>{const k=$('gkey').value.trim();if(!k){toast('Paste your Google Maps key first.');return}gset(GK,k);SP.bad='';SP.key='';$('gdlg').close();toast('Key saved on this device.');render()},goff:()=>gstop(false),gdel:()=>gstop(true),addmv:()=>addGo(false),
   ordb:()=>{ord=[];render()},barx:()=>{const a=picking;ord=null;picking=false;render();if(a)$('add').showModal()},
   bargo:()=>{const t=plan().trips[tr],o=ord;ord=null;const before=calc(t).mi;commit(()=>setStops(t,[...o.map(k=>t.stops.find(s=>s.k===k)),...t.stops.filter(s=>!o.includes(s.k))]),true);const x=calc(plan().trips[tr]).mi-before;toast(x?`New order ${x>0?'adds':'saves'} ${N(Math.abs(x))} miles.`:'Order kept.')},
   'e-rm':()=>{const n=find(sel).s.n;commit(()=>drop(find(sel).t,sel),true);toast(n+' removed.',true)},
@@ -449,7 +442,7 @@ document.addEventListener('focusout',e=>{const x=e.target;if(drawing)return;if(x
   if(DATES.test(x.id)&&x.value!==x.defaultValue){clearTimeout(dateT);const o={id:x.id,value:x.value,dataset:{}};press?wait.push(()=>changed(o)):changed(o)}});
 const goodDate=v=>/^20[23]\d-\d\d-\d\d$/.test(v);
 function changed(x){
-  if(x.id==='pcur'){curWant=null;cur=x.value;tr=0;sel=null;dk='';render(true);return}if(x.id==='pk-h'){pkf.hide=x.checked;render();return}if(x.id==='pk-r'){pkf.reg=x.value;render();return}if(x.id==='pk-q')return;if(kitChange(x)||guideChange(x)||hubChange(x))return;
+  if(x.id==='pcur'){curWant=null;cur=x.value;tr=0;sel=null;dk='';render(true);return}if(jChange(x)||stayChange(x)||kitChange(x)||guideChange(x)||hubChange(x))return;
   const i=x.id,v=x.value,D=x.dataset;
   if(i==='imp'){const f=x.files[0];if(f)f.text().then(load);x.value='';return}
   if(D.b)return commit(p=>{(p.books??={})[D.b]={ref:'',...p.books[D.b],done:x.checked}});
@@ -492,16 +485,20 @@ function addGo(move){
   commit(p=>{const t=p.trips[i];if(w){const s=w.r.s,same=w.t===t,at=t.stops.indexOf(s);k=s.k;if(best0){drop(w.t,k);insert(t,best(t,s)[0],s)}else{let q=j;if(same&&at<j)q--;drop(w.t,k);insert(t,q,s)}}else{const s={...mk(picked),d};k=s.k;insert(t,j,s)}tr=i;sel=k},true);
   toast(`${name} added. Pick another, or choose Done.`);picked=null;posList();showHits();pos();$('hits').scrollTop=y;
 }
-document.addEventListener('input',e=>{if(e.target.id!=='pk-q')return;pkf.q=e.target.value;clearTimeout(pkf.t);pkf.t=setTimeout(()=>{if(view!=='plan')return;pickDraw();const q=$('pk-q');q.focus();q.setSelectionRange(q.value.length,q.value.length)},120)});
 $('q').addEventListener('input',()=>{picked=null;showHits();pos()});
 const at=e=>{const r=$('map').getBoundingClientRect(),k=Math.max(vb[2]/r.width,vb[3]/r.height);return [vb[0]+vb[2]/2+(e.clientX-r.left-r.width/2)*k,vb[1]+vb[3]/2+(e.clientY-r.top-r.height/2)*k]};
 const drop1=g=>{const near=CITIES.map(c=>[(c.lat-g.lat)**2+((c.lon-g.lon)*.78)**2,c.n]).sort((a,b)=>a[0]-b[0])[0][1];picked={n:'Near '+near,lat:+g.lat.toFixed(3),lon:+g.lon.toFixed(3),point:true};picking=false;render();$('q').value='';showHits();pos();$('add').showModal()};
 $('map').addEventListener('click',e=>{if(picking)drop1(unproj(...at(e)))});
+// Two fingers zoom the map around the spot between them
+const pin2=new Map();let pinch=null;const mid2=()=>{const [a,b]=[...pin2.values()];return {clientX:(a[0]+b[0])/2,clientY:(a[1]+b[1])/2,d:Math.hypot(a[0]-b[0],a[1]-b[1])||1}};
+$('map').addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||picking||pin2.size>1)return;pin2.set(e.pointerId,[e.clientX,e.clientY]);if(pin2.size===2){const m=mid2();pan=null;pinch={d:m.d,q:at(m),w:vb[2]};$('pop').hidden=true}});
+addEventListener('pointermove',e=>{if(!pin2.has(e.pointerId))return;pin2.set(e.pointerId,[e.clientX,e.clientY]);if(!pinch)return;const m=mid2(),w=Math.min(fitW,Math.max(90,pinch.w*pinch.d/m.d)),k=w/vb[2];vb=[vb[0],vb[1],w,vb[3]*k];const q=at(m);vb[0]+=pinch.q[0]-q[0];vb[1]+=pinch.q[1]-q[1];$('map').setAttribute('viewBox',vb.join(' '))});
+const lift=e=>{if(!pin2.delete(e.pointerId)||!pinch)return;pinch=null;supp2=true;setTimeout(()=>supp2=false,120);drawMap()};let supp2=false;addEventListener('pointerup',lift);addEventListener('pointercancel',lift);$('map').addEventListener('click',e=>{if(supp2){e.stopPropagation();e.preventDefault()}},true);
 let pan=null;$('map').addEventListener('pointerdown',e=>{if(!picking&&!e.button&&(e.pointerType!=='touch'||vb[2]<fitW*.97))pan={q:at(e),x:e.clientX,y:e.clientY}});
 addEventListener('pointermove',e=>{if(!pan)return;if(!pan.on&&Math.hypot(e.clientX-pan.x,e.clientY-pan.y)<6)return;pan.on=true;$('tip').hidden=true;$('pop').hidden=true;const q=at(e);vb[0]-=q[0]-pan.q[0];vb[1]-=q[1]-pan.q[1];$('map').setAttribute('viewBox',vb.join(' '))});
 const panEnd=()=>{if(!pan)return;const on=pan.on;pan=null;if(on){supp=true;setTimeout(()=>supp=false,60);drawMap()}};addEventListener('pointerup',panEnd);addEventListener('pointercancel',panEnd);
 // Name card for a dot
-const tip=e=>{const d=e.target.closest?.('.dot[data-p]');if(!d||pan?.on||pop&&d.dataset.go===pop||ord||picking){$('tip').hidden=true;return}const k=d.dataset.p,f=d.dataset.go&&find(d.dataset.go),r=f&&calc(f.t).rows[f.j];$('tip').innerHTML=`${ART(k)}<span><b>${E(PARKS[k].n)}</b><br>${f?span(r.a,r.b):(isSeen(k)?'Visited before. ':'')+'Click to add'}</span>`;$('tip').hidden=false;near($('tip'),d)};
+const tip=e=>{const d=e.target.closest?.('.dot[data-p]');if(!d||pan?.on||pop&&d.dataset.go===pop||ord||picking){$('tip').hidden=true;return}const k=d.dataset.p,f=d.dataset.go&&find(d.dataset.go),r=f&&calc(f.t).rows[f.j];$('tip').innerHTML=`${ART(k)}<span><b>${E(PARKS[k].n)}</b><br>${f?span(r.a,r.b):[isSeen(k)?'Visited before.':'',REC[k]?`Guides suggest ${recSay(k)}.`:'','Click to add'].filter(Boolean).join(' ')}</span>`;$('tip').hidden=false;near($('tip'),d)};
 $('mapbox').addEventListener('pointerover',e=>{if(e.pointerType==='mouse'&&!e.target.closest('#pop'))tip(e)});$('mapbox').addEventListener('focusin',e=>{if(e.target.matches('.dot:focus-visible'))tip(e)});$('mapbox').addEventListener('pointerleave',()=>$('tip').hidden=true);$('mapbox').addEventListener('focusout',()=>$('tip').hidden=true);
 
 /* ---------- Google roads ---------- */
@@ -512,11 +509,13 @@ function gopen(){
   (tr<0?plan().trips:[plan().trips[tr]]).forEach(t=>{const l=ends(t);if(!t.stops.length)return;for(let i=0;i<l.length-1;i+=10){const s=l.slice(i,i+11);out.push(`<a class="buy" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${q(s[0])}&destination=${q(s.at(-1))}${s.length>2?'&waypoints='+s.slice(1,-1).map(q).join('%7C'):''}">${E(s[0].n)} to ${E(s.at(-1).n)}</a>`)}});
   $('glinks').innerHTML=out.join('')||'<p class="m">Add stops first.</p>';$('gset').hidden=HOSTED;$('gno').hidden=!HOSTED;$('gref').textContent=location.origin+'/*';$('gkey').value=gget(GK);$('goff').hidden=!gm;$('gdel').hidden=!gget(GK);$('gdlg').showModal();
 }
-window.gm_authFailure=()=>{gstop(false);toast('Google rejected the key. Check its restrictions, billing and enabled APIs.')};
+window.gm_authFailure=()=>{gstop(false);if(!SP.bad){SP.bad='google';SP.key='';SP.busy=false;stayDraw()}toast('Google rejected the key. Check its restrictions, billing and enabled APIs.')};
+// Loads Google's map code once, for roads or for ratings
+async function gload(k){if(!window.google?.maps?.importLibrary)await(gload.p??=new Promise((ok,no)=>{window.__gmready=ok;const s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(k)+'&v=weekly&loading=async&callback=__gmready';s.onerror=()=>no(Error('load'));document.head.append(s);setTimeout(()=>no(Error('slow')),15000)}).catch(e=>{gload.p=null;throw e}));await google.maps.importLibrary('maps')}
 async function gstart(ask){
   const k=ask?$('gkey').value.trim():gget(GK);if(!k){toast('Paste your Google Maps key first.');return}gset(GK,k);if(ask)$('gdlg').close();
   try{
-    if(!window.google?.maps?.importLibrary)await new Promise((ok,no)=>{window.__gmready=ok;const s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(k)+'&v=weekly&loading=async&callback=__gmready';s.onerror=()=>no(Error('load'));document.head.append(s);setTimeout(()=>no(Error('slow')),15000)});
+    await gload(k);
     const [a,c]=await Promise.all(['maps','routes'].map(x=>google.maps.importLibrary(x)));lib={...a,...c};
     $('gmap').hidden=false;gm=new lib.Map($('gmap'),{center:{lat:38.6,lng:-96},zoom:4,disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,isFractionalZoomEnabled:true,gestureHandling:'cooperative',backgroundColor:GC.sea,styles:GSTYLE});gmake();gzoom(0);
     gm.addListener('click',e=>{if(picking)drop1({lat:e.latLng.lat(),lon:e.latLng.lng()})});ROADS.on=true;gset(GF,'1');$('foot').textContent='Roads, miles and drive times come from Google for the trip you have open. Other trips may still use estimates until you open them. Hours leave out traffic.';render(true);

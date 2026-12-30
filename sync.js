@@ -30,7 +30,10 @@ async function firebaseConnect(cfg){
     ask:async({key,models,system,text})=>{
       const [M,C]=await Promise.all([import(u+'ai.js'),import(u+'app-check.js')]);ck??=C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(key),isTokenAutoRefreshEnabled:true});ai??=M.getAI(app,{backend:new M.GoogleAIBackend()});
       const Z=M.Schema,t=d=>Z.string(d?{description:d}:{}),schema=Z.object({properties:{title:t(),items:Z.array({items:Z.object({properties:{name:t(),quote:t(),kind:Z.enumString({enum:['park','hist','state','beach','hike','poi','tour','town','food','camp','hotel','shop']}),status:Z.enumString({enum:['visited','passed','skipped']}),near:t(),hike:Z.boolean(),miles:Z.number()}})}),starts:Z.array({items:Z.object({properties:{date:t('YYYY-MM-DD'),words:t()}})})}});
-      let err;for(const model of models)try{const g=M.getGenerativeModel(ai,{model,systemInstruction:system,generationConfig:{responseMimeType:'application/json',responseSchema:schema,maxOutputTokens:12000}},{timeout:45000});return (await g.generateContent(text)).response.text()}catch(e){err=e;if(!/404|not.?found|429|quota|overloaded|503/i.test(String(e?.message||e)))break}
+      // Each try is [model, thinking level, seconds, with a fixed answer shape]. Anything but a failed site check moves on to the next one.
+      const why=[];for(const [model,level,sec,shape] of models)try{const g=M.getGenerativeModel(ai,{model,systemInstruction:system,generationConfig:{responseMimeType:'application/json',...(shape?{responseSchema:schema}:{}),...(level?{thinkingConfig:{thinkingLevel:level}}:{})}},{timeout:sec*1000}),t=(await g.generateContent(text)).response.text(),a=t.indexOf('{'),j=JSON.parse(t.slice(a,t.lastIndexOf('}')+1));return JSON.stringify(j)}
+        catch(e){const m=String(e?.message||e).replace(/https:\/\/\S+/g,'').replace(/\s+/g,' ');why.push(model+': '+m.slice(0,240));if(/app-?check|recaptcha|\[?401/i.test(m)){const x=Error(m);x.why=why;throw x}}
+      const err=Error(why.join(' | '));err.why=why;
       throw err;
     },
     onUser:f=>U.onAuthStateChanged(auth,f),signIn:()=>U.signInWithPopup(auth,new U.GoogleAuthProvider()),signOut:()=>U.signOut(auth),

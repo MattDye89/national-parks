@@ -11,6 +11,12 @@ function unitAt(lat,lon){let best=null;for(const c in AREA){const a=AREA[c],b=bo
 const nearTown=(lat,lon)=>{const p={lat,lon};let b=null;for(const c of CITIES){if(Math.abs(c.lat-lat)>.5||Math.abs(c.lon-lon)>.7)continue;const d=crow(c,p);if(!b||d<b.d)b={d,c}}return b&&b.d<12?b.c.n.split(',')[0]:''};
 const GEO='https://photon.komoot.io/',gwait=[];let gchain=Promise.resolve();
 const geo=q=>{const p=gchain.then(async()=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(GEO+q,{signal:c.signal});if(!r.ok)throw Error(r.status);return (await r.json()).features||[]}finally{clearTimeout(t)}});gchain=p.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,350)));return p};   // one request at a time
+// Looks up a place by name. If the usual service is down, OpenStreetMap's own search answers instead, one question a second, and each answer is reused.
+const NOMI='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=en&countrycodes=us,ca,mx',ncache=new Map();let phDown=0,nchain=Promise.resolve();
+const nomi=(n,near)=>{const u=NOMI+(near?`&viewbox=${[near.lon-3,near.lat+2,near.lon+3,near.lat-2].map(v=>v.toFixed(1)).join()}`:'')+'&q='+encodeURIComponent(n);if(ncache.has(u))return Promise.resolve(ncache.get(u));
+  const p=nchain.then(async()=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);const L=(await r.json()).filter(x=>x.name).map(x=>{const a=x.address||{},town=/^(city|town|village|hamlet)$/.test(x.addresstype||'');return {geometry:{coordinates:[+x.lon,+x.lat]},properties:{name:x.name,osm_key:town?'place':x.category,osm_value:town?x.addresstype:x.type,countrycode:(a.country_code||'us').toUpperCase(),city:a.city||a.town||a.village||'',county:a.county||'',state:a.state||''}}});ncache.set(u,L);return L}finally{clearTimeout(t)}});
+  nchain=p.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,1100)));return p};
+async function named(n,near,zoom,limit){if(Date.now()>phDown)try{return await geo('api/?q='+encodeURIComponent(n)+(near?`&lat=${near.lat.toFixed(3)}&lon=${near.lon.toFixed(3)}&zoom=${zoom}`:'')+`&limit=${limit}&lang=en`)}catch{phDown=Date.now()+3e5}return nomi(n,near)}
 const at2=f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]});
 const kindOf=p=>{const k=p.osm_key,v=p.osm_value,n=p.name||'';if(/State (Park|Beach|Natural|Recreation|Historic|Wayside|Reserve|Scenic)|State Marine/i.test(n)&&!/campground/i.test(n))return 'state';if(/^National |National (Monument|Memorial|Historic|Battlefield|Military|Seashore|Lakeshore|Recreation Area)/i.test(n)||k==='historic')return 'hist';if(v==='beach'||/ Beach$/.test(n)&&k!=='place')return 'beach';if(/camp_site|caravan_site/.test(v))return 'camp';if(/^(hotel|motel|guest_house|hostel|chalet)$/.test(v))return 'hotel';if(/restaurant|cafe|fast_food|pub|bar|bakery|ice_cream|butcher/.test(v))return 'food';if(k==='shop')return 'shop';if(k==='highway'||/trailhead/.test(v)||/ Trail$/.test(n))return 'hike';if(k==='place'&&/city|town|village|hamlet/.test(v))return 'town';return 'poi'};
 const wcache=new Map();
@@ -37,7 +43,7 @@ const spotName=w=>[w.place?.n,w.also?.n].filter(Boolean).join(', ')||(w.near?'Ne
 // Finds a named place, closest to where you already are that day
 async function lookUp(name,near){
   if(HOSTED||!navigator.onLine)return null;
-  try{const L=await geo('api/?q='+encodeURIComponent(name)+(near?`&lat=${near.lat.toFixed(3)}&lon=${near.lon.toFixed(3)}&zoom=10`:'')+'&limit=8&lang=en'),w=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g,'').split(' ').filter(x=>x.length>2),q=w(name);
+  try{const L=await named(name,near,10,8),w=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g,'').split(' ').filter(x=>x.length>2),q=w(name);
     const hit=L.filter(f=>f.properties.name&&(/US|CA|MX/.test(f.properties.countrycode||'US'))).map(f=>{const n=w(f.properties.name);return {f,m:q.filter(x=>n.includes(x)).length/Math.max(1,q.length),d:near?crow(near,at2(f)):0}}).filter(x=>x.m>=.5&&x.d<150).sort((a,b)=>b.m-a.m||a.d-b.d)[0];
     return hit?{...at2(hit.f),c:kindOf(hit.f.properties)}:null}catch{return null}
 }

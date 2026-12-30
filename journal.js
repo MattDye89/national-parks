@@ -78,8 +78,8 @@ async function placeAll(L,K){
 }
 // Up to four places with this name, best first. Copies of the same place are dropped.
 async function whereAll(n,hint,near,K){
-  const w=s=>plainTxt(s).replace(/[^a-z0-9 ]/g,'').split(' ').filter(x=>x.length>2&&!/^(the|and|national|park)$/.test(x)),q=w(n),bias=near?`&lat=${near.lat.toFixed(3)}&lon=${near.lon.toFixed(3)}&zoom=9`:'';let F=[];
-  try{F=await geo('api/?q='+encodeURIComponent(n)+bias+'&limit=10&lang=en');if(hint&&!F.some(f=>w(f.properties.name||'').join()===q.join()&&(!near||crow(near,at2(f))<130)))F=F.concat(await geo('api/?q='+encodeURIComponent(n+' '+hint.replace(/ national park/i,''))+bias+'&limit=8&lang=en'))}catch{}
+  const w=s=>plainTxt(s).replace(/[^a-z0-9 ]/g,'').split(' ').filter(x=>x.length>2&&!/^(the|and|national|park)$/.test(x)),q=w(n);let F=[];
+  try{F=await named(n,near,9,10);if(hint&&!F.some(f=>w(f.properties.name||'').join()===q.join()&&(!near||crow(near,at2(f))<130)))F=F.concat(await named(n+' '+hint.replace(/ national park/i,''),near,9,8))}catch{}
   const L=F.filter(f=>f.properties.name&&/US|CA|MX|VI|AS/.test(f.properties.countrycode||'US')).map(f=>{const p=f.properties,m=w(p.name),hit=q.filter(x=>m.includes(x)).length;return {...at2(f),n:str(p.name,80),c:kindOf(p),m:q.length?2*hit/(q.length+m.length):0,d:near?Math.min(...[near,...K.all].map(z=>crow(z,at2(f)))):0,where:[p.city||p.county||'',p.state||''].filter(Boolean).join(', ')}}).filter(x=>x.m>=.6&&x.d<420).sort((a,b)=>b.m-.0025*b.d-(a.m-.0025*a.d));
   const o=[];for(const x of L){if(o.some(y=>crow(x,y)<2))continue;if(o.length&&(o[0].m-x.m>.25||x.d>Math.max(40,o[0].d*3)))continue;o.push({...x,lat:+x.lat.toFixed(5),lon:+x.lon.toFixed(5)})}return o.slice(0,4);
 }

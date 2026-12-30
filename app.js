@@ -34,10 +34,10 @@ const compass=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" aria-hid
 const unproj=(X,Y)=>{const x=(X-487.5)/1300+C0[0],y=A.r0-((305-Y)/1300+C0[1]);return {lon:Math.atan2(x,y)/A.n*180/Math.PI-96,lat:Math.asin((A.c-(x*x+y*y)*A.n*A.n)/(2*A.n))*180/Math.PI}};
 let fitW=0;
 function fit(leg){
-  const W=$('map').clientWidth||900,H=$('map').clientHeight||W/1.75,q=leg&&tr>=0&&plan().trips[tr].stops.length?ends(plan().trips[tr]).map(mproj):[[0,10],[975,725]];
+  const W=$('map').clientWidth||900,H=($('map').clientHeight||W/1.75),up=+getComputedStyle($('mapbox')).getPropertyValue('--two')*54,q=leg&&tr>=0&&plan().trips[tr].stops.length?ends(plan().trips[tr]).map(mproj):[[0,10],[975,725]];
   const xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys);
-  const k=Math.max((b-a)/(W-Math.min(170,W*.3)),(d-c)/(H-125),260/W);   // leaves room for labels and the buttons along the bottom
-  if(!leg||!fitW)fitW=W*k;vb=[(a+b)/2-W*k/2,(c+d)/2-(H-45)*k/2,W*k,H*k];
+  const k=Math.max((b-a)/(W-Math.min(170,W*.3)),(d-c)/(H-125-up),260/W);   // leaves room for labels and the buttons along the bottom
+  if(!leg||!fitW)fitW=W*k;vb=[(a+b)/2-W*k/2,(c+d)/2-(H-45-up)*k/2,W*k,H*k];
 }
 // Places as many names as fit without covering dots, buttons or each other.
 function names(labs,boxes,u,vb,el){

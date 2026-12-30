@@ -118,4 +118,4 @@ Map outline: US Atlas, from US Census Bureau data. Town list: GeoNames (CC BY 4.
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-24`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-25`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

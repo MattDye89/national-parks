@@ -63,4 +63,4 @@ const pinCap=(c,n,el)=>{const e=HUB.log[el.dataset.dm],own=e?.places.some(p=>p.n
 /* ---------- everything you saw ---------- */
 const SITES=['hist','state','beach','hike','tour','poi','town'];
 function siteList(L,hk){const S=uniq(L.flatMap(e=>e.places.map(p=>({...p,e:e.id})))),have=new Set(S.map(p=>flat(p.n)));for(const h of hk)if(!have.has(flat(h.n))){const e=L.find(e=>e.date===h.date);if(e)S.push({n:h.n,c:'hike',e:e.id})}
-  const G=SITES.map(c=>[c,S.filter(p=>p.c===c)]).filter(g=>g[1].length);return G.length?`<div class="sites"><h4>Everything we saw</h4>${G.map(([c,a])=>`<p><b><i style="background:${KIND[c][2]}"></i>${KIND[c][0]}</b><span>${a.map(p=>`<button data-day="${p.e}">${E(p.n)}</button>`).join(' ')}</span></p>`).join('')}</div>`:''}
+  const G=SITES.map(c=>[c,S.filter(p=>p.c===c)]).filter(g=>g[1].length);return G.length?`<div class="sites"><h4>Other Sights</h4>${G.map(([c,a])=>`<p><b><i style="background:${KIND[c][2]}"></i>${KIND[c][0]}</b><span>${a.map(p=>`<button data-day="${p.e}">${E(p.n)}</button>`).join(' ')}</span></p>`).join('')}</div>`:''}

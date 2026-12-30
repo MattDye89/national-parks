@@ -256,3 +256,25 @@ html{-webkit-text-size-adjust:100%}button,a,select,summary,label,.dot{touch-acti
 /* fixing a place */
 #xdlg{width:min(720px,100vw)}#fx-out{list-style:none;padding:0;margin:0;display:grid;gap:6px;max-height:230px;overflow-y:auto}.xr{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:9px 12px;color:var(--ink)}.xr.on{border-color:var(--green);background:var(--okbg)}.xr i{font-style:normal;font-weight:700;display:grid;place-items:center;width:26px;height:26px;border:2px solid #b9472f;border-radius:50%}.xr span span,.xr small{display:block;font-size:14px;color:var(--mute)}#xdlg .smp{height:300px;cursor:crosshair;margin:0}.pet{font-size:12px;fill:#1f2a24;paint-order:stroke;stroke:#fffdf6;stroke-width:3px}.dcap{pointer-events:auto}.dcap .lk{color:var(--act);margin-left:8px;font-weight:600}.cfx{border:0;background:none;color:inherit;font:inherit;padding:0 2px;min-height:32px;text-decoration:underline dotted;text-underline-offset:3px}.cl{display:grid;gap:4px}#cdlg{width:min(560px,100vw)}
 @media(max-width:900px){.setw aside{order:2}}
+/* even gaps, so nothing touches */
+#hcal{margin-top:20px}
+#soon>p:last-child{margin-top:14px}
+#last{margin-top:14px}
+.starts{margin-top:22px}
+.kb .spa.two,#v-bookings .spa.two{margin-top:12px}
+.pass p:has(.buy){display:flex;flex-wrap:wrap;gap:8px}
+.tgoal+.umw{margin-top:16px}
+.tpk{align-items:flex-start}
+.fc .m .tg,.sc .tg{display:inline-block;margin-bottom:4px}
+#toast{line-height:1.5}
+#fx-say:empty,#fx-out:empty{display:none}
+#steps select{max-width:320px}
+@media(max-width:820px){#steps select{max-width:none}.dd{width:124px}#steps li a,#steps li button{padding-inline:4px}}
+@media(max-width:640px){.spa.two input{grid-column:auto}#steps li a,#steps li button{font-size:14px;padding-inline:3px}.park .tg,.pm .tg{display:inline-block;margin:4px 0}#toast button{margin-left:0;padding:0 6px 0 0}#toast{border-radius:10px}}
+li>.lk{padding-block:3px}
+@media(min-width:821px) and (max-width:1000px){.bar2:has(#steps:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}.bar2>#sub{grid-column:1/-1}#steps:not([hidden]){display:contents}#steps ol{grid-column:1/-1;order:3;width:100%}#steps label{grid-column:1}#steps select{width:100%;max-width:none}#steps li{flex:1}#steps li a,#steps li button{width:100%;justify-content:center}}
+#v-bookings p:has(>#k-pack){margin-top:10px}
+#cars{margin-top:8px}
+@media(max-width:380px){#sub a{font-size:14px;padding-inline:6px}}
+@media(min-width:641px) and (max-width:820px),(min-width:1001px) and (max-width:1290px){#mapbox{--two:1}#mtools{bottom:64px}.goog #mtools{bottom:84px}#zoom{left:auto;right:10px}#map{min-height:430px}}
+@media(max-width:480px){.more header>div{order:3;flex:1 1 100%!important}.more header{justify-content:space-between}}

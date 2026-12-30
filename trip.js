@@ -10,8 +10,12 @@ const uniq=L=>{const s=new Set();return L.filter(p=>!s.has(p.n)&&s.add(p.n))};
 const longText=e=>!e.text?'':e.text.length>420?`<details class="rd"><summary><span class="tx clip4">${E(e.text)}</span></summary><div class="tx">${E(e.text)}</div></details>`:`<div class="tx">${E(e.text)}</div>`;
 
 /* ---------- places in the log form ---------- */
+// The day's route, drawn as you add places
+function formMap(){const el=$('l-map');clearTimeout(formMap.t);const P=form.places.filter(p=>p.lat!==null);el.hidden=!P.length;if(!P.length){el.innerHTML='';return}
+  formMap.t=setTimeout(()=>{if(!form||form.type!=='log')return;const e={id:'form',places:form.places,parks:[]},d=tripDays([e]).form;dayMap.D.form=d;el.innerHTML='<div class="dm" data-dm="form" role="group" aria-label="Map of this day"></div>';wantRoads(d.runs);drawDay(el.firstChild)},form.mapped?400:60);form.mapped=true}
 function spotRows(){
   $('l-places').innerHTML=form.places.map((p,i)=>`<span class="chip pl on mv">${i?`<button type="button" data-upspot="${i}" aria-label="Move ${E(p.n)} earlier">‹</button>`:''}<i style="background:${KIND[p.c][2]}"></i>${E(p.n)}${p.lat===null?' (no pin)':''}<button type="button" data-unspot="${i}" aria-label="Remove ${E(p.n)}">×</button></span>`).join('');
+  formMap();
   const d=okDate($('l-date').value)?toD($('l-date').value):null,have=new Set(form.places.map(p=>p.n)),q=[];
   if(d!==null)for(const p of plans()){if(p.id!==$('l-trip').value&&p.status!=='next')continue;for(const t of p.trips)for(const r of calc(t).rows)if(r.a<=d&&d<=r.b){if(!PARKS[r.s.id])q.push({n:r.s.n,c:r.s.c||'town',lat:r.s.lat,lon:r.s.lon});for(const x of Object.values(r.s.x||{}))q.push({n:x.n,c:x.c,lat:x.lat,lon:x.lon})}}
   spotRows.sug=uniq(q).filter(p=>!have.has(p.n)).slice(0,8);$('l-sug').innerHTML=spotRows.sug.length?'<span class="m">From your plan:</span> '+spotRows.sug.map((p,i)=>`<button class="chip" type="button" data-sug="${i}">+ ${E(p.n)}</button>`).join(''):'';
@@ -20,7 +24,7 @@ const addSpot=p=>{if(p&&!form.places.some(x=>x.n===p.n)){form.places.push(...spo
 async function typeSpot(){
   const n=$('l-pn').value.trim(),F0=form;if(!n)return;const pk=Object.values(PARKS).find(p=>[p.n,p.n+' National Park'].some(x=>x.toLowerCase()===n.toLowerCase()));$('l-pn').value='';
   if(pk){if(!form.parks.includes(pk.id)){form.parks.push(pk.id);chips()}toast(pk.n+' is a national park, so it went under parks.');return}
-  const last=[...form.places].reverse().find(p=>p.lat!==null)||(form.lat!==null?form:PARKS[form.parks[0]])||entries().filter(e=>e.trip&&e.trip===$('l-trip').value).flatMap(e=>e.places).find(p=>p.lat!==null),p={n,c:$('l-pk').value,lat:null,lon:null};
+  const last=[...form.places].reverse().find(p=>p.lat!==null)||(form.lat!==null?form:PARKS[form.parks[0]])||(x=>entries().filter(e=>ofTrip(e,$('l-trip').value)).sort((a,b)=>Math.abs(toD(a.date)-x)-Math.abs(toD(b.date)-x)).flatMap(e=>e.places).find(p=>p.lat!==null))(okDate($('l-date').value)?toD($('l-date').value):0),p={n,c:$('l-pk').value,lat:null,lon:null};
   form.places.push(p);spotRows();const hit=await lookUp(n,last);if(form!==F0||!hit)return;p.lat=+hit.lat.toFixed(5);p.lon=+hit.lon.toFixed(5);if(p.c==='poi')p.c=hit.c;spotRows();
 }
 
@@ -28,16 +32,16 @@ async function typeSpot(){
 let tv='';try{tv=localStorage.getItem('parks27trip')||''}catch{}
 const tripOf=id=>{if(P[id]&&!P[id].gone){const p=P[id],[a,b]=planSpan(p);return {id,name:p.name,a,b,parks:[...new Set(p.trips.flatMap(t=>t.stops.map(s=>s.id)))].filter(k=>PARKS[k]),note:'',plan:p}}const t=HUB.past[id];return t&&{id,name:t.name,a:toD(t.start),b:toD(t.end),parks:t.parks,note:t.note,url:t.url}};
 function tripView(){
-  const t=tripOf(tv);if(!t){$('v-trip').innerHTML='<p>Choose a trip on the <a href="#trips">Trips page</a>.</p>';return}
+  const t=tripOf(tv);if(!t){$('v-trip').innerHTML='<p>Choose a trip in your <a href="#trips">Trip Log</a>.</p>';return}
   const L=entries().filter(e=>ofTrip(e,tv)).sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at),pics=Object.values(HUB.pics).filter(e=>ofTrip(e,tv)),hk=treks().filter(h=>ofTrip(h,tv)).reverse(),tw=twins(tv),parks=[...new Set([...t.parks,...L.flatMap(e=>e.parks),...hk.map(h=>h.park).filter(Boolean)])],days=new Set(L.map(e=>e.date)),pl0=uniq(L.flatMap(e=>e.places)),day=d=>d-t.a+1,DD=tripDays(L),sites=siteList(L,hk),mt=milesTxt(tv);
   const route=[];L.forEach(e=>{const g=[...e.places.filter(p=>p.lat!==null)];if(!g.length)g.push(...e.parks.map(k=>PARKS[k]));g.forEach(p=>route.push(mproj(p)))});
-  $('v-trip').innerHTML=`<div class="phead"><div><p class="m">${t.plan&&t.plan.status!=='done'?'<a href="#plans">Plan a trip</a>':'<a href="#trips">Past trips</a>'}</p><h2>${E(t.name)}</h2><p>${dates(t.a,t.b)}, ${pl(t.b-t.a+1,'day')}</p></div><p class="row">${t.plan?`<button class="b" data-open="${tv}">Open route</button>`:`<button class="b" data-past="${tv}">Edit trip</button>`}<button class="b go" data-newlog="${tv}">Add log entry</button></p></div>
+  $('v-trip').innerHTML=`<div class="phead"><div><p class="m"><a href="#trips">Trip Log</a></p><h2>${E(t.name)}</h2><p>${dates(t.a,t.b)}, ${pl(t.b-t.a+1,'day')}</p></div><p class="row">${t.plan?`<button class="b" data-guide="${tv}">See the plan</button>`:`<button class="b" data-past="${tv}">Edit trip</button>`}<button class="b go" data-newlog="${tv}">Add log entry</button></p></div>
   ${tw.map(o=>`<p class="goal">${E(o.name)} covers some of the same dates, ${dates(toD(o.start),toD(o.end))}. <button class="b sm" data-join="${o.id}">Combine them here</button></p>`).join('')}
   <div class="tgoal"><div class="tg2${sites?'':' one'}"><div><h3>${parks.length?pl(parks.length,'national park'):'No national parks yet'}</h3><div class="tpk">${parks.map(k=>`<button data-info="${k}">${ART(k)}<b>${E(PARKS[k].n)}</b><span>${E(PARKS[k].st)}</span></button>`).join('')}</div></div>${sites}</div>${mt?`<p class="along tot"><b data-tmi="${tv}">${mt}</b></p>`:''}${pl0.length?`<p class="along"><b>Along the way:</b> ${tally(pl0).join(', ')}.</p>`:''}${hk.length?`<p class="along" style="margin-top:6px"><b>Hikes:</b> ${hk.length}.</p>`:''}</div>
   ${route.length?`<div class="umw" id="tmapw"><svg id="tmap" class="umap" viewBox="0 0 975 730" role="group" aria-label="Map of this trip"></svg><div class="mz" id="tmapz" role="group" aria-label="Zoom the map"><button class="b" data-mz="tmap:.5" aria-label="Zoom in">+</button><button class="b" data-mz="tmap:2" aria-label="Zoom out">−</button><button class="b" data-mz="tmap:0">Whole map</button></div></div><p class="key">${Object.keys(KIND).filter(k=>pl0.some(p=>p.c===k)).map(k=>`<span><i style="background:${KIND[k][2]}"></i>${KIND[k][1]}</span>`).join('')}</p>`:''}
   ${t.note?`<p class="tx" style="margin-top:14px">${E(t.note)}</p>`:''}
   <div class="hc" style="margin-top:18px"><div class="phead"><h2>Hikes</h2><button class="b sm go" data-did="|">Add a hike</button></div>${hk.length?`<div class="trks">${hk.map(h=>trekRow(h,true)).join('')}</div>`:'<p class="m">None saved for this trip yet.</p>'}</div>
-  <div class="days">${L.map(e=>`<article class="lc" id="day-${e.id}"><header><div><p class="ld">Day ${day(toD(e.date))}, ${E(longDate(toD(e.date)))}<span id="dmi-${e.id}">${dayMiTxt(DD[e.id])}</span></p><h3>${E(e.title||'Log entry')}</h3></div><button class="b sm" data-entry="${e.id}">Edit</button></header>${e.parks.length||e.places.length?`<p class="tagl">${e.parks.map(k=>`<button class="chip np" data-info="${k}">${E(PARKS[k].n)}</button>`).join('')}${e.places.map(p=>spotChip(p,'',DD[e.id].S.find(x=>x.n===p.n)?.no)).join('')}</p>`:''}${dayMap(e,DD[e.id])}${longText(e)}${trekBlock(dayTreks(e.date))}${(ph=>ph.length?`<div class="phs">${ph.join('')}</div>`:'')([...e.photos.map((_,i)=>thumb(e,i)),...pics.filter(x=>x.date===e.date).map(x=>thumb(x,0))])}</article>`).join('')+(x=>x.length?`<article class="lc"><h3>More photos from this trip</h3><div class="phs">${x.map(p=>thumb(p,0)).join('')}</div></article>`:'')(pics.filter(p=>!days.has(p.date)))||'<div class="empty"><h3>No log entries yet</h3><p>Entries tagged with this trip show up here, one day at a time.</p></div>'}</div>`;
+  <div class="days">${L.map(e=>`<article class="lc" id="day-${e.id}"><header><div><p class="ld">${(n=>n>0&&n<=t.b-t.a+1?`Day ${n}, `:'')(day(toD(e.date)))}${E(longDate(toD(e.date)))}<span id="dmi-${e.id}">${dayMiTxt(DD[e.id])}</span></p><h3>${E(e.title||'Log entry')}</h3></div><button class="b sm" data-entry="${e.id}">Edit</button></header>${e.parks.length||e.places.length?`<p class="tagl">${e.parks.map(k=>`<button class="chip np" data-info="${k}">${E(PARKS[k].n)}</button>`).join('')}${e.places.map(p=>spotChip(p,'',DD[e.id].S.find(x=>x.n===p.n)?.no)).join('')}</p>`:''}${dayMap(e,DD[e.id])}${longText(e)}${trekBlock(dayTreks(e.date))}${(ph=>ph.length?`<div class="phs">${ph.join('')}</div>`:'')([...e.photos.map((_,i)=>thumb(e,i)),...pics.filter(x=>x.date===e.date).map(x=>thumb(x,0))])}</article>`).join('')+(x=>x.length?`<article class="lc"><h3>More photos from this trip</h3><div class="phs">${x.map(p=>thumb(p,0)).join('')}</div></article>`:'')(pics.filter(p=>!days.has(p.date)))||'<div class="empty"><h3>No log entries yet</h3><p>Entries tagged with this trip show up here, one day at a time.</p></div>'}</div>`;
   if(route.length){const el=$('tmap');mapInit('tmap');
     if(tripView.fit!==tv||!MV.tmap){tripView.fit=tv;const x=route.map(p=>p[0]),y=route.map(p=>p[1]),w=Math.max(60,(Math.max(...x)-Math.min(...x))*1.35,(Math.max(...y)-Math.min(...y))*1.25*975/VH);MV.tmap=mclamp([(Math.max(...x)+Math.min(...x))/2-w/2,(Math.max(...y)+Math.min(...y))/2-w*VH/975/2,w,0])}
     const first={};L.forEach(e=>e.places.forEach(p=>first[p.n]??=e.id));
@@ -48,11 +52,13 @@ function tripView(){
 // Every place you've logged, for the maps
 const allSpots=()=>{const s=new Set(),o=[];for(const e of entries())for(const p of e.places)if(p.lat!==null&&!s.has(p.n)){s.add(p.n);o.push({...p,e})}return o};
 const spotMarks=()=>allSpots().map(p=>({lat:p.lat,lon:p.lon,n:p.n,k:p.e.id,tag:'data-day',r:3.6,sm:true,f:KIND[p.c][2],s:'var(--card)',lab:5,late:true,al:p.n+', '+KIND[p.c][1].toLowerCase()}));
-function spotClick(D){
+const openTrip=(id,e)=>{if(!tripOf(id))return;tv=id;gset('parks27trip',tv);MV.tmap=null;tripView.fit='';go('trip');if(e)$('day-'+e)?.scrollIntoView({block:'start'})};
+const homeOf=e=>tripOf(e.trip)?e.trip:taken().find(id=>ofTrip(e,id));
+function spotClick(b,D){
   if(D.unspot!==undefined){form.places.splice(+D.unspot,1);spotRows();return true}if(D.upspot){const i=+D.upspot,a=form.places;[a[i-1],a[i]]=[a[i],a[i-1]];spotRows();return true}if(D.sug!==undefined){addSpot(spotRows.sug[+D.sug]);return true}
-  if(D.spot){toLog({q:D.spot});return true}
-  if(D.trip){tv=D.trip;gset('parks27trip',tv);MV.tmap=null;tripView.fit='';go('trip');return true}
-  if(D.day){const e=HUB.log[D.day];if(!e)return true;if(view==='trip'||tripOf(e.trip)){if(view!=='trip'){tv=e.trip;gset('parks27trip',tv);go('trip')}$('day-'+e.id)?.scrollIntoView({block:'start',behavior:view==='trip'?'smooth':'auto'})}else openEntry(e);return true}
+  if(D.spot){const c=b.closest('.lc'),m0=c?.querySelector('.dm');if(m0&&!m0._w)drawDay(m0);const pin=[...(c?.querySelectorAll('[data-pin]')||[])].find(x=>x.dataset.pin===D.spot);if(pin){const m=pin.closest('.dm'),k=m.querySelector('.dcap');k.hidden=true;pinClick(pin);m.scrollIntoView({block:'center',behavior:'smooth'})}else if(view!=='trip'){const e=HUB.log[(c?.id||'').slice(3)],h=e&&homeOf(e);if(h)openTrip(h,e.id)}else toast('This place has no pin yet. Edit the day to add it again with its full name.');return true}
+  if(D.trip){openTrip(D.trip);return true}
+  if(D.day){const e=HUB.log[D.day];if(!e)return true;if(view==='trip'&&$('day-'+e.id)){$('day-'+e.id).scrollIntoView({block:'start',behavior:'smooth'});return true}const h=homeOf(e);h?openTrip(h,e.id):openEntry(e);return true}
   return false;
 }
 const TACT={'l-pa':()=>typeSpot(),hpl:()=>{gset('parks27pl',gget('parks27pl')?'':'1');home()}};

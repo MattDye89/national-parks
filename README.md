@@ -18,9 +18,8 @@ On a free GitHub plan, Pages needs a public repository, and the site itself is o
 
 - **Home** opens with how many parks you have completed and a map. Point at a park for a quick card. Below are the next trip, photos, dates to book, park alerts and the latest log entry.
 - **Parks** has all 64 parks, with your visits, notes and photos. A park counts as visited once it's in the log, a past trip or a finished plan. You can also mark one by hand.
-- **Trips** opens on your past trips. Each has its miles, everything you saw, and a map for every day. **Plan a Trip** holds ideas, committed trips and the driving planner, which covers the lower 48.
-- **Travel log** entries carry parks, a place, a date, a trip and photos, and you can search all of it.
-- **Bookings** has your reservations, and the passes and permits each trip needs.
+- **Trip Log** has a badge for every trip you've taken. Inside each one are its miles, everything you saw, its hikes and photos, and a map and story for every day. Every log entry belongs to a trip.
+- **Trip Planner** holds drafts and committed trips. Each one goes from a route, to a day-by-day plan with times, places to stay and stops along the drive, to a trip guide you can print. **Bookings** is here too. The route planner covers the lower 48.
 - **Settings** has the Park Service key, backups, the calendar file and driving limits.
 
 ## How saving works
@@ -79,6 +78,7 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `treks.js` | Hikes you've finished, and matching log entries to trips |
 | `trip.js` | Places that aren't national parks, and the page for one trip |
 | `days.js` | Each day's map and miles driven. Map images come from OpenStreetMap and roads from its routing service, router.project-osrm.org, which receives the coordinates of that day's stops |
+| `guide.js` | The day-by-day planner and the trip guide |
 | `photos.js` | The Photos page and phone uploads |
 | `places.js` | Search for hotels, campgrounds, sights and food near a stop |
 | `art.js` | A drawn scene for each park, in code |
@@ -100,4 +100,4 @@ Map outline: US Atlas, from US Census Bureau data. Town list: GeoNames (CC BY 4.
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-17`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-18`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

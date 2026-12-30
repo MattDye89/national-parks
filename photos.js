@@ -2,6 +2,11 @@
 const picDoc=id=>HUB.log[id]||HUB.pics[id],allPics=()=>[...Object.values(HUB.log),...Object.values(HUB.pics)].flatMap(e=>e.photos.map((p,i)=>({e,p,i,k:e.id+':'+i}))).sort((a,b)=>b.e.date.localeCompare(a.e.date)||b.e.at-a.e.at||a.i-b.i);
 const gf={park:'',trip:'',by:'',n:60};
 const galPics=()=>allPics().filter(({e})=>(!gf.park||(gf.park==='!'?HUB.pics[e.id]&&e.lat===null:gf.park==='-'?!e.parks.length:gf.park[0]==='@'?e.places.some(p=>p.n===gf.park.slice(1)):e.parks.includes(gf.park)))&&(!gf.trip||e.trip===gf.trip)&&(!gf.by||e.by===gf.by));
+// The width to height of each photo, learned the first time it loads and kept on this device, so rows can follow the photos' own shapes.
+// Very wide or tall ones are held to a limit and trimmed a little.
+const PSK='parks27shape';let PSH={},pshT;try{PSH=JSON.parse(localStorage.getItem(PSK)||'{}')||{}}catch{}
+const picShape=id=>+PSH[id]||1.2;
+document.addEventListener('load',e=>{const i=e.target,b=i.closest?.('#gal .gp');if(!b||!i.naturalWidth)return;const id=i.dataset.img.split('/')[1],v=+Math.max(.65,Math.min(2.1,i.naturalWidth/i.naturalHeight)).toFixed(2);if(PSH[id]===v)return;PSH[id]=v;b.style.setProperty('--r',v);clearTimeout(pshT);pshT=setTimeout(()=>{try{localStorage.setItem(PSK,JSON.stringify(PSH))}catch{}},400)},true);
 function photosView(){
   const all=allPics();if(gf.park&&!all.some(x=>gf.park==='!'?HUB.pics[x.e.id]&&x.e.lat===null:gf.park==='-'?!x.e.parks.length:gf.park[0]==='@'?x.e.places.some(p=>p.n===gf.park.slice(1)):x.e.parks.includes(gf.park)))gf.park='';if(!all.some(x=>x.e.trip===gf.trip))gf.trip='';if(!all.some(x=>x.e.by===gf.by))gf.by='';
   const L=galPics(),sel=(id,v,l,first)=>$(id).innerHTML=`<option value="">${first}</option>`+l.map(([a,b])=>`<option value="${E(a)}"${a===v?' selected':''}>${E(b)}</option>`).join('');
@@ -11,7 +16,7 @@ function photosView(){
   if(!all.length){$('geo').hidden=true;$('gal').innerHTML='<div class="empty"><h3>Start your album</h3><p>Add photos from your phone or computer and put them on a trip. The date, trip and national park fill in by themselves when the photo kept its date and location.</p></div>';return}
   let h='',m='';for(const x of L.slice(0,gf.n)){const t=F(toD(x.e.date),{month:'long',year:'numeric'});if(t!==m){h+=`${m?'</div>':''}<h3 class="sh">${t}</h3><div class="gal">`;m=t}
     const at=[x.e.place.split(', ')[0]||x.e.places[0]?.n,x.e.parks.map(k=>PARKS[k].n).join(', ')].filter(Boolean).join(', ');
-    h+=one?`<figure class="fp"><figcaption><b>${E(at||tripName(x.e.trip)||'No place yet')}</b><span>${E([at&&tripName(x.e.trip)!==at&&tripName(x.e.trip),longDate(toD(x.e.date))].filter(Boolean).join(' · '))}</span></figcaption><button class="ph" data-photo="${x.k}" aria-label="Open photo${E(x.p.cap?': '+x.p.cap:'')}"><img data-img="thumbs/${x.p.id}" data-full="photos/${x.p.id}" alt="${E(x.p.cap)}"></button>${x.p.cap?`<p>${x.e.by?`<b>${E(x.e.by)}</b> `:''}${E(x.p.cap)}</p>`:''}</figure>`:`<button class="ph gp" data-photo="${x.k}" aria-label="Open photo${E(x.p.cap?': '+x.p.cap:at?' from '+at:'')}"><img data-img="thumbs/${x.p.id}" alt="${E(x.p.cap)}"></button>`}
+    h+=one?`<figure class="fp"><figcaption><b>${E(at||tripName(x.e.trip)||'No place yet')}</b><span>${E([at&&tripName(x.e.trip)!==at&&tripName(x.e.trip),longDate(toD(x.e.date))].filter(Boolean).join(' · '))}</span></figcaption><button class="ph" data-photo="${x.k}" aria-label="Open photo${E(x.p.cap?': '+x.p.cap:'')}"><img data-img="thumbs/${x.p.id}" data-full="photos/${x.p.id}" alt="${E(x.p.cap)}"></button>${x.p.cap?`<p>${x.e.by?`<b>${E(x.e.by)}</b> `:''}${E(x.p.cap)}</p>`:''}</figure>`:`<button class="ph gp" style="--r:${picShape(x.p.id)}" data-photo="${x.k}" aria-label="Open photo${E(x.p.cap?': '+x.p.cap:at?' from '+at:'')}"><img data-img="thumbs/${x.p.id}" alt="${E(x.p.cap)}"></button>`}
   geoUI();$('gal').innerHTML=(h?h+'</div>':'<p>No photos match. Choose a different park, trip or person.</p>')+(L.length>gf.n?'<p class="gmo"><button class="b" id="gmore">Show more</button></p>':'')+binLink();hydrate();
 }
 /* adding and tagging */

@@ -342,3 +342,7 @@ mark{background:var(--jasmine);color:var(--ink);border-radius:3px;padding:0 1px}
 #gfs select{-webkit-appearance:none;appearance:none;padding-right:22px!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%231f2a24' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 2l4 4 4-4'/%3E%3C/svg%3E") right 6px center/10px no-repeat}#gfs select{background-color:var(--card);border:1px solid var(--line);padding-left:12px!important}#gfs select:hover{background-color:var(--soft)}#gfs{gap:6px}
 #gal .gp,#gal.feed .fp .ph{border-radius:8px}@media(max-width:640px){#gal .gp{border-radius:6px}#gal .gal{gap:3px;margin-inline:calc(4px - max(16px,var(--sl))) calc(4px - max(16px,var(--sr)))}#gfs select{padding-left:9px!important;padding-right:20px!important;background-position:right 5px center}}
 @media(max-width:640px){#gtop{gap:5px}#gfs{gap:5px}.gts{gap:0}.gib{width:40px}#gfs select{padding-right:17px!important;flex:1 1 0}}
+/* Photo rows: widths follow each photo's shape, and every row fills the page */
+#gal:not(.feed) .gal{--h:210px;display:flex;flex-wrap:wrap;gap:4px}#gal:not(.feed) .gal::after{content:"";flex:9999 0 0}#gal:not(.feed) .gp{width:auto;min-width:0;flex:var(--r) 1 calc(var(--r)*var(--h));aspect-ratio:var(--r)}
+@media(max-width:640px){#gal:not(.feed) .gal{--h:118px}}
+.fp .ph:has(img[src]){min-height:0}

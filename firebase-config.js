@@ -2,8 +2,8 @@
 // Firebase's config is meant to be public. Your database rules decide who can read and change the trips.
 // Don't put your Google Maps key here.
 window.FIREBASE_CONFIG={
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
+  apiKey: "AIzaSyATnC2WrMTOaUxNzRgeQga2JdleYqhCaeI",
+  authDomain: "national-park-hub.firebaseapp.com",
+  projectId: "national-park-hub",
+  appId: "1:685904780523:web:77beeffa38d2fe19b272ae"
 };

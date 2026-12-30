@@ -7,34 +7,36 @@ function fixOpen(src,i){
   const twin=e?entries().filter(o=>o.id!==e.id&&o.places.some(q=>flat(q.n)===flat(p.n)&&(q.lat===p.lat&&q.lon===p.lon||q.lat===null))):[];
   // A wrong pin can be far away, so searches start between the stops before and after this one
   const a=[...day].reverse().find(x=>x.k<i),b=day.find(x=>x.k>i),mid=a&&b?crow(a,b)<250?between(a,b,.5):a:a||b||near;
-  FX={src,i,p:{...p},day,mid:{lat:mid.lat,lon:mid.lon},moved:false,near:{lat:near.lat,lon:near.lon},pt:p.lat!==null?{lat:p.lat,lon:p.lon}:null,res:null,sel:-1,twin:twin.map(o=>o.id),busy:false,say:''};
-  $('fx-n').value=p.n;$('fx-k').innerHTML=kindOpts(p.c);$('fx-q').value=p.n;$('fx-err').textContent='';$('fx-tw').hidden=!twin.length;$('fx-twt').textContent=twin.length?`Also fix it on ${twin.length===1?longDate(toD(twin[0].date)):twin.length+' other days'}`:'';$('fx-twc').checked=true;fixDraw();$('xdlg').showModal();
-  const h=$('xmap');const d=document.createElement('div');d.id='xmap';h.replaceWith(d);PE.start(d);if(HOSTED)$('fx-say').textContent='Search works on your own site. Here you can still press the map.';
+  fixShow({src,i,p:{...p},day,mid:{lat:mid.lat,lon:mid.lon},near:{lat:near.lat,lon:near.lon},pt:p.lat!==null&&p.lat!==undefined?{lat:p.lat,lon:p.lon}:null,twin:twin.map(o=>o.id)},twin);
+}
+// A place that isn't on the trip yet: the same window, with the matches for what you typed already listed
+const pickNew=(n,{near,day,kind,put})=>fixShow({src:'new',put,p:{n,c:kind||'poi',lat:null,lon:null},day:day.map((x,k)=>({...x,k})),mid:{lat:near.lat,lon:near.lon},near:{lat:near.lat,lon:near.lon},pt:null,twin:[]},[]);
+function fixShow(F,twin){
+  FX={moved:false,res:null,sel:-1,busy:false,say:'',q:F.p.n,...F};const p=F.p,add=F.src==='new';$('xt2').textContent=add?'Add a place':'Fix this place';
+  $('fx-n').value=p.n;delete $('fx-n').dataset.own;$('fx-k').innerHTML=kindOpts(p.c);$('fx-q').value='';$('fx-err').textContent='';$('fx-tw').hidden=!twin.length;$('fx-twt').textContent=twin.length?`Also fix it on ${twin.length===1?longDate(toD(twin[0].date)):twin.length+' other days'}`:'';$('fx-twc').checked=true;fixDraw();$('xdlg').showModal();$('xdlg').scrollTop=0;
+  const h=$('xmap');const d=document.createElement('div');d.id='xmap';h.replaceWith(d);PE.start(d);if(HOSTED)$('fx-say').textContent='Search works on your own site. Here you can still press the map.';else if(p.n)fixSearch();else if(!TOUCH.matches)$('fx-q').focus();
 }
 function fixDraw(){
-  const F=FX;$('fx-say').textContent=F.busy?'Searching':F.say||(F.pt?'':'This place has no pin yet.');$('fx-go').disabled=F.busy;$('fx-save').disabled=false;
-  $('fx-out').innerHTML=F.res?.length?F.res.map((r,k)=>`<li><button type="button" class="xr${F.sel===k?' on':''}" data-xres="${k}" aria-pressed="${F.sel===k}"><i>${k+1}</i><span><b>${E(r.n)}</b><span>${E(r.a||'No street address')}</span><small>${r.near?`${r.near[0]<10?r.near[0].toFixed(1):Math.round(r.near[0])} miles from ${E(r.near[1])}`:''}</small></span></button></li>`).join(''):'';
+  const F=FX;$('fx-say').textContent=F.busy?'Searching':F.say||(F.pt||!F.p.n?'':'This place has no pin yet.');$('fx-go').disabled=F.busy;$('fx-save').textContent=F.src==='new'?F.pt?'Add this place':'Add without a location':F.pt?'Save this spot':'Save without a location';$('fx-save').classList.toggle('go',!!F.pt);const q=$('fx-q').value.trim()||F.q;$('fx-gm').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q||'places');
+  $('fx-out').innerHTML=F.res?.length?F.res.map((r,k)=>`<li><button type="button" class="xr${F.sel===k?' on':''}" data-xres="${k}" aria-pressed="${F.sel===k}"><i>${k+1}</i><span><b>${E(r.n)}</b><span>${E(r.a||'No street address')}</span><small>${E(milesFrom(r))}</small></span></button></li>`).join(''):'';
 }
 const fixAddr=p=>[[p.housenumber,p.street].filter(Boolean).join(' '),p.city||p.town||p.county||'',p.state||''].filter(Boolean).join(', ');
-async function fixSearch(){
-  const F=FX,q=$('fx-q').value.trim();if(!F||!q||F.busy)return;const ll=q.match(/^(-?\d{1,2}\.\d+)[, ]+(-?\d{1,3}\.\d+)$/);if(ll){F.res=null;F.sel=-1;fixSet({lat:+ll[1],lon:+ll[2]},true);F.say='Pin set from those coordinates.';fixDraw();return}
-  if(HOSTED||!navigator.onLine){F.say=HOSTED?'Search works on your own site. Press the map to set the spot.':'You\'re offline. Press the map to set the spot.';fixDraw();return}
-  F.busy=true;F.say='';fixDraw();const c=F.moved&&PE.center()||F.mid,out=[],put=(n,a,lat,lon,k)=>{if(!n||!Number.isFinite(lat)||out.some(o=>crow(o,{lat,lon})<.05&&(flat(o.n)===flat(n)||!o.a)))return;out.push({n:str(n,80),a,lat:+lat.toFixed(5),lon:+lon.toFixed(5),k,d:crow(c,{lat,lon}),near:F.day.map(x=>[crow(x,{lat,lon}),x.n]).sort((a,b)=>a[0]-b[0])[0]})};let bad=0;
-  try{for(const f of await named(q,c,12,12,true)){const p=f.properties;put(p.name||[p.housenumber,p.street].filter(Boolean).join(' '),fixAddr(p),at2(f).lat,at2(f).lon,p.name?kindOf(p):'')}}catch{bad++}
-  // Stores and restaurants are often clearer in the map data itself, so look for the name around here too
-  const w=q.replace(/[^\p{L}\p{N} ]/gu,' ').trim().split(/\s+/).filter(x=>x.length>2)[0];
-  if(w&&out.filter(o=>crow(o,c)<30).length<4)try{const j=await grab(OVER+'?data='+encodeURIComponent(`[out:json][timeout:20];nwr[name~"${w}",i][~"^(shop|amenity|tourism|leisure|historic|natural|place)$"~"."](around:40000,${c.lat.toFixed(4)},${c.lon.toFixed(4)});out center tags 40;`));for(const e of j.elements||[]){const g=e.tags||{};if(plainTxt(q).split(/\s+/).filter(x=>x.length>2&&plainTxt(g.name||'').includes(x)).length||0)put(g.name,[[g['addr:housenumber'],g['addr:street']].filter(Boolean).join(' '),g['addr:city']||nearTown(e.lat??e.center?.lat,e.lon??e.center?.lon)].filter(Boolean).join(', '),e.lat??e.center?.lat,e.lon??e.center?.lon,'')}}catch{bad++}
-  if(FX!==F)return;F.busy=false;const W=plainTxt(q).split(/\s+/),sc=o=>W.filter(x=>plainTxt(o.n+' '+o.a).includes(x)).length/W.length-.04*Math.max(0,plainTxt(o.n).split(/\s+/).filter(x=>!W.includes(x)).length);
-  // A pharmacy or tire center inside the store you asked for is the same stop
-  F.res=out.filter(o=>!out.some(z=>z!==o&&crow(z,o)<.35&&plainTxt(o.n).startsWith(plainTxt(z.n)+' ')&&sc(z)>=sc(o))).sort((a,b)=>sc(b)-sc(a)||a.d-b.d).slice(0,10);F.sel=-1;F.say=F.res.length?'Choose the right one, or press the exact spot on the map.':bad>1?'The map search isn\'t answering. Try again in a minute, or press the spot on the map.':'Nothing found. Add the town or street, or press the spot on the map.';fixDraw();PE.fit();PE.draw();
+async function fixSearch(area){
+  const F=FX,q=$('fx-q').value.trim()||F?.q;if(!F||!q)return;const pt=ptOf(q);
+  if(pt){F.res=null;F.sel=-1;F.no=(F.no||0)+1;F.busy=false;if(pt.n&&F.src==='new'&&!$('fx-n').dataset.own)$('fx-n').value=pt.n;fixSet(pt,true);F.say='Pin set from that link or those coordinates.';fixDraw();return}
+  if(/^https?:/i.test(q)){F.say=shortMap(q)?'That short link hides the location. Open it, then copy the coordinates or the full address from the browser and paste that here.':'There\'s no location in that link. Paste coordinates, or a full Google Maps or Apple Maps link.';fixDraw();return}
+  if(noLook()){F.say=HOSTED?'Search works on your own site. Press the map to set the spot.':'You\'re offline. Press the map to set the spot.';fixDraw();return}
+  const no=F.no=(F.no||0)+1;F.q=q;F.busy=true;F.say='';fixDraw();const c=(area||F.moved)&&PE.center()||F.mid,{L,bad}=await seek(q,c,{day:F.day,area:area?PE.bounds():null});if(FX!==F||F.no!==no)return;
+  F.busy=false;F.res=L;F.sel=-1;F.say=L.length?'Choose the right one, or press the exact spot on the map.':bad>1?'The map search isn\'t answering. Try again in a minute, or press the spot on the map.':area?`No “${q}” on this part of the map. Move the map and try again, or press the spot.`:'Nothing found. Try the town or street, move the map and search there, or press the spot.';fixDraw();if(!area)PE.fit();PE.draw();
 }
 function fixSet(pt,move){FX.pt={lat:+pt.lat.toFixed(5),lon:+pt.lon.toFixed(5)};if(move)PE.go(FX.pt);PE.draw()}
-function fixPick(k){const r=FX.res[k];FX.sel=k;if(r.k&&FX.p.c==='poi')$('fx-k').value=r.k;FX.say=`Pin moved to ${r.n}. Press the map to fine-tune it, then save.`;fixSet(r,true);fixDraw()}
+function fixPick(k){const r=FX.res[k];FX.sel=k;if(FX.src==='new'&&!$('fx-n').dataset.own)$('fx-n').value=r.n;if(r.k&&FX.p.c==='poi')$('fx-k').value=r.k;FX.say=`Pin moved to ${r.n}. Press the map to fine-tune it, then save.`;fixSet(r,true);fixDraw()}
 async function fixSave(){
   const F=FX;if(!F)return;const n=$('fx-n').value.trim();if(!n){$('fx-err').textContent='Give the place a name.';return}
   const old=F.p,mk1=(q,text)=>{const nq=q.q||(flat(n)!==flat(q.n)&&text&&findName(plainTxt(text),q.n)>=0?q.n:'');return {n:str(n,80),c:$('fx-k').value,lat:F.pt?F.pt.lat:null,lon:F.pt?F.pt.lon:null,...(nq&&flat(nq)!==flat(n)?{q:nq}:{})}};
+  if(F.src==='new'){const o={n:str(n,80),c:$('fx-k').value,lat:F.pt?F.pt.lat:null,lon:F.pt?F.pt.lon:null},put=F.put;fixClose();put(o);return}
   if(F.src==='plan'){const w=mk1({n:F.p.n},''),D=dayNow();fixClose();if(D&&D.r.s.x?.[F.p.i]){putX(D.r.s.k,F.p.i,{n:w.n,c:w.c,lat:w.lat,lon:w.lon});toast(w.n+' is in the right spot now.',true)}return}
-  if(F.src==='form'){form.places[F.i]=mk1(form.places[F.i],$('l-text').value);spotRows();fixClose();return}
+  if(F.src==='form'){form.places[F.i]=mk1(form.places[F.i],$('l-text').value);formDirty();spotRows();fixClose();return}
   const e=HUB.log[F.src],j=e?e.places.findIndex(q=>q.n===old.n):-1;if(j<0){fixClose();toast('That place is no longer on this day.');return}
   const P=[...e.places];P[j]=mk1(P[j],e.text);const all=F.twin.length&&$('fx-twc').checked?F.twin:[];fixClose();await hubSet('log',e.id,{...e,places:P});
   for(const id of all){const o=HUB.log[id];if(!o)continue;await hubSet('log',id,{...o,places:o.places.map(q=>flat(q.n)===flat(old.n)?mk1(q,o.text):q)})}
@@ -44,17 +46,17 @@ const fixClose=()=>{FX=null;$('xdlg').close()};
 function fixClick(b,D){
   if(D.fixat){const i=D.fixat.indexOf('|'),e=HUB.log[D.fixat.slice(0,i)],k=e?.places.findIndex(p=>p.n===D.fixat.slice(i+1));if(k>=0)fixOpen(e.id,k);return true}
   if(D.fixit!==undefined){const L=dayItems(dayNow()).filter(x=>!bed(x)),k=L.findIndex(x=>x.i===D.fixit);if(k>=0)fixOpen('plan',k);return true}
-  if(D.fixspot!==undefined){fixOpen('form',+D.fixspot);return true}if(D.xres!==undefined){fixPick(+D.xres);return true}if(D.emz){if(+D.emz)PE.zoom(+D.emz);else{PE.fit();PE.draw()}return true}return false;
+  if(D.fixspot!==undefined){fixOpen('form',+D.fixspot);return true}if(D.xres!==undefined){fixPick(+D.xres);return true}if(D.emz==='s'){fixSearch(true);return true}if(D.emz){if(+D.emz)PE.zoom(+D.emz);else{PE.fit();PE.draw()}return true}return false;
 }
 const FXACT={'fx-go':()=>fixSearch(),'fx-save':()=>fixSave(),'fx-cancel':()=>fixClose()};
-function fixInit(){$('fx-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fixSearch()}});$('xdlg').addEventListener('cancel',()=>FX=null)}
+let fxT;function fixInit(){$('fx-n').addEventListener('input',e=>{e.target.dataset.own='1'});$('fx-q').addEventListener('input',e=>{clearTimeout(fxT);const v=e.target.value.trim();if(ptOf(v)||v.length>3&&!/^https?:/i.test(v))fxT=setTimeout(()=>{if(FX&&$('fx-q').value.trim()===v)fixSearch()},650)});$('fx-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fixSearch()}});$('xdlg').addEventListener('cancel',()=>FX=null)}
 // The map in the window: the same sliding map as Where to stay, with one pin you can place
 const PE=Object.assign(Object.create(SM),{el:null,mode:'o',v:null,mt:0,raf:0,
-  frame:'<div class="mz"><button class="b" type="button" data-emz="1.8" aria-label="Zoom in">+</button><button class="b" type="button" data-emz=".55" aria-label="Zoom out">−</button><button class="b" type="button" data-emz="0">Fit all</button></div>',
+  frame:'<button class="b sm sph" type="button" data-emz="s">Search this area</button><div class="mz"><button class="b" type="button" data-emz="1.8" aria-label="Zoom in">+</button><button class="b" type="button" data-emz=".55" aria-label="Zoom out">−</button><button class="b" type="button" data-emz="0">Fit all</button></div>',
   start(h){this.el=h;h.className='smp o';this.osm();h.querySelector('svg').setAttribute('aria-label','Map. Press to place the pin.');requestAnimationFrame(()=>{this.fit();this.draw()})},
   center(){const b=this.bounds();return b&&{lat:(b.s+b.n)/2,lon:(b.w+b.e)/2}},
   go(p){const c=wx(p);this.v.x=c[0];this.v.y=c[1];this.v.k=Math.max(this.v.k,256*2**15)},
-  fit(){const F=FX,L=[...(F.res||[]).slice(0,6),...(F.pt?[F.pt]:[]),...(!F.res&&F.day.length?F.day.filter(d=>crow(d,F.pt||F.near)<25).slice(0,4):[])];if(!L.length)L.push(F.near);const W=this.el.clientWidth||500,H=this.el.clientHeight||300,A=L.map(wx),x=A.map(a=>a[0]),y=A.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y);this.v={x:(x0+x1)/2,y:(y0+y1)/2,k:Math.min((W-90)/Math.max(x1-x0,1e-9),(H-100)/Math.max(y1-y0,1e-9),256*2**15)}},
+  fit(){const F=FX,R=F.res||[],R1=R.filter(r=>r.d<60),L=[...(R1.length?R1:R).slice(0,6),...(F.pt?[F.pt]:[]),...(!F.res&&F.day.length?F.day.filter(d=>crow(d,F.pt||F.near)<25).slice(0,4):[])];if(!L.length)L.push(F.near);const W=this.el.clientWidth||500,H=this.el.clientHeight||300,A=L.map(wx),x=A.map(a=>a[0]),y=A.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y);this.v={x:(x0+x1)/2,y:(y0+y1)/2,k:Math.min((W-90)/Math.max(x1-x0,1e-9),(H-100)/Math.max(y1-y0,1e-9),256*2**15)}},
   moved(){},card(){},pick(e){const g=e.target.closest('[data-xpin]');if(g)fixPick(+g.dataset.xpin)},
   tap(p){FX.moved=true;FX.sel=-1;FX.say='Pin moved. Save when it\'s right.';fixSet(p);fixDraw()},
   svg(xy){const F=FX;if(!F)return '';let h=F.day.map(d=>{const [a,b]=xy(d);return `<g pointer-events="none"><circle cx="${a}" cy="${b}" r="6" fill="#8a8f86" stroke="#fffdf6" stroke-width="2"/><text x="${a+10}" y="${b+4}" class="pet">${E(d.n)}</text></g>`}).join('');

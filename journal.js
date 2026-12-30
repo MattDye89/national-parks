@@ -122,7 +122,7 @@ function reviewDraw(){
 // A small map of everything that's checked
 function jmap(){const el=$('j-map');if(!el)return;const P=JR.R.L.filter(x=>x.on&&!x.park&&x.lat!=null&&KIND[x.c]).map(x=>({n:x.n,c:x.c,lat:x.lat,lon:x.lon}));if(!P.length){el.innerHTML='';return}const d=tripDays([{id:'jr',places:P,parks:[]}]).jr;d.runs=[];dayMap.D.jr=d;el.innerHTML='<div class="dm" data-dm="jr" role="group" aria-label="Map of these places"></div>';drawDay(el.firstChild)}
 async function reviewKeep(){
-  const R=JR.R;if(!R)return;const v0=HUB.log[R.e.id];if(!v0){$('jdlg').close();return}const title=v0.title||$('j-title')?.value.trim()||'',off=R.L.filter(x=>!x.on).map(x=>flat(x.n)),segs=R.split&&R.S.length?R.S.map((s,i)=>({date:s.date,text:v0.text.slice(i?s.pos:0,R.S[i+1]?.pos).trim()})):[{date:v0.date,text:v0.text}],mv=v0.date;
+  const R=JR.R;if(!R)return;const v0=HUB.log[R.e.id];if(!v0){$('jdlg').close();return}const title=v0.title||$('j-title')?.value.trim()||'',off=R.L.filter(x=>!x.on).map(x=>flat(x.n)),segs=R.split&&R.S.length&&v0.text===R.e.text?R.S.map((s,i)=>({date:s.date,text:v0.text.slice(i?s.pos:0,R.S[i+1]?.pos).trim()})):[{date:v0.date,text:v0.text}],mv=v0.date;
   const by=segs.map((s,i)=>R.L.filter(x=>x.on&&segOf(x)===i));let nw=0,nh=0;$('jdlg').close();JR.R=null;
   for(let i=0;i<segs.length;i++){const g=segs[i],P=spots(by[i].filter(x=>!x.park&&!x.hike).map(x=>({n:x.n,c:x.c,lat:x.lat,lon:x.lon,q:x.w&&plainTxt(x.w)!==plainTxt(x.n)?x.w:''}))),pk1=by[i].filter(x=>x.park).map(x=>x.park);nw+=P.length+pk1.length;
     // New places go in beside the ones already there, in the order your words mention them

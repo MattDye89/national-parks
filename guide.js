@@ -96,7 +96,7 @@ function daysView(){
   const G=gaps(p,A),wasY=$('dlist')?.scrollTop||0,wasX=$('dlist')?.scrollLeft||0;let g='',grp='';
   for(const x of A){const h=x.kind==='home'?'Home':x.r.s.n,k=x.r.s.k+(x.kind==='home');if(k!==grp){g+=`${grp?'</div>':''}<div class="dg"><p class="dgh">${E(h)}</p>`;grp=k}
     const n=dayItems(x).filter(y=>!bed(y)).length,b=bedOf(x,p);g+=`<button class="dd${x.id===dk?' on':''}" data-dk="${x.id}"${x.id===dk?' aria-current="true"':''}><b>${dow(x.d)} ${md(x.d)}</b><span>${x.kind==='stop'?'':x.kind==='home'?(x.c.back.air?'Fly home':'Drive home'):x.r.l.air?'Fly':'Drive'}${x.kind==='stop'?(n?pl(n,'plan'):'Open'):n?', '+pl(n,'stop'):''}</span>${b?'':'<i title="Nowhere to stay yet" aria-label="Nowhere to stay yet"></i>'}</button>`}
-  $('v-days').innerHTML=`<div class="dgap">${G.e.length?`<button class="b sm" data-dk="${(G.e.find(x=>x.d>D.d)||G.e[0]).id}">${pl(G.e.length,'open day')}, go to the next</button><button class="b sm" id="draftall">Draft every open day</button>`:'<span class="tg">Every park day has a plan</span>'}${G.b.length?`<button class="b sm" data-dk="${(G.b.find(x=>x.d>D.d)||G.b[0]).id}">${pl(G.b.length,'night')} with nowhere to stay</button>`:'<span class="tg">Every night has a bed</span>'}${G.it.length?`<a class="b sm" href="#bookings">${pl(G.it.length,'ticket or permit').replace('permits','permits').replace('ticket or permits','tickets or permits')} to book</a>`:''}</div><div class="dbd"><div id="dlist" aria-label="Days">${g}</div></div><div id="dday">${dayEditor(D,p,A)}</div></div>`;
+  $('v-days').innerHTML=`<div class="dgap">${G.e.length?`<button class="b sm" data-dk="${(G.e.find(x=>x.d>D.d)||G.e[0]).id}">${pl(G.e.length,'open day')}, go to the next</button><button class="b sm" id="draftall">Draft every open day</button>`:'<span class="tg">Every park day has a plan</span>'}${G.b.length?`<button class="b sm ndot" data-dk="${(G.b.find(x=>x.d>D.d)||G.b[0]).id}"><i aria-hidden="true"></i>${pl(G.b.length,'night')} with nowhere to stay</button>`:'<span class="tg">Every night has a bed</span>'}${G.it.length?`<a class="b sm" href="#bookings">${pl(G.it.length,'ticket or permit').replace('permits','permits').replace('ticket or permits','tickets or permits')} to book</a>`:''}</div><div class="dbd"><div id="dlist" aria-label="Days">${g}</div></div><div id="dday">${dayEditor(D,p,A)}</div></div>`;
   $('dlist').scrollTop=wasY;$('dlist').scrollLeft=wasX;if(daysView.at!==dk){const b=document.querySelector('.dd.on'),l=$('dlist');l.scrollTop=b.offsetTop-l.clientHeight/2;l.scrollLeft=b.offsetLeft-l.clientWidth/2+b.offsetWidth/2;daysView.at=dk}
   dayMaps({[D.id]:planMap(D)});loadFinds(D);stayMount(D);
 }
@@ -170,7 +170,10 @@ function commitBox(p,G,bad){
   const L=leftOver(G,bad);
   return `<div class="cbox np"><div><h3>${L.length?'Almost ready':'Ready to go'}</h3>${L.length?`<ul>${L.map(([m,id])=>`<li>${id==='#'?`<a href="#bookings">${E(m)}</a>`:`<button class="lk" data-dk="${id}">${E(m)}</button>`}</li>`).join('')}</ul><p class="m">You can commit now and settle these later.</p>`:'<p>Every day has a plan and every night has a bed.</p>'}</div><button class="b go" data-lock="1">Commit this trip</button></div>`;
 }
-function guidePrint(){document.querySelectorAll('#v-guide .dm').forEach(el=>{if(!el._w){el._plain=true;el._w=el.clientWidth;plainDay(el,dayMap.D[el.dataset.dm])}});setTimeout(()=>print(),60)}
+// Maps that haven't been scrolled to yet get a simple drawing, however you print
+function printMaps(){document.querySelectorAll('main .dm').forEach(el=>{if(!el._w&&el.clientWidth&&dayMap.D[el.dataset.dm]){el._plain=true;el._w=el.clientWidth;plainDay(el,dayMap.D[el.dataset.dm])}})}
+addEventListener('beforeprint',printMaps);
+function guidePrint(){printMaps();setTimeout(()=>print(),60)}
 
 /* ---------- presses and fields ---------- */
 const openDay=id=>{dk=id;dopen='';if(view!=='days')go('days');else{render();if(low.matches)$('dday').scrollIntoView({block:'start',behavior:'smooth'})}};

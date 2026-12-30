@@ -21,7 +21,8 @@ On a free GitHub plan, Pages needs a public repository, and the site itself is o
 - **Other Sights** lists every state park, historic site, beach, trail and point of interest in your log, with a photo, location, dates and a link.
 - **Trip Log** has a badge for every trip you've taken or committed to. Inside each one are its miles, everything you saw, its hikes and photos, and a map and story for every day. Every log entry belongs to a trip. Write it like a journal, and the site picks out the places, hikes and parks for you to check.
 - **Trip Planner** holds drafts and committed trips. Each trip has three steps: choose parks, plan each day, then review the trip guide and commit it. A committed plan is locked until you reopen it. **Bookings and Details** holds destinations, a calendar, flights, cars, lodging, tickets, budget, packing and notes. All 64 parks work, with flights where there's no road.
-- **Settings** has the Park Service key, backups, the calendar file and driving limits.
+- **Search** in the top bar looks through log entries, places, hikes and photo captions. Press `/` on a keyboard.
+- **Settings** has the Park Service key, backups, the calendar file, driving limits and **Recently deleted**, which keeps deleted entries, photos, hikes, reservations and past trips for 30 days.
 
 ## How saving works
 
@@ -50,7 +51,7 @@ service cloud.firestore {
 
 Keep the real addresses in the Firebase console only. This file is public in your repository.
 
-Edits are combined stop by stop. If both people change the same detail of the same stop at the same moment, the last save wins. Changes made offline are combined when you reconnect.
+Edits are combined stop by stop. If both people edit the same log entry, the words, photos and places from both are kept. If both change the same small detail, such as a date, the last save wins. Changes made offline are combined when you reconnect.
 
 When you upload a newer copy of this site, leave out its blank `firebase-config.js` so yours stays in place.
 
@@ -118,4 +119,4 @@ Map outline: US Atlas, from US Census Bureau data. Town list: GeoNames (CC BY 4.
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-25`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-26`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

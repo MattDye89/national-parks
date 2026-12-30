@@ -24,7 +24,7 @@ function openTrek(h,x={}){
 function trekHints(){const k=$('h-park').value,n=$('h-n').value.trim(),K=HIKES[k]||[];$('h-opts').innerHTML=K.map(h=>`<option value="${E(h.n)}">`).join('');const m=K.find(h=>flat(h.n)===flat(n));if(m?.m&&hf.autoMi)$('h-mi').value=m.m;$('h-find').href=findAT(n||'hike',k);$('h-find').textContent=n?`Look up ${n} on AllTrails`:'Look it up on AllTrails'}
 function saveTrek(){
   const g=k=>$('h-'+k).value.trim(),u=g('url');if(!g('n')){$('h-err').textContent='Give the hike a name.';$('h-n').focus();return}if(u&&!ATOK(u)){$('h-err').textContent='That link should start with https://www.alltrails.com';return}
-  const v={...hf.doc,n:g('n'),park:g('park'),date:g('date'),trip:g('trip'),mi:+g('mi')||0,rate:+g('rate')||0,url:u,note:g('note'),by:g('by')},isNew=hf.isNew;gset('parks27me',v.by);hf=null;$('hdlg').close();hubSet('hikes',v.id,v);if(form?.type==='log')formTreks();toast(isNew?v.n+' added.':'Hike updated.');
+  const v={...hf.doc,n:g('n'),park:g('park'),date:g('date'),trip:g('trip'),mi:+g('mi')||0,rate:+g('rate')||0,url:u,note:g('note'),by:g('by')},isNew=hf.isNew,b0=isNew?null:hf.doc;gset('parks27me',v.by);hf=null;$('hdlg').close();hubSet('hikes',v.id,rebase('hikes',b0,v));if(form?.type==='log')formTreks();toast(isNew?v.n+' added.':'Hike updated.');
 }
 // Hikes for the day you're writing about
 function formTreks(){const d=$('l-date').value,L=okDate(d)?dayTreks(d):[];$('l-treks').innerHTML=L.map(h=>trekRow(h)).join('')}
@@ -35,7 +35,7 @@ function trekClick(D){
   if(D.join){sure('Combine these trips?',`Everything from ${HUB.past[D.join]?.name||'the other trip'} moves into this one, and the extra copy goes away. Nothing in your log is deleted.`,()=>joinTrips(tv,D.join),'Combine');return true}
   return false;
 }
-const HKACT={'h-save':()=>saveTrek(),'h-cancel':()=>{hf=null;$('hdlg').close()},'h-del':()=>sure('Delete this hike?','This removes it for both of you.',()=>{const h=hf.doc;hf=null;$('hdlg').close();hubSet('hikes',h.id,null);if(form?.type==='log')formTreks();toast('Hike deleted.')})};
+const HKACT={'h-save':()=>saveTrek(),'h-cancel':()=>{hf=null;$('hdlg').close()},'h-del':()=>sure('Delete this hike?','This removes it for both of you. '+BINT,()=>{const h=hf.doc;hf=null;$('hdlg').close();binIt('hikes',h.id,'Hike deleted.');if(form?.type==='log')formTreks()})};
 function trekInit(){$('h-n').addEventListener('input',trekHints);$('h-park').addEventListener('change',trekHints);$('h-mi').addEventListener('input',()=>hf&&(hf.autoMi=false));$('h-date').addEventListener('change',()=>{if(hf?.isNew&&okDate($('h-date').value))$('h-trip').innerHTML=tripOpts(tripOn($('h-date').value))});$('hdlg').addEventListener('cancel',()=>hf=null);$('l-date').addEventListener('change',()=>form?.type==='log'&&formTreks())}
 
 /* ---------- what belongs to a trip ---------- */

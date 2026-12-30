@@ -11,7 +11,7 @@ function photosView(){
   if(!all.length){$('geo').hidden=true;$('gal').innerHTML='<div class="empty"><h3>Start your album</h3><p>Add photos from your phone or computer and put them on a trip. The date, trip and national park fill in by themselves when the photo kept its date and location.</p></div>';return}
   let h='',m='';for(const x of L.slice(0,gf.n)){const t=F(toD(x.e.date),{month:'long',year:'numeric'});if(t!==m){h+=`${m?'</div>':''}<h3 class="sh">${t}</h3><div class="gal">`;m=t}
     h+=`<button class="ph gp" data-photo="${x.k}" aria-label="Open photo${E(x.p.cap?': '+x.p.cap:'')}"><img data-img="thumbs/${x.p.id}" alt="${E(x.p.cap)}"><span>${E([x.e.place.split(', ')[0]||x.e.places[0]?.n,x.e.parks.map(k=>PARKS[k].n).join(', ')].filter(Boolean).join(', ')||'No place yet')}</span></button>`}
-  geoUI();$('gal').innerHTML=(h?h+'</div>':'<p>No photos match. Choose a different park, trip or person.</p>')+(L.length>gf.n?'<p style="margin-top:14px"><button class="b" id="gmore">Show more</button></p>':'');hydrate();
+  geoUI();$('gal').innerHTML=(h?h+'</div>':'<p>No photos match. Choose a different park, trip or person.</p>')+(L.length>gf.n?'<p style="margin-top:14px"><button class="b" id="gmore">Show more</button></p>':'')+binLink();hydrate();
 }
 /* adding and tagging */
 const parkOpts=(v,first)=>`<option value="">${first}</option>`+Object.values(PARKS).sort((a,b)=>a.n.localeCompare(b.n)).map(p=>`<option value="${p.id}"${p.id===v?' selected':''}>${E(p.n)}</option>`).join('');
@@ -49,11 +49,11 @@ async function putPics(L,f){
 async function savePics(){
   const f=form,by=$('g-by').value.trim();if(f.items.some(p=>p.read!==false&&!okDate(p.date))){$('g-err').textContent='Give each photo a date.';return}
   form=null;$('gdlg2').close();gset('parks27me',by);f.by=by;
-  if(f.doc){const p=f.items[0];hubSet('pics',f.doc.id,{...f.doc,place:p.place,places:p.places,date:p.date,parks:[p.park,...(p.rest||[])].filter(Boolean),trip:p.trip,by,photos:[{id:p.id,cap:p.cap.trim()}]});toast('Photo updated.');return}
+  if(f.doc){const p=f.items[0];hubSet('pics',f.doc.id,rebase('pics',f.doc,{...f.doc,place:p.place,places:p.places,date:p.date,parks:[p.park,...(p.rest||[])].filter(Boolean),trip:p.trip,by,photos:[{id:p.id,cap:p.cap.trim()}]}));toast('Photo updated.');return}
   f.saved=true;const n=f.items.length;await f.reading;await putPics(f.items,f);picSay(f);if(f.left<=0){fillPlaces();toast(`${pl(n,'photo')} added.`)}
 }
 const PACT={geob:()=>{geoUI.msg='';$('geof').click()},padd:()=>{openPics();$('g-file').click()},'g-more':()=>$('g-file').click(),'g-save':()=>savePics(),'g-cancel':()=>{dropForm();$('gdlg2').close()},gmore:()=>{gf.n+=60;photosView()},
-  'g-del':()=>sure('Delete this photo?','This removes it for both of you. It can\'t be undone.',()=>{const d=form.doc;form=null;$('gdlg2').close();d.photos.forEach(p=>dropImg(p.id));hubSet('pics',d.id,null);toast('Photo deleted.')}),
+  'g-del':()=>sure('Delete this photo?','This removes it for both of you. '+BINT,()=>{const d=form.doc;form=null;$('gdlg2').close();binIt('pics',d.id,'Photo deleted.')}),
   pedit:()=>{const id=lb.split(':')[0];$('pdlg').close();HUB.pics[id]?openPics(HUB.pics[id]):openEntry(HUB.log[id])}};
 function picClick(D){if(D.gx!==undefined){const p=picOf(D.gx);p.gone=true;form.items=form.items.filter(x=>x!==p);if(p.id)dropImg(p.id);$('gr-'+p.k).remove();picBar();return true}return false}
 function picChange(x){

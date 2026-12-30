@@ -77,6 +77,8 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `ideas.js` | Trip ideas from Claude |
 | `hub.js` | Home, travel log, photos, past trips, reservations and live alerts |
 | `phone.js`, `sw.js`, `manifest.json` | The phone app: tab bar, offline copy, updates, resumed uploads |
+| `where.js`, `areas.js` | Works out where a photo was taken. Outlines come from the Park Service's public domain files |
+| `trip.js` | Places that aren't national parks, and the page for one trip |
 | `photos.js` | The Photos page and phone uploads |
 | `places.js` | Search for hotels, campgrounds, sights and food near a stop |
 | `art.js` | A drawn scene for each park, in code |
@@ -98,4 +100,4 @@ Map outline: US Atlas, from US Census Bureau data. Town list: GeoNames (CC BY 4.
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-13`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-14`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

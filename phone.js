@@ -1,10 +1,10 @@
 // Everything that makes the site behave like an app on a phone: the tab bar, updates, uploads that resume, and protected storage.
-const APPV='parks27-13';   // must match V in sw.js and the version line in index.html
+const APPV='parks27-14';   // must match V in sw.js and the version line in index.html
 const STAND=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 document.documentElement.classList.toggle('app',STAND);
 
 /* ---------- tab bar ---------- */
-const TABS={home:'home',parks:'parks',trips:'trips',ideas:'trips',plan:'trips',compare:'trips',calendar:'trips',log:'log',photos:'photos',bookings:'more',settings:'more'};
+const TABS={home:'home',parks:'parks',trips:'trips',trip:'trips',ideas:'trips',plan:'trips',compare:'trips',calendar:'trips',log:'log',photos:'photos',bookings:'more',settings:'more'};
 function tabUI(){for(const b of $('tabbar').querySelectorAll('[data-tab]'))b.dataset.tab===TABS[view]?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');$('msign').hidden=!CLOUD;$('msign').textContent=user?'Sign out':'Sign in with Google'}
 const moreMenu=o=>{$('moremenu').hidden=!o;$('moreb').setAttribute('aria-expanded',o)};
 
@@ -31,7 +31,7 @@ function wake(){
   const gone=away?Date.now()-away:0;away=0;
   if(CLOUD&&!fb)cloud();else if(live&&gone>6e4&&!hbusy&&!busy)fb?.wake?.();
   if(live){clearTimeout(hubPush.t);if(UP.size||hdirty.size)hubPush();if(dirty.size)flush()}
-  if(gone>9e5)reg?.update().catch(()=>{});alerts();pendUI();
+  if(gone>9e5)reg?.update().catch(()=>{});alerts();pendUI();fillPlaces();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){away=Date.now();lock(false);if(dirty.size)local()}else wake()});
 addEventListener('pageshow',e=>{if(e.persisted)wake()});addEventListener('online',()=>wake());addEventListener('offline',()=>pendUI());

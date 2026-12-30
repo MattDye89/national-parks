@@ -1,7 +1,7 @@
 // Opens the saved copy of the site right away, with or without a signal. A new version downloads whole in the background, then waits until you choose Update.
 // When you change any file, raise the number here, in phone.js and in index.html, or phones will keep the old copy.
-const V='parks27-31',SDK='parks27-sdk',CFG='firebase-config.js';
-const FILES=['./','index.html','style.css','geo.js','data.js','info.js','hikes.js','far.js','art.js','stay.js','calc.js','sync.js',CFG,'hub.js','photos.js','areas.js','where.js','trip.js','treks.js','places.js','days.js','finds.js','lodging.js','journal.js','sights.js','gallery.js','pick.js','safe.js','history.js','bin.js','search.js','fixpin.js','guide.js','kit.js','phone.js','app.js','geofar.js','manifest.json','icon-180.png','icon-192.png','icon-512.png','fonts/young-serif-latin-400-normal.woff2','fonts/young-serif-latin-ext-400-normal.woff2','fonts/jost-latin-wght-normal.woff2','fonts/jost-latin-ext-wght-normal.woff2'];
+const V='parks27-32',SDK='parks27-sdk',CFG='firebase-config.js';
+const FILES=['./','index.html','style.css','geo.js','data.js','info.js','hikes.js','far.js','art.js','stay.js','calc.js','sync.js',CFG,'hub.js','photos.js','areas.js','where.js','trip.js','treks.js','places.js','days.js','finds.js','lodging.js','journal.js','sights.js','gallery.js','pick.js','safe.js','offline.js','today.js','history.js','bin.js','search.js','fixpin.js','guide.js','kit.js','phone.js','app.js','geofar.js','manifest.json','icon-180.png','icon-192.png','icon-512.png','fonts/young-serif-latin-400-normal.woff2','fonts/young-serif-latin-ext-400-normal.woff2','fonts/jost-latin-wght-normal.woff2','fonts/jost-latin-ext-wght-normal.woff2'];
 const FB='https://www.gstatic.com/firebasejs/',LIBS=['app','auth','firestore'].map(x=>FB+'13.5.1/firebase-'+x+'.js');
 const HOME=new URL('./',location).href,OURS=new Set(FILES.map(f=>new URL(f,location).href));
 const lib=async u=>{const c=await caches.open(SDK),h=await c.match(u);if(h)return h;const r=await fetch(u,{mode:'cors',credentials:'omit'});if(r.ok)await c.put(u,r.clone());return r};
@@ -11,7 +11,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
   for(const f of ['index.html','phone.js'])if(!(await got.find(g=>g[0]===f)[1].clone().text()).includes(V))throw Error('mixed versions');
   const c=await caches.open(V);await Promise.all(got.map(([f,r])=>c.put(f,r)));await Promise.all(LIBS.map(u=>lib(u).catch(()=>{})));
 })()));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==SDK).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==SDK&&x!=='parks27-maps').map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('message',e=>{if(e.data==='go')self.skipWaiting();else if(e.data==='version')e.ports[0]?.postMessage(V)});
 const saved=async(k,req)=>(await (await caches.open(V)).match(k,{ignoreSearch:true}))||fetch(req);
 self.addEventListener('fetch',e=>{

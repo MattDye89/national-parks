@@ -76,6 +76,8 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `far.js` | The 12 parks in Alaska, Hawaii and the territories |
 | `ideas.js` | Trip ideas from Claude |
 | `hub.js` | Home, travel log, photos, past trips, reservations and live alerts |
+| `photos.js` | The Photos page and phone uploads |
+| `places.js` | Search for hotels, campgrounds, sights and food near a stop |
 | `art.js` | A drawn scene for each park, in code |
 | `geofar.js` | Outlines for Alaska, Hawaii, the Virgin Islands and American Samoa |
 | `fonts/` | Young Serif and Jost, both under the SIL Open Font License |

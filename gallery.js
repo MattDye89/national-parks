@@ -2,12 +2,14 @@
 // Swipe through them on the park's page, or press one to see it large and keep swiping.
 const GLC='parks27gal';let GLK={};try{GLK=JSON.parse(localStorage.getItem(GLC)||'{}')||{}}catch{}
 for(const k in GLK)if(!GLK[k]?.L||Date.now()-GLK[k].t>45*864e5)delete GLK[k];
+// Park Service titles can start with a file number, like "04_Jordan Pond". Only the words are shown.
+const picName=t=>String(t||'').replace(/^\s*(?:\d+\s*_+|_+)[\s_]*(?:\d+_+)*/,'').replace(/_+/g,' ').replace(/\s+/g,' ').trim();
 const gwant=new Set(),gpos={};let GV=null;
 const NOPIC=/\b(map|logo|seal|flag|diagram|plan of|school|high school|census|cemetery|bombing|district|representatives|senate|airport|college)\b/i;
 async function parkPics(k){
   if(HOSTED||!navigator.onLine)return GLK[k]?.L||[];const id=k+(SET.nps?'+':'');if(GLK[id])return GLK[id].L;const p=PARKS[k],out=[],have=new Set();let ok=true;
   const put=x=>{const f=flat(x.t);if(!x.t||have.has(f)||out.length>=16)return;have.add(f);out.push(x)};
-  if(SET.nps)try{for(const x of (await npsGet('parks?limit=3&parkCode='+code(k))).data?.flatMap(d=>d.images||[])||[]){const u=web(String(x.url||'').replace(/^http:/,'https:'));if(u)put({u:/^https:\/\/www\.nps\.gov\/common\/uploads\/[^?]+$/.test(u)?u+'?maxwidth=1300&autorotate=false':u,t:str(x.title||x.altText,90),d:str(x.caption,220),c:str(x.credit,80)||'National Park Service'})}}catch{ok=false}
+  if(SET.nps)try{for(const x of (await npsGet('parks?limit=3&parkCode='+code(k))).data?.flatMap(d=>d.images||[])||[]){const u=web(String(x.url||'').replace(/^http:/,'https:'));if(u)put({u:/^https:\/\/www\.nps\.gov\/common\/uploads\/[^?]+$/.test(u)?u+'?maxwidth=1300&autorotate=false':u,t:str(picName(x.title)||x.altText,90),d:str(x.caption,220),c:str(x.credit,80)||'National Park Service'})}}catch{ok=false}
   try{const j=await grab(WP+`&generator=search&gsrlimit=50&gsrsort=incoming_links_desc&gsrsearch=${encodeURIComponent(`nearcoord:35km,${p.lat.toFixed(3)},${p.lon.toFixed(3)} ${BOX}`)}&prop=pageimages|coordinates|description&piprop=thumbnail|name&pithumbsize=1280&pilimit=max&colimit=max`);
     for(const g of j.query?.pages||[]){const c=g.coordinates?.[0],u=g.thumbnail?.source;if(!c||!u||!/^https:\/\/[a-z]+\.wikimedia\.org\//.test(u)||/\.svg/i.test(u)||NOPIC.test(g.title+' '+(g.description||''))||unitAt(c.lat,c.lon)?.park!==k||/National Park$/.test(g.title))continue;put({u,t:str(g.title.replace(/ \([^)]*\)$/,'').replace(/, [A-Z][a-z]+$/,''),90),d:'',c:'Wikipedia',f:str(g.pageimage,200)})}}catch{ok=false}
   if(ok&&out.length){GLK[id]={t:Date.now(),L:out};try{localStorage.setItem(GLC,JSON.stringify(GLK))}catch{}}return out;
@@ -17,7 +19,7 @@ const ownShots=k=>allPics().filter(x=>x.e.parks.includes(k)).map(x=>{const e=pic
 const shotImg=(x,big)=>x.id?`<img data-img="${big?'photos':'thumbs'}/${x.id}"${big?'':` data-full="photos/${x.id}"`} alt="${E(x.t)}">`:`<img src="${E(x.u)}" alt="${E(x.t)}" loading="lazy" referrerpolicy="no-referrer">`;
 const parkGal=k=>`<div class="pcar" id="pcar" data-gk="${k}"><div class="pct" id="pct" tabindex="0" role="group" aria-label="Photos of ${E(PARKS[k].n)}"></div><p class="row pcb" id="pcb" hidden><button class="b sm" data-gs="-1" aria-label="Previous photo">‹</button><span class="m" id="pcn"></span><button class="b sm" data-gs="1" aria-label="Next photo">›</button></p></div>`;
 function galFill(k){
-  const el=$('pct');if(!el||$('pcar').dataset.gk!==k)return;const L=galFill.L=[...ownShots(k),...(GLK[k+(SET.nps&&!HOSTED?'+':'')]?.L||[])];$('pcar').hidden=!L.length&&!gwant.has(k);
+  const el=$('pct');if(!el||$('pcar').dataset.gk!==k)return;const L=galFill.L=[...ownShots(k),...(GLK[k+(SET.nps&&!HOSTED?'+':'')]?.L||[]).map(x=>({...x,t:picName(x.t)||'Park photo'}))];$('pcar').hidden=!L.length&&!gwant.has(k);
   el.innerHTML=L.length?L.map((x,i)=>`<button class="pcs" data-gv="${i}" aria-label="Open photo: ${E(x.t)}">${shotImg(x)}<span><b>${E(x.t)}</b><small>${E(x.c)}</small></span></button>`).join(''):'<p class="m">Finding photos</p>';
   $('pcb').hidden=L.length<2;el.scrollLeft=gpos[k]||0;el.onscroll=()=>{gpos[k]=el.scrollLeft;galCount()};galCount();hydrate();
 }

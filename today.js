@@ -20,12 +20,5 @@ function todayBox(T){
 function todayClick(D){
   if(D.copy!==undefined){navigator.clipboard?.writeText(D.copy).then(()=>toast('Copied '+D.copy),()=>toast(D.copy));return true}
   if(D.tdlog){const [id,d]=D.tdlog.split('|');cur=id;dk=d;GACT.dlog();return true}
-  if(D.tedit){editTrip(D.tedit);return true}
-  if(D.te){const [a,id]=D.te.split('|');$('ted').close();if(a==='name')openPast(HUB.past[id]||planPast(id));else if(a==='stops')rebuild(id);else if(a==='days')rebuild(id,'days');else{if(HUB.past[id])asPlan(id);cur=id;bookings.set=true;go('bookings')}return true}
   if(D.gopen){const o=D.gopen==='1';document.querySelectorAll('#v-guide .gday').forEach(x=>x.open=o);return true}return false;
-}
-// Everything you can change about a trip you've taken, in one place
-function editTrip(id){
-  const t=tripOf(id);if(!t)return;const n=t.plan&&isH(t.plan)?histGaps(t.plan).length:0,S=tripStays(t.plan||{id,trips:[{stops:[]}]}).length;$('ted2').textContent='Edit '+t.name;
-  $('ted-l').innerHTML=[['name','Name, dates and notes',`${dates(t.a,t.b)}`],['stops','Where you went',t.parks.length?pl(t.parks.length,'national park')+', and the days at each':'Parks, towns and the days at each'],['days','What you did each day',n?`${pl(n,'day')} still empty`:'Places and a note for each day'],['book','Bookings and spending',S?pl(S,'reservation'):'Reservations, budget and notes']].map(([a,b,c])=>`<button class="tedb" data-te="${a}|${E(id)}"><b>${b}</b><span>${E(c)}</span></button>`).join('');$('ted').showModal();
 }

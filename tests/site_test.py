@@ -6,6 +6,7 @@ Nothing here touches your real trips, photos or Firebase project.
 import json, os, re, sys, threading, traceback
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -162,8 +163,8 @@ def every_page_opens(b):
         p.js(SEED)
         p.js("()=>{const x=blank();x.name='Desert';x.trips[0].stops=[mk(PARKS.zion),mk(PARKS.brca)];x.at=1;addPlan(x)}")
         for v in p.js('Object.keys(VIEWS)'):
-            if v == 'trip':
-                p.js("openTrip('t1')")
+            if v in ('trip', 'build'):
+                p.js({'trip': "openTrip('t1')", 'build': "openBuild('t1')"}[v])
             else:
                 p.go(v)
             p.wait(150)
@@ -455,24 +456,136 @@ def search_finds_bookings(b):
     p.c.close()
 
 
+# ---------- filling in a past trip ----------
+def geocoder(p):
+    """A pretend map service that knows a few places around Death Valley."""
+    known = {'lone pine': ('Lone Pine', 36.606, -118.063, 'place', 'town', ''), 'mosaic': ('Mosaic Canyon', 36.571, -117.144, 'natural', 'valley', ''),
+             'alabama': ('Alabama Hills', 36.606, -118.12, 'tourism', 'attraction', 'Lone Pine'), 'zabriskie': ('Zabriskie Point', 36.42, -116.811, 'tourism', 'viewpoint', ''),
+             'stovepipe': ('Stovepipe Wells Hotel', 36.606, -117.146, 'tourism', 'hotel', 'Stovepipe Wells')}
+
+    def feat(v):
+        n, la, lo, k, x, city = v
+        return {'geometry': {'coordinates': [lo, la]}, 'properties': {'name': n, 'osm_key': k, 'osm_value': x, 'city': city, 'state': 'California', 'countrycode': 'US'}}
+
+    def answer(r):
+        q = parse_qs(urlparse(r.request.url).query)
+        if '/reverse' in r.request.url:
+            lat = float(q['lat'][0])
+            hit = [feat(known['lone pine'])] if 'osm_tag' in q and 'place:town' in q['osm_tag'] else [{'geometry': {'coordinates': [-118.06, lat]}, 'properties': {'name': 'Main St', 'osm_key': 'highway', 'osm_value': 'residential', 'city': 'Lone Pine', 'state': 'California', 'countrycode': 'US'}}] if q.get('lon', ['0'])[0].startswith('-118.0') else []
+        else:
+            hit = [feat(v) for k, v in known.items() if k in q['q'][0].lower()]
+        r.fulfill(body=json.dumps({'features': hit}), content_type='application/json', headers={'access-control-allow-origin': '*'})
+    p.c.route('https://photon.komoot.io/**', answer)
+    p.c.route(re.compile('interpreter'), lambda r: r.fulfill(body='{"elements":[]}', content_type='application/json', headers={'access-control-allow-origin': '*'}))
+
+
+OLD = """async()=>{const p=blank();p.id='dv';p.name='Death Valley';p.status='done';p.at=5;const c=CITIES.find(c=>/^Los Angeles/.test(c.n)),s=[mk(c),mk(PARKS.deva),mk(PARKS.jotr)];s.forEach(x=>x.d=2);
+  s[0].x={u1:{n:'Santa Monica Pier',c:'poi',lat:34.009,lon:-118.497,w:0,o:1}};s[0].dn={0:{t:'Arrival',n:'Landed at noon'}};Object.assign(p.trips[0],{start:'2023-03-04',fin:'2023-03-09',ret:0,h:1,stops:s});p.kit={info:{i1:{t:'Car',v:'White Jeep'}}};P.dv=clean(p);save('dv');render()}"""
+
+
 @check
-def one_place_to_edit_a_trip(b):
-    """A past trip has one Edit button that leads to everything, and lives in the Trip Log."""
+def past_trip_day_by_day(b):
+    """A past trip is filled in inside the Trip Log: small towns are found, and each day starts where you slept."""
     p = Person(b, phone=True)
-    p.js(SEED)
-    p.go('plans')
-    assert 'Coast week' not in p.g.inner_text('#v-plans'), 'past trips belong in the Trip Log'
-    p.js("openTrip('t1')")
-    for part, view in (('stops', 'plan'), ('days', 'days'), ('book', 'bookings')):
-        p.js("openTrip('t1')")
-        p.g.click('[data-tedit]')
-        p.g.click(f'[data-te^={part}]')
-        p.wait()
-        eq(p.js('[view,plan().id]'), [view, 't1'], part)
-    p.js("openTrip('t1')")
+    geocoder(p)
+    p.js(OLD)
+    p.js("openTrip('dv')")
     p.g.click('[data-tedit]')
-    p.g.click('[data-te^=name]')
-    eq(p.g.input_value('#t-name'), 'Coast week')
+    p.wait(600)
+    eq(p.js("[view,bt,P.dv===undefined,HUB.past.dv.start,HUB.past.dv.end,HUB.past.dv.parks]"), ['build', 'dv', True, '2023-03-04', '2023-03-09', ['deva', 'jotr']], 'stays in the Trip Log')
+    eq(p.js("(e=>[e.title,e.text,e.places.map(p=>p.n)])(dayDoc('2023-03-04'))"), ['Arrival', 'Landed at noon', ['Los Angeles, CA', 'Santa Monica Pier']], 'what was filled in before is kept')
+    p.g.click('[data-bday="2023-03-04"]')
+    p.g.locator('#b-b').press_sequentially('Lone Pine', delay=30)
+    p.g.click('#sgl0 [data-fni]')
+    p.wait()
+    eq(p.js("dayDoc('2023-03-04').bed.n"), 'Lone Pine')
+    p.g.locator('.hfoot [data-bday]').click()
+    p.wait()
+    assert 'Woke up in Lone Pine' in p.g.inner_text('.bday'), p.g.inner_text('.bday')[:300]
+    for name in ('Alabama Hills', 'Mosaic Canyon'):
+        p.g.locator('#b-n').press_sequentially(name, delay=20)
+        p.g.click('#sgl0 [data-fni]')
+        p.wait()
+    eq(p.js("(e=>[e.places.map(p=>p.n),e.parks])(dayDoc('2023-03-05'))"), [['Alabama Hills', 'Mosaic Canyon'], ['deva']], 'park tagged by itself')
+    eq(p.js("(d=>[d.start.n,d.S.map(x=>x.n)])(tripDays(tripLog('dv'))[dayDoc('2023-03-05').id])"), ['Lone Pine', ['Alabama Hills', 'Mosaic Canyon']], 'the map starts there too')
+    p.g.locator('.bst .grip').first.focus()
+    p.g.keyboard.press('ArrowDown')
+    p.wait()
+    eq(p.js("dayDoc('2023-03-05').places.map(p=>p.n)"), ['Mosaic Canyon', 'Alabama Hills'])
+    p.g.click('[data-bhow=words]')
+    p.g.fill('#b-x', 'Windy and warm')
+    p.g.click('[data-bday="2023-03-06"]')
+    p.wait()
+    eq(p.js("dayDoc('2023-03-05').text"), 'Windy and warm', 'typing is saved')
+    for v in ('plan', 'days'):
+        p.js(f"cur='dv';go('{v}')")
+        p.wait()
+    assert not p.g.is_visible('#v-plan'), 'the route planner opened'
+    p.c.close()
+
+
+@check
+def past_trip_from_words(b):
+    """Gemini turns a day's notes into stops, a night and an outline, which you check first."""
+    p = Person(b)
+    geocoder(p)
+    p.js("hubSet('past','dv',{id:'dv',name:'Death Valley',start:'2023-03-04',end:'2023-03-06',parks:['deva'],url:'',note:''})")
+    p.sign_in()
+    p.js("""()=>{SET.gem=true;SET.rk='k';fb.ask=async q=>{window.asked=q;return JSON.stringify({title:'Lone Pine to Mosaic Canyon',overnight:'Stovepipe Wells Hotel',outline:['Sunrise at the Alabama Hills','Walked Mosaic Canyon'],starts:[],
+      items:[{name:'Alabama Hills',quote:'Alabama Hills',kind:'poi',status:'visited',near:'Lone Pine, California',hike:false,miles:0},{name:'Mosaic Canyon',quote:'Mosaic Canyon',kind:'poi',status:'visited',near:'',hike:false,miles:0},{name:'Stovepipe Wells Hotel',quote:'Stovepipe Wells',kind:'hotel',status:'visited',near:'',hike:false,miles:0}]})}}""")
+    p.js("openBuild('dv','2023-03-05')")
+    p.wait()
+    p.g.fill('#b-x', 'Slept at Stovepipe Wells after Mosaic Canyon. Started with sunrise at the Alabama Hills.')
+    p.g.click('#b-read')
+    p.g.wait_for_function("JR.R&&!document.querySelector('#j-keep').disabled", timeout=20000)
+    eq(p.js("[/overnight/.test(asked.system),$('j-o').value.split('\\n').length]"), [True, 2])
+    p.g.click('#j-keep')
+    p.wait(600)
+    eq(p.js("(e=>[e.title,e.places.map(p=>p.n),e.bed.n,e.out,e.parks])(dayDoc('2023-03-05'))"), ['Lone Pine to Mosaic Canyon', ['Alabama Hills', 'Mosaic Canyon'], 'Stovepipe Wells Hotel', 'Sunrise at the Alabama Hills\nWalked Mosaic Canyon', ['deva']])
+    p.g.click('#b-allo')
+    p.g.fill('#b-all', 'Day 1: Flew in and drove to Lone Pine.\n\nDay 3: Zabriskie Point, then home.')
+    p.g.click('#b-allgo')
+    p.wait()
+    eq(p.js("['2023-03-04','2023-03-05','2023-03-06'].map(d=>dayDoc(d).text.slice(0,12))"), ['Day 1: Flew ', 'Slept at Sto', 'Day 3: Zabri'])
+    p.js("openTrip('dv')")
+    p.wait()
+    t = p.g.inner_text('#v-trip')
+    assert 'Slept in Stovepipe Wells Hotel' in t and 'Sunrise at the Alabama Hills' in t, t[:500]
+    p.c.close()
+
+
+@check
+def photos_say_where(b):
+    """A photo shows its town and state, and its national or state park."""
+    p = Person(b)
+    geocoder(p)
+    p.js("""async()=>{const f=(id,lat,lon,parks,places,cap)=>hubSet('pics',id,{id,date:'2023-03-05',title:'',text:'',parks,place:places[0]?.n||'',places,lat,lon,geo:1,trip:'',by:'A',photos:[{id:'q'+id,cap}]});
+      await f('a',36.606,-118.063,[],[],'Main street');await f('b',36.571,-117.144,['deva'],[{n:'Mosaic Canyon',c:'poi',lat:36.571,lon:-117.144}],'');await f('c',36.6,-118.06,[],[{n:'Red Rock Canyon State Park',c:'state',lat:36.6,lon:-118.06}],'')}""")
+    p.go('photos')
+    p.wait(3500)
+    eq(p.js("['a','b','c'].map(i=>picWhere(HUB.pics[i],HUB.pics[i].photos[0]).line)"), ['Lone Pine, CA', 'Near Lone Pine, CA · Death Valley National Park', 'Lone Pine, CA · Red Rock Canyon State Park'])
+    p.js("$('gmode').click()")
+    p.wait()
+    t = p.g.inner_text('#gal')
+    assert 'Mosaic Canyon' in t and 'Near Lone Pine, CA · Death Valley National Park' in t, t[:400]
+    p.js("$('gmode').click()")
+    p.g.locator('.gp').first.click()
+    p.wait()
+    assert 'Lone Pine, CA' in p.g.inner_text('#vcap'), p.g.inner_text('#vcap')
+    p.c.close()
+
+
+@check
+def planner_finds_small_towns(b):
+    """Find a park or town by name also looks on the map."""
+    p = Person(b)
+    geocoder(p)
+    p.js("()=>{const x=blank();x.name='Desert';x.at=1;addPlan(x);go('plan')}")
+    p.js('addOpen()')
+    p.g.fill('#q', 'Lone Pine')
+    p.g.locator('#hits button', has_text='Lone Pine').first.click()
+    p.g.click('#addgo')
+    assert 'Lone Pine' in p.js('plan().trips[0].stops[0].n')
     p.c.close()
 
 

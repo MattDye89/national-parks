@@ -48,5 +48,5 @@ async function outGo(clear){
     try{await idb.many([...(await idb.keys('docs')).map(k=>['docs',k]),...(await idb.keys('img')).map(k=>['img',k])])}catch{}wipeKeys();for(const k of await caches?.keys?.()||[])if(k.startsWith('parks27-maps'))await caches.delete(k)}
   await fb.signOut();if(clear){wipeKeys();location.reload()}
 }
-const SFACT={'bk-go':()=>loadGo(),'bk-x':()=>{BK=null;$('bkd').close()},'ou-go':()=>outGo(false),'ou-clr':()=>outGo(true),'ou-x':()=>$('outd').close(),'ted-x':()=>$('ted').close()};
+const SFACT={'bk-go':()=>loadGo(),'bk-x':()=>{BK=null;$('bkd').close()},'ou-go':()=>outGo(false),'ou-clr':()=>outGo(true),'ou-x':()=>$('outd').close()};
 function safeClick(D){if(D.edrop){editDrop();render();toast('Those changes are gone. The saved entry is as it was.');return true}return false}

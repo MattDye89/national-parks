@@ -752,8 +752,11 @@ class Map1 extends Bus{constructor(el,o){super();window.gmaps=(window.gmaps||0)+
 class OverlayView{static preventMapHitsFrom(){}setMap(m){this.m=m;const d=document.createElement('div');d.style.cssText='position:absolute;inset:0;pointer-events:none';this.d=d;setTimeout(()=>{m.el.append(d);this.onAdd();this.draw()})}getPanes(){return {overlayMouseTarget:this.d}}getProjection(){const m=this.m;if(!this.d.isConnected)return null;const f=p=>m.px(p);return {fromLatLngToContainerPixel:f,fromLatLngToDivPixel:f,fromContainerPixelToLatLng:q=>m.un(q)}}}
 class Polyline{constructor(o){this.o=o;(window.glines??=[]).push(o)}setMap(){}}class LatLngBounds{extend(){}}class Point{constructor(x,y){this.x=x;this.y=y}}
 class Route{static async computeRoutes(o){(window.gasks??=[]).push(o);const P=[o.origin,...(o.intermediates||[]).map(i=>i.location),o.destination];return {routes:[{legs:P.slice(1).map((b,i)=>{const a=P[i];return {distanceMeters:100*1609.344,durationMillis:72e5,path:[a,{lat:(a.lat+b.lat)/2+.2,lng:(a.lng+b.lng)/2},b]}})}]}}}
-class Place{constructor(o){this.id=o.id}async fetchFields(){this.displayName='Corn Palace';this.types=['museum'];this.rating=4.3;this.userRatingCount=9000;this.websiteURI='https://cornpalace.com'}}
-const L={maps:{Map:Map1,Polyline},routes:{Route},places:{Place}};window.google={maps:{importLibrary:async n=>L[n],Map:Map1,OverlayView,LatLng,LatLngBounds,Point,Polyline}};window.__gmready()})()"""
+const GP=[['gMosaic','Mosaic Canyon Trailhead','Stovepipe Wells, CA 92328, USA',36.5718,-117.1441,['hiking_area','point_of_interest']],['gZab','Zabriskie Point','Death Valley, CA 92328, USA',36.42,-116.8112,['tourist_attraction','point_of_interest']],['gGolden','Golden Canyon','Death Valley, CA 92328, USA',36.4206,-116.8469,['hiking_area']],['gInn','The Inn at Death Valley','Death Valley, CA 92328, USA',36.4567,-116.8386,['hotel','lodging']],['gCorn','Corn Palace','Mitchell, SD 57301, USA',43.7146,-98.0258,['museum']]];
+class AutocompleteSessionToken{}class AutocompleteSuggestion{static async fetchAutocompleteSuggestions(o){(window.gtyped??=[]).push(o);if(window.gdeny)throw Error('REQUEST_DENIED: Places API (New) is not enabled');return {suggestions:GP.filter(x=>x[1].toLowerCase().includes(o.input.toLowerCase())).map(x=>({placePrediction:{placeId:x[0],mainText:{text:x[1]},secondaryText:{text:x[2]},types:x[5],distanceMeters:16093,toPlace:()=>new Place({id:x[0]})}}))}}}
+class Place{constructor(o){this.id=o.id;this.x=GP.find(x=>x[0]===o.id)||GP[4]}static async searchByText(o){(window.gtexts??=[]).push(o);if(window.gdeny)throw Error('REQUEST_DENIED');return {places:GP.filter(x=>o.textQuery.toLowerCase().split(' ').some(w=>w.length>3&&x[1].toLowerCase().includes(w))).map(x=>Object.assign(new Place({id:x[0]}),{displayName:x[1],formattedAddress:x[2],location:new LatLng(x[3]+(window.gshift||0),x[4]),types:x[5]}))}}
+  async fetchFields(){(window.gdetails??=[]).push(this.id);const x=this.x;this.displayName=x[1];this.formattedAddress=x[2];this.location=new LatLng(x[3]+(window.gshift||0),x[4]);this.types=x[5];this.rating=4.3;this.userRatingCount=9000;this.websiteURI='https://cornpalace.com'}}
+const L={maps:{Map:Map1,Polyline},routes:{Route},places:{Place,AutocompleteSuggestion,AutocompleteSessionToken}};window.google={maps:{importLibrary:async n=>L[n],Map:Map1,OverlayView,LatLng,LatLngBounds,Point,Polyline}};window.__gmready()})()"""
 WIKI = [('Mount Rushmore', 43.879, -103.459, 'National memorial in South Dakota', 90000), ('Wall Drug', 43.993, -102.241, 'Roadside attraction and museum', 9000), ('Devils Tower', 44.59, -104.715, 'National monument in Wyoming', 60000),
         ('Dull House', 43.9, -102.3, 'Historic house in South Dakota', 100), ('Pictured Rocks Overlook', 46.56, -86.31, 'Scenic overlook in Michigan', 20000)]
 
@@ -947,6 +950,157 @@ def google_maps_are_sharp(b):
     p.js("()=>{gopen();$('gmid').value='abcdef123456';gSave()}")
     p.wait(300)
     eq(p.js("[SET.gmid,gOpts({}).mapId]"), ['abcdef123456'] * 2)
+    p.c.close()
+
+
+DV = """async()=>{await hubSet('past','dv',{id:'dv',name:'Death Valley',start:'2023-03-04',end:'2023-03-06',parks:['deva'],url:'',note:''});const P=(n,c,lat,lon)=>({n,c,lat,lon}),e=(id,date,places,bed)=>hubSet('log',id,{id,date,title:'',text:'We walked Mosaic Canyon.',parks:['deva'],place:'',places,bed,lat:null,lon:null,trip:'dv',by:'A',photos:[]});
+  await e('e1','2023-03-04',[P('Alabama Hills','poi',36.606,-118.12)],P('Lone Pine','town',36.606,-118.063));await e('e2','2023-03-05',[P('Mosaic Canyon','poi',36.571,-117.144),P('Dantes View','poi',36.2206,-116.7265),P('Badwater Basin','poi',36.2461,-116.8185)],null)}"""
+
+
+@check
+def route_bubbles_can_be_changed(b):
+    """Pressing a bubble on a trip opens Google's search, and one press on a match changes the stop."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js("()=>{gset(GK,'K');gAuto()}")
+    p.wait(500)
+    p.js("openTrip('dv')")
+    p.wait(700)
+    p.g.click('#day-e2 [data-spot="Dantes View"]')
+    p.wait(400)
+    eq(p.js("[$('xdlg').open,PE.mode,$('xt2').textContent,!!document.querySelector('#xmap [data-gm]'),$('fx-osm').hidden]"), [True, 'g', 'Change Dantes View', True, True])
+    p.g.locator('#fx-q').press_sequentially('zabr', delay=30)
+    p.g.click('.xr')
+    p.wait(400)
+    eq(p.js("[$('xdlg').open,HUB.log.e2.places.map(p=>p.n),HUB.log.e2.places[1].g,HUB.log.e2.places[1].lat]"), [False, ['Mosaic Canyon', 'Zabriskie Point', 'Badwater Basin'], 'gZab', 36.42], 'typed, pressed once, saved')
+    p.g.click('#undo')
+    p.wait()
+    eq(p.js("HUB.log.e2.places.map(p=>p.n)"), ['Mosaic Canyon', 'Dantes View', 'Badwater Basin'])
+    # Fix this pin searches Google by name and shows Google's map
+    p.js("fixOpen('e2',0,true)")
+    p.wait(500)
+    eq(p.js("[document.querySelector('.xr b').textContent,!!document.querySelector('#xmap [data-gm]'),document.querySelectorAll('#xmap [data-xpin]').length]"), ['Mosaic Canyon Trailhead', True, 2])
+    p.g.click('.xr')
+    p.wait(400)
+    eq(p.js("(x=>[x.n,x.g,x.q])(HUB.log.e2.places[0])"), ['Mosaic Canyon Trailhead', 'gMosaic', 'Mosaic Canyon'], 'the words you wrote still link to it')
+    # A landmark on Google's map, then a spot of your own
+    p.g.click('#day-e2 [data-spot="Badwater Basin"]')
+    p.wait(300)
+    p.js("PE.g.fire('click',{placeId:'gGolden',latLng:new google.maps.LatLng(36.42,-116.84),stop(){}})")
+    p.wait(300)
+    eq(p.js("[$('fx-n').value,FX.g,$('fx-k').value]"), ['Golden Canyon', 'gGolden', 'hike'])
+    p.js("PE.g.fire('click',{latLng:new google.maps.LatLng(36.4,-116.8)})")
+    p.g.click('#fx-save')
+    p.wait(300)
+    eq(p.js("(x=>[x.n,x.g,x.lat])(HUB.log.e2.places[2])"), ['Golden Canyon', None, 36.4], 'your own spot is yours')
+    # Another day, where you slept, and gone
+    p.g.click('#day-e2 [data-spot="Golden Canyon"]')
+    p.g.select_option('#fx-day', '2023-03-06')
+    p.wait(400)
+    eq(p.js("[HUB.log.e2.places.length,dayDoc('2023-03-06','dv').places.map(p=>p.n)]"), [2, ['Golden Canyon']])
+    p.g.click('#undo')
+    p.wait(300)
+    eq(p.js("[HUB.log.e2.places.length,dayDoc('2023-03-06','dv')===undefined]"), [3, True])
+    p.g.click('#day-e2 [data-spot="Golden Canyon"]')
+    p.g.click('#fx-bed')
+    p.wait(300)
+    eq(p.js("[HUB.log.e2.bed.n,HUB.log.e2.places.length]"), ['Golden Canyon', 2])
+    p.c.close()
+
+
+@check
+def places_are_added_without_a_window(b):
+    """The add box on a trip's page stays open for the next one, and Google's suggestions save in one press."""
+    p = Person(b, phone=True)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js("()=>{gset(GK,'K');gAuto()}")
+    p.wait(500)
+    p.js("openTrip('dv')")
+    p.wait(500)
+    p.g.click('[data-addto="e1"]')
+    for word in ('zabris', 'golden'):
+        p.g.locator('#ta-n').press_sequentially(word, delay=30)
+        p.g.wait_for_selector('#sgl0 [data-fni]')
+        assert 'Google Maps' in p.g.locator('#sgl0').inner_text(), 'Google is credited'
+        p.g.click('#sgl0 [data-fni]')
+        p.wait(300)
+    eq(p.js("[HUB.log.e1.places.map(p=>p.n),HUB.log.e1.parks,!!$('ta-n'),$('xdlg').open]"), [['Alabama Hills', 'Zabriskie Point', 'Golden Canyon'], ['deva'], True, False])
+    p.g.click('[data-tbed="e2"]')
+    p.g.locator('#fx-q').press_sequentially('inn at', delay=30)
+    p.g.click('.xr')
+    p.wait(300)
+    eq(p.js("[HUB.log.e2.bed.n,HUB.log.e2.bed.c,HUB.log.e2.bed.g]"), ['The Inn at Death Valley', 'hotel', 'gInn'])
+    # Without Google the boxes still work
+    p.js("()=>{gdeny=true}")
+    p.g.locator('#ta-n').press_sequentially('lone pine', delay=20)
+    p.g.click('#sgl0 [data-fni]')
+    p.wait(300)
+    eq(p.js("[HUB.log.e1.places.at(-1).n,HUB.log.e1.places.at(-1).g,gfWhy()]"), ['Lone Pine', None, 'refused'])
+    p.c.close()
+
+
+@check
+def day_builder_works_like_the_planner(b):
+    """Filling in a day: add between stops, miles between them, the shortest order, and ideas nearby."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js("()=>{gset(GK,'K');gAuto()}")
+    p.wait(500)
+    p.js("openBuild('dv','2023-03-05')")
+    p.wait(1500)
+    eq(p.js("[...document.querySelectorAll('[data-leg]')].map(x=>x.textContent)"), ['100 miles, 2 hr'] * 3)
+    assert p.js("document.querySelector('#b-map .gmb').clientHeight") > 200, 'the day map has no height'
+    assert '300 miles' in p.g.inner_text('#b-tot'), p.g.inner_text('#b-tot')
+    p.g.click('[data-bins="1"]')
+    p.g.locator('#b-n').press_sequentially('zabr', delay=30)
+    p.g.click('#sgl0 [data-fni]')
+    p.wait(300)
+    eq(p.js("[dayDoc(bd).places.map(p=>p.n),bIns]"), [['Mosaic Canyon', 'Zabriskie Point', 'Dantes View', 'Badwater Basin'], 2])
+    p.g.click('[data-bins="x"]')
+    p.g.click('.bnm >> nth=2')
+    p.g.locator('#fx-q').press_sequentially('golden', delay=30)
+    p.g.click('.xr')
+    p.wait(300)
+    eq(p.js("dayDoc(bd).places.map(p=>p.n)"), ['Mosaic Canyon', 'Zabriskie Point', 'Golden Canyon', 'Badwater Basin'])
+    p.js("putDay({places:[3,0,2,1].map(i=>dayDoc(bd).places[i])})")
+    p.wait(300)
+    p.g.click('[data-bshort]')
+    p.wait(300)
+    eq(p.js("dayDoc(bd).places[0].n"), 'Mosaic Canyon')
+    p.g.click('#undo')
+    p.wait(300)
+    eq(p.js("dayDoc(bd).places[0].n"), 'Badwater Basin')
+    p.g.click('[data-bnight]')
+    p.wait(200)
+    p.g.locator('#fx-q').press_sequentially('inn at', delay=30)
+    p.g.click('.xr')
+    p.wait(300)
+    eq(p.js("[bd,HUB.log.e1.bed.n]"), ['2023-03-05', 'The Inn at Death Valley'], 'last night changes without leaving the day')
+    p.js("()=>{BCELL.clear();idb.put('img','way/'+cellOf(dayDoc(bd).places[0]),{t:Date.now(),L:[{n:'Artists Palette',c:'poi',lat:36.363,lon:-116.803,s:60,d:'Colored hills'}]}).then(()=>render())}")
+    p.wait(1200)
+    p.g.click('[data-bide]')
+    p.wait(300)
+    eq(p.js("dayDoc(bd).places.at(-1).n"), 'Artists Palette')
+    p.c.close()
+
+
+@check
+def google_positions_stay_fresh(b):
+    """A Google place's position is asked for again before Google's 30 days are up. Its ID is kept."""
+    p = Person(b)
+    outside(p)
+    p.js(DV)
+    p.js("async()=>{const e=HUB.log.e2;await hubSet('log','e2',{...e,places:[{n:'Zabriskie Point',c:'poi',lat:36.42,lon:-116.8112,g:'gZab',gt:GF.now()-27},{n:'Golden Canyon',c:'hike',lat:36.1,lon:-116.8,g:'gGolden',gt:GF.now()-2}]});window.gshift=.01;gset(GK,'K');gAuto()}")
+    p.wait(500)
+    p.js('gFresh()')
+    p.wait(500)
+    eq(p.js("[gdetails,HUB.log.e2.places.map(p=>p.lat),HUB.log.e2.places[0].gt===GF.now()]"), [['gZab'], [36.43, 36.1], True])
     p.c.close()
 
 

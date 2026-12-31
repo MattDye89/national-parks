@@ -7,12 +7,12 @@ function gUse(k){const m=today().slice(0,7);let v={};try{v=JSON.parse(gget('park
 const gLive=()=>GS.on&&navigator.onLine;
 async function gAuto(){
   const k=gkey();if(GS.on||GS.busy||HOSTED||!k||!navigator.onLine||GS.bad===k)return;GS.busy=true;
-  try{await gload(k);const [a,c]=await Promise.all(['maps','routes'].map(x=>google.maps.importLibrary(x)));lib={...a,...c};if(GS.bad===k)throw 0;GS.on=ROADS.on=true;ROADS.down='';GS.busy=false;roadsFoot();render(true)}
-  catch{GS.busy=false;GS.bad=k;roadsFoot();nextRoad()}
+  try{await gload(k);const [a,c]=await Promise.all(['maps','routes'].map(x=>google.maps.importLibrary(x)));lib={...a,...c};if(GS.bad===k)throw 0;GS.on=ROADS.on=true;ROADS.down='';GS.busy=false;roadsFoot();render(true);PE.up();clearTimeout(gFresh.t);gFresh.t=setTimeout(gFresh,9000)}
+  catch{GS.busy=false;GS.bad=k;roadsFoot();nextRoad();PE.up()}
 }
 addEventListener('online',()=>{if(!GS.on)GS.bad='';gAuto()});
 function gSave(){
-  const k=$('gkey').value.trim();if(!/^[\w-]+$/.test(k)){toast('Paste your Google Maps key first.');return}const had=GS.on&&(gkey()!==k||(SET.gmid||'')!==$('gmid').value.trim()),m=$('gmid').value.trim();if(m&&!/^[\w-]{6,60}$/.test(m)){toast('That doesn\'t look like a map ID.');return}SET.gmid=m;GS.bad=SP.bad='';SP.key='';
+  const k=$('gkey').value.trim();if(!/^[\w-]+$/.test(k)){toast('Paste your Google Maps key first.');return}const had=GS.on&&(gkey()!==k||(SET.gmid||'')!==$('gmid').value.trim()),m=$('gmid').value.trim();if(m&&!/^[\w-]{6,60}$/.test(m)){toast('That doesn\'t look like a map ID.');return}SET.gmid=m;GS.bad=SP.bad=GF.bad=GF.why='';SP.key='';
   if(live){SET.gkey=k;gset(GK,'')}else gset(GK,k);save('settings');$('gdlg').close();
   toast(had?'Saved. Reload the page to start using it.':live?'Key saved for both of you, on every device.':'Key saved on this device. Sign in and it can be shared with every device.');render();gAuto();
 }
@@ -35,7 +35,7 @@ const gWant=k=>gLive()&&!ROADS.down&&!GR[k]&&!gNo.has(k);
 // Asks Google for one day's drive. True means it answered and the other road service isn't needed.
 async function gDayRoad(k){
   if(!gWant(k))return false;const P=k.split(';').map(x=>{const [lon,lat]=x.split(',').map(Number);return {lat,lon}});
-  try{const L=await gRoute(P);if(!L){gNo.add(k);return false}GR[k]={m:+L.reduce((n,g)=>n+g.mi,0).toFixed(1),L:L.flatMap(g=>gPts(g.path))};if(GR[k].L.length<2)GR[k].L=P;return true}catch(e){const d=roadsDown(e);d?ROADS.down=d:gNo.add(k);return false}
+  try{const L=await gRoute(P);if(!L){gNo.add(k);return false}GR[k]={m:+L.reduce((n,g)=>n+g.mi,0).toFixed(1),l:L.map(g=>[g.mi,g.hr]),L:L.flatMap(g=>gPts(g.path))};if(GR[k].L.length<2)GR[k].L=P;return true}catch(e){const d=roadsDown(e);d?ROADS.down=d:gNo.add(k);return false}
 }
 // The road between two places on a plan, as a list of points
 function legLine(a,b){

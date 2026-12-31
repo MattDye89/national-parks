@@ -99,13 +99,14 @@ The key is saved in your shared Firebase settings, which only your two accounts 
 | `safe.js` | Half-written edits, loading a backup, the Back button and signing out |
 | `today.js` | Home during a trip |
 | `google.js` | Google's map and roads on every route map, with the shared key |
+| `gfind.js` | Google's place search, used wherever you name, add or change a place |
 | `explore.js` | Along the way: landmarks and cities near the route |
 | `stops.js` | The planner's list: stops, quick stops and adding between them |
 | `build.js` | Filling in a past trip day by day |
 | `history.js` | Reads past trips saved by earlier versions |
 | `offline.js` | Topographic maps saved on the device, from the U.S. Geological Survey's public domain map service |
 | `tests/`, `.github/workflows/` | Checks that run in a real browser on GitHub for every pull request |
-| `fixpin.js` | Correcting where a logged place is |
+| `fixpin.js` | The window for changing a place, moving it to another day or adding one from the map |
 | `sights.js` | Other Sights: every logged place that isn't a national park, with photos and descriptions from Wikipedia |
 | `guide.js` | The day-by-day planner and the trip guide |
 | `kit.js` | Bookings and Details: budget, packing list, notes, and forecasts from the National Weather Service |
@@ -134,4 +135,4 @@ Every pull request runs `tests/site_test.py` on GitHub: it opens every page at p
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-39`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-40`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

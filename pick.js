@@ -13,6 +13,7 @@ const shortMap=q=>/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/|maps\.a
 const fitOf=(q,o)=>{const W=plainTxt(q).split(/\s+/).filter(Boolean),t=plainTxt(o.n+' '+o.a);return W.filter(x=>t.includes(x)).length/Math.max(1,W.length)-.04*Math.max(0,plainTxt(o.n).split(/\s+/).filter(x=>!W.includes(x)).length)-.3*Math.min(1,o.d/600)};
 // Every match for some words around a point. area keeps it to the part of the map you're looking at.
 async function seek(q,c,{day=[],area=null,quick=false}={}){
+  if(gFind())try{return quick?await gType(q,c):await gText(q,c,{day,area})}catch(e){gfFail(e)}
   const out=[];let bad=0;
   const put=(n,a,lat,lon,k)=>{if(!n||!Number.isFinite(lat)||area&&!inBox({lat,lon},area)||out.some(o=>crow(o,{lat,lon})<.05&&(flat(o.n)===flat(n)||!o.a)))return;out.push({n:str(n,80),a,lat:+lat.toFixed(5),lon:+lon.toFixed(5),k,d:crow(c,{lat,lon}),near:day.map(x=>[crow(x,{lat,lon}),x.n]).sort((x,y)=>x[0]-y[0])[0]})};
   const ask=async t=>{try{const L=quick?await geo('api/?q='+encodeURIComponent(t)+`&lat=${c.lat.toFixed(3)}&lon=${c.lon.toFixed(3)}&zoom=10&limit=8&lang=en`):await named(t,c,12,15,true);for(const f of L){const p=f.properties;if(!/^(US|CA|MX)?$/.test(p.countrycode||''))continue;put(p.name||[p.housenumber,p.street].filter(Boolean).join(' '),fixAddr(p),at2(f).lat,at2(f).lon,p.name?kindOf(p):'')}}catch{bad++}};
@@ -34,21 +35,22 @@ const milesFrom=r=>r.near?`${r.near[0]<10?r.near[0].toFixed(1):N(Math.round(r.ne
 // Each box says where to look around, what else is on that day, and what to do with the place you choose
 const FINDIN={
   'l-pn':{near:()=>formNear()||PTS.home,day:()=>form?.places.filter(p=>p.lat!==null)||[],kind:()=>$('l-pk').value,put:o=>addSpot(o,true),park:k=>{if(!form.parks.includes(k)){form.parks.push(k);chips()}toast(PARKS[k].n+' is a national park, so it went under parks.')}},
-  'da-n':{near:()=>{const s=dayNow().r.s;return {lat:s.lat,lon:s.lon,n:s.n}},day:()=>dayItems(dayNow()).filter(x=>!bed(x)&&x.lat!=null),kind:()=>$('da-c').value,put:o=>addDay(dayNow(),o.n,{c:o.c,lat:o.lat,lon:o.lon},true)}
+  'da-n':{near:()=>{const s=dayNow().r.s;return {lat:s.lat,lon:s.lon,n:s.n}},day:()=>dayItems(dayNow()).filter(x=>!bed(x)&&x.lat!=null),kind:()=>$('da-c').value,put:o=>addDay(dayNow(),o.n,{c:o.c,lat:o.lat,lon:o.lon,...gid(o)},true)}
 };
+FINDIN['ta-n']={near:()=>tNear(HUB.log[tAdd]),day:()=>tPins(HUB.log[tAdd]),kind:()=>'',put:o=>tripPut(o)};
 let SGN=null;const noLook=()=>HOSTED||!navigator.onLine;
 const parkNamed=t=>Object.values(PARKS).find(p=>[p.n,p.n+' National Park'].some(x=>x.toLowerCase()===t.toLowerCase()));
 function sgShut(){SGN&&clearTimeout(SGN.t);SGN=null;$('sgl0')?.remove()}
 function sgType(inp){
   const id=inp.id,C=FINDIN[id],q=inp.value.trim();if(!C||q.length<2){sgShut();return}
   if(!SGN||SGN.id!==id)SGN={id,L:[],q:''};clearTimeout(SGN.t);SGN.q=q;SGN.pk=C.park&&q.length>2?Object.values(PARKS).filter(p=>flat(p.n).startsWith(flat(q))).slice(0,2):[];sgDraw0();
-  if(q.length<3||noLook())return;const S=SGN;SGN.t=setTimeout(async()=>{if(SGN!==S||S.q!==q)return;S.busy=true;sgDraw0();const c=C.near(),r=await seek(q,c,{day:C.day(),quick:true});if(SGN!==S||S.q!==q)return;S.busy=false;S.L=r.L.slice(0,5);sgDraw0()},320);
+  if(q.length<(gFind()?2:3)||noLook())return;const S=SGN;SGN.t=setTimeout(async()=>{if(SGN!==S||S.q!==q)return;S.busy=true;sgDraw0();const c=C.near(),r=await seek(q,c,{day:C.day(),quick:true});if(SGN!==S||S.q!==q)return;S.busy=false;S.L=r.L.slice(0,6);S.g=r.g;sgDraw0()},gFind()?220:320);
 }
 function sgDraw0(){
   const inp=$(SGN.id);if(!inp)return sgShut();let b=$('sgl0');if(!b){b=document.createElement('div');b.id='sgl0'}if(b.previousElementSibling!==inp.closest('.spa'))inp.closest('.spa').after(b);const q=E(SGN.q);
-  b.innerHTML=SGN.pk.map(p=>`<button type="button" data-fnk="${p.id}"><i style="background:var(--green)"></i><span><b>${E(p.n)}</b><small>National park</small></span></button>`).join('')+SGN.L.map((r,i)=>`<button type="button" data-fni="${i}"><i style="background:${KIND[r.k||'poi'][2]}"></i><span><b>${E(r.n)}</b><small>${E([r.a,milesFrom(r)].filter(Boolean).join(' · '))}</small></span></button>`).join('')+(SGN.busy&&!SGN.L.length?'<p class="m">Looking</p>':'')+`<button type="button" class="alt" data-fnf="1"><span>Find “${q}” on the map</span></button><button type="button" class="alt" data-fnn="1"><span>Add “${q}” without a location</span></button>`;
+  b.innerHTML=SGN.pk.map(p=>`<button type="button" data-fnk="${p.id}"><i style="background:var(--green)"></i><span><b>${E(p.n)}</b><small>National park</small></span></button>`).join('')+SGN.L.map((r,i)=>`<button type="button" data-fni="${i}"><i style="background:${KIND[r.k||'poi'][2]}"></i><span><b>${E(r.n)}</b><small>${E([r.a,milesFrom(r)].filter(Boolean).join(' · '))}</small></span></button>`).join('')+(SGN.busy&&!SGN.L.length?'<p class="m">Looking</p>':'')+(SGN.g&&SGN.L.length?'<p class="gatt" translate="no">Google Maps</p>':'')+`<button type="button" class="alt" data-fnf="1"><span>See matches for “${q}” on a map</span></button><button type="button" class="alt" data-fnn="1"><span>Add “${q}” without a location</span></button>`;
 }
-const sgTake=(id,o)=>{const C=FINDIN[id],k=C.kind();$(id).value='';sgShut();C.put({n:str(o.n,80),c:k&&k!=='poi'?k:o.k||'poi',lat:o.lat??null,lon:o.lon??null})};
+async function sgTake(id,o){const C=FINDIN[id],k=C.kind();$(id).value='';sgShut();if(o.p)try{o=await gSpot(o)}catch(e){gfFail(e);pickNew(o.n,{near:C.near(),day:C.day(),kind:k,put:C.put});return}C.put({n:str(o.n,80),c:k&&k!=='poi'?k:o.k||'poi',lat:o.lat??null,lon:o.lon??null,...gid(o)})}
 // The Add button, or Enter: open the map with the matches, so the right one is always your choice
 function sgGo(id){
   const inp=$(id),q=inp.value.trim(),C=FINDIN[id];if(!q){inp.focus();return}const pk=C.park&&parkNamed(q);if(pk){inp.value='';sgShut();C.park(pk.id);return}
@@ -57,7 +59,7 @@ function sgGo(id){
 function pickClick(b,D){
   if(D.fni!==undefined){const r=SGN?.L[+D.fni];if(r)sgTake(SGN.id,r);return true}if(D.fnk){const C=SGN&&FINDIN[SGN.id];if(C){$(SGN.id).value='';sgShut();C.park(D.fnk)}return true}
   if(D.fnf){if(SGN)sgGo(SGN.id);return true}if(D.fnn){if(SGN)sgTake(SGN.id,{n:SGN.q});return true}
-  if(D.addto){const e=HUB.log[D.addto];if(!e)return true;const P=e.places.filter(p=>p.lat!==null);pickNew('',{near:P.at(-1)||PARKS[e.parks[0]]||dayKnown(e.trip,e.date).near||PTS.home,day:P,put:async o=>{const x=HUB.log[e.id];if(!x)return;if(x.places.some(p=>p.n===o.n)){toast(o.n+' is already on this day.');return}await hubSet('log',x.id,{...x,places:[...x.places,o]});render();toast(o.n+' added.')}});return true}
+  if(D.addto!==undefined){tripAdd(D.addto);return true}if(D.tapick){tripPick();return true}if(D.tbed){tripBed(D.tbed);return true}
   return false;
 }
 document.addEventListener('input',e=>{if(FINDIN[e.target.id])sgType(e.target)});

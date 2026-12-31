@@ -45,7 +45,7 @@ function bookDraw(){
   $('book-s').innerHTML=Object.entries(BKS).map(([k,[n]])=>`<button type="button" class="bko${k===s?' on':''}" data-bks="${k}" aria-pressed="${k===s}">${tripBook(id,k,c)}<b>${n}</b></button>`).join('');
   $('book-c').innerHTML=BKC.map((n,i)=>`<button type="button" class="bkc${i===c?' on':''}" data-bkc="${i}" aria-pressed="${i===c}" aria-label="${n}" title="${n}" style="background:${LEA[i][0]}"></button>`).join('');
 }
-function bookClick(D){
+function bookClick(D){if(pbClick(D))return true;
   if(D.book){bkT=D.book;bookDraw();$('bookd').showModal();return true}
   if(D.bks){bookSave(D.bks+bookCol(bkT));document.querySelector(`[data-bks="${D.bks}"]`)?.focus();return true}if(D.bkc){bookSave(bookOf(bkT)[0]+D.bkc);document.querySelector(`[data-bkc="${D.bkc}"]`)?.focus();return true}return false;
 }

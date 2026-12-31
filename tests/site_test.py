@@ -36,7 +36,7 @@ class Server(SimpleHTTPRequestHandler):
             return self.out(CONFIG, 'text/javascript')
         if self.path == '/fb':
             with LOCK:
-                return self.out(json.dumps({'d': {k: (v if not k.startswith(('photos', 'thumbs')) else 1) for k, v in D.items()}, 'v': V}, sort_keys=True))
+                return self.out(json.dumps({'d': {k: (v if not k.startswith(('photos', 'thumbs', 'files')) else 1) for k, v in D.items()}, 'v': V}, sort_keys=True))
         if self.path.startswith('/doc/'):
             with LOCK:
                 return self.out(json.dumps(D.get(self.path[5:])))
@@ -1529,6 +1529,193 @@ def pencil_shows_on_phones(b):
     p.g.locator('.gp .gpe').first.tap()
     p.wait(300)
     eq(p.js("$('phd').open"), True)
+    p.c.close()
+
+
+def tiny_pdf(lines, pad=0):
+    """A small real PDF holding these lines, made larger with padding when asked."""
+    body = 'BT /F1 12 Tf 60 740 Td 16 TL ' + ' '.join('(' + l.replace('(', '').replace(')', '') + ') Tj T*' for l in lines) + ' ET'
+    objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+            f'<</Length {len(body)}>>stream\n{body}\nendstream', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']
+    if pad:
+        objs.append(f'<</Length {pad}>>stream\n' + 'x' * pad + '\nendstream')
+    out, at = '%PDF-1.4\n', []
+    for i, o in enumerate(objs, 1):
+        at.append(len(out))
+        out += f'{i} 0 obj{o}endobj\n'
+    x = len(out)
+    out += f'xref\n0 {len(objs) + 1}\n0000000000 65535 f \n' + ''.join(f'{a:010d} 00000 n \n' for a in at) + f'trailer<</Size {len(objs) + 1}/Root 1 0 R>>\nstartxref\n{x}\n%%EOF'
+    return out.encode('latin1')
+
+
+CAMP = ['Recreation.gov Reservation Confirmation', 'Order Number: 0712345678-1', 'Kalaloch Campground, Site A014, Loop A', 'Olympic National Park', 'Jul 12 - Jul 15, 2027', 'Check-in Time: 2:00 PM Check-out Time: 11:00 AM', 'Order Date: Jan 12, 2027', 'Total Paid: $72.00']
+
+
+@check
+def documents_are_read_on_the_device(b):
+    """Common confirmations fill in a reservation, and nothing is sent anywhere to do it."""
+    p = Person(b)
+    outside(p)
+    read = lambda t: p.js("t=>{const g=readBooking(t,'scan.pdf');return g&&[g.kind,g.name,g.start,g.end||'',g.t1||'',g.conf||'',g.cost||0,g.cancel||'',g.park||'']}", t)
+    eq(read('\n'.join(CAMP)), ['Campsite', 'Kalaloch Campground, Site A014, Loop A', '2027-07-12', '2027-07-15', '14:00', '0712345678-1', 72, '', 'olym'])
+    eq(read('Lake Quinault Lodge\nConfirmation Number: 48213377\nCheck-in: Friday, July 16, 2027 after 4:00 PM\nCheck-out: Sunday, July 18, 2027 by 11:00 AM\nTotal charges: $612.40\nFree cancellation until July 9, 2027\nBooked on December 30, 2026'),
+       ['Lodging', 'Lake Quinault Lodge', '2027-07-16', '2027-07-18', '16:00', '48213377', 612.4, '2027-07-09', ''])
+    eq(read('Southwest Airlines\nConfirmation # 3ABC7Q\nFlight 1482\nIND to SEA\nDeparts Sat, Jul 10, 2027 7:05 AM\nArrives Sat, Jul 10, 2027 11:40 AM\nTotal $418.20')[:6], ['Flight', 'Southwest Airlines 1482', '2027-07-10', '2027-07-10', '07:05', '3ABC7Q'])
+    eq(read('Your Enterprise reservation\nConfirmation: 1839204455COUNT\nPick-up: 07/10/2027 12:30 PM\nReturn: 07/19/2027 10:00 AM')[:6], ['Rental car', 'Enterprise', '2027-07-10', '2027-07-19', '12:30', '1839204455COUNT'])
+    eq(read('Arches National Park Timed Entry Ticket\nReservation #: 0798877665-1\nDate: May 4, 2027\nEntry window 8:00 AM to 9:00 AM')[:6], ['Permit or tour', 'Arches National Park Timed Entry Ticket', '2027-05-04', '', '08:00', '0798877665-1'])
+    eq(read('Remember to ask the neighbor to water the plants'), None)
+    eq(p.js("mailText('Subject: Your stay\\r\\nContent-Type: text/html\\r\\nContent-Transfer-Encoding: quoted-printable\\r\\n\\r\\n<p>Check=2Din</p><script>bad()</script><p>July 4</p>')"), {'sub': 'Your stay', 's': 'Check-in\nJuly 4'})
+    p.c.close()
+
+
+@check
+def inbox_to_reservation(b):
+    """A PDF becomes a reservation with the file attached. The other person can open it, even with no signal later."""
+    a, z = Person(b, 'a@x.com'), Person(b, 'b@x.com', phone=True)
+    for p in (a, z):
+        outside(p)
+        geocoder(p)
+    a.sign_in()
+    a.js("()=>{const q=plans()[0];q.name='Washington coast';q.at=Date.now();q.status='next';q.trips[0].start='2027-07-10';save(q.id)}")
+    a.go('plans')
+    a.g.click('#pl-in')
+    a.g.set_input_files('#ib-f', {'name': 'scan.pdf', 'mimeType': 'application/pdf', 'buffer': tiny_pdf(CAMP, 1500000)})
+    a.g.wait_for_selector('[data-ppadd]', timeout=15000)
+    eq(a.js("Object.values(HUB.papers).map(d=>[d.name,d.type,d.n,tripName(d.trip),d.box])"), [['Kalaloch Campground, Site A014, Loop A', 'application/pdf', 3, 'Washington coast', 1]])
+    a.g.click('[data-ppadd]')
+    eq(a.js("[$('s-name').value,$('s-start').value,$('s-end').value,$('s-conf').value,$('s-kind').value,tripName($('s-trip').value)]"), ['Kalaloch Campground, Site A014, Loop A', '2027-07-12', '2027-07-15', '0712345678-1', 'Campsite', 'Washington coast'])
+    a.g.click('#s-save')
+    a.wait(300)
+    eq(a.js("[paperBox().length,papersTo('s:'+Object.values(HUB.stays)[0].id).length]"), [0, 1])
+    a.g.click('#ib-done')
+    a.g.wait_for_function('UP.size===0&&hdirty.size===0', timeout=25000)
+    eq(len([k for k in D if k.startswith('files/')]), 3)
+    # The other person gets the record, and the file comes down by itself
+    z.sign_in()
+    z.g.wait_for_function("(async()=>(await idb.keys('img')).filter(k=>k.startsWith('files/')).length===3)()", timeout=25000)
+    z.js("()=>{cur=Object.values(HUB.stays)[0].trip;ktab.v='stay';bookings.set=true;go('bookings')}")
+    z.wait(400)
+    z.js("import(new URL('pdf/pdf-4.10.38.js',document.baseURI).href)")
+    z.g.locator('.dch').first.click()
+    z.g.wait_for_selector('.pvp[data-ok]', timeout=15000)
+    z.g.click('#pv-x')
+    z.c.set_offline(True)
+    size = z.js("(async()=>(await paperBlob(Object.values(HUB.papers)[0]))?.size)()")
+    assert size > 1500000, size
+    z.c.set_offline(False)
+    # Deleting waits in Recently deleted, comes back whole, then goes for good
+    a.js("binIt('papers',Object.keys(HUB.papers)[0],'x')")
+    a.wait(300)
+    a.js("binBack(binned()[0].id)")
+    a.wait(300)
+    eq(a.js("[Object.keys(HUB.papers).length,binned().length]"), [1, 0])
+    a.js("binIt('papers',Object.keys(HUB.papers)[0],'x')")
+    a.wait(200)
+    a.js("binDrop(binned())")
+    a.wait(3000)
+    eq([k for k in D if k.startswith(('files/', 'papers/'))], [])
+    a.c.close()
+    z.c.close()
+
+
+@check
+def any_document_is_kept(b):
+    """Pictures, pasted email and files the site can't show are all kept, go with a trip or a permit, turn up in search, and are in the backup."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js("()=>{const q=plans()[0];q.name='Everything';q.at=Date.now();q.status='next';save(q.id);cur=q.id;render()}")
+    jpg = p.js("()=>{const c=document.createElement('canvas');c.width=90;c.height=60;c.getContext('2d').fillRect(0,0,60,40);return c.toDataURL('image/jpeg').split(',')[1]}")
+    import base64
+    p.go('home')
+    p.js("inboxOpen('')")
+    p.g.set_input_files('#ib-f', [{'name': 'IMG_1.jpg', 'mimeType': 'image/jpeg', 'buffer': base64.b64decode(jpg)}, {'name': 'boarding.pkpass', 'mimeType': 'application/vnd.apple.pkpass', 'buffer': b'PK123'}, {'name': 'page.html', 'mimeType': 'text/html', 'buffer': b'<h1>Trail notes</h1><img src=x onerror="window.bad=1"><script>window.bad=1</script>'}])
+    p.g.wait_for_function('paperBox().length===3&&!IB.busy.size', timeout=15000)
+    p.g.fill('#ib-x', 'Subject: Cave tour\nWild Cave Tour ticket\nConfirmation: WC88231\nDate: June 3, 2027')
+    p.g.click('#ib-go')
+    p.wait(500)
+    eq(p.js("paperBox().length"), 4)
+    p.g.click('#ib-done')
+    p.wait(200)
+    assert '4 documents to sort' in p.g.inner_text('#wh')
+    for name in ('page', 'boarding'):
+        p.js("n=>paperOpen(Object.values(HUB.papers).find(d=>d.name===n).id)", name)
+        p.wait(400)
+        assert ('Trail notes' if name == 'page' else 'Save a copy') in p.g.inner_text('#pv-b')
+        p.g.click('#pv-x')
+    eq(p.js('window.bad'), None, 'nothing inside a document ever runs')
+    # Put the pasted one with a permit, which marks it booked and fills in the number
+    p.js("()=>paperEdit(Object.values(HUB.papers).find(d=>/Cave/.test(d.name)).id)")
+    p.js("()=>{$('pp-trip').value=cur;$('pp-trip').dispatchEvent(new Event('change',{bubbles:true}))}")
+    k = p.js("()=>[...$('pp-to').options].find(o=>o.value.startsWith('t:')).value")
+    p.g.select_option('#pp-to', k)
+    p.g.click('#pp-save')
+    p.wait(300)
+    eq(p.js("k=>plan().books[k.slice(2)]", k), {'done': True, 'ref': 'WC88231'})
+    # Backup and restore
+    p.js("()=>{window.got='';window.file=async(n,d)=>{window.got=Array.isArray(d)?d.join(''):d}}")
+    p.js('backup()')
+    p.g.wait_for_function('window.got.length>50', timeout=10000)
+    n = p.js("()=>{const d=JSON.parse(got);return [Object.keys(d.hub.papers).length,Object.keys(d.img).filter(k=>k.startsWith('files/')).length]}")
+    eq(n, [4, 3])
+    q = Person(b)
+    q.js('t=>load(t)', p.js('got'))
+    q.wait(200)
+    q.g.click('#bk-go')
+    q.wait(900)
+    eq(q.js("(async()=>[Object.keys(HUB.papers).length,(await paperBlob(Object.values(HUB.papers).find(d=>d.name==='boarding')))?.size])()"), [4, 5])
+    q.c.close()
+    p.c.close()
+
+
+@check
+def printed_trip_book(b):
+    """A trip lays out as a book: the whole story in order, choices saved with the trip, and a real PDF with one picture per page."""
+    import base64, re, tempfile, os
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js("""async()=>{const mk=(w,h,c)=>{const v=document.createElement('canvas');v.width=w;v.height=h;const g=v.getContext('2d');g.fillStyle=c;g.fillRect(0,0,w,h);return v.toDataURL('image/jpeg',.8)};
+      const S=[[600,400],[400,600],[600,400],[700,300],[400,600],[600,400],[600,400],[500,500]],ph=[];for(let i=0;i<S.length;i++){const d=mk(...S[i],`hsl(${i*40} 50% 50%)`);for(const k of ['photos/','thumbs/'])await idb.put('img',k+'bk'+i,{d,up:true});ph.push({id:'bk'+i,cap:i?'':'First light'})}
+      const e=Object.values(HUB.log).find(e=>ofTrip(e,'dv'));window.bookDay=e.date;await hubSet('log',e.id,{...e,text:'Word number '.repeat(900)+'the very end.',photos:ph})}""")
+    p.js("openTrip('dv')")
+    p.g.click('[data-tbook]')
+    p.g.wait_for_function("PB.B&&!$('pb-go').disabled", timeout=15000)
+    L = p.js("PB.B.pages.map(p=>p.l)")
+    eq([L[0], L[2], L[-1], len(L) % 2], ['Front cover', 'Title page', 'Back cover', 0])
+    assert any('continued' in x for x in L), L
+    # Every photo is in the book once, not counting the cover, and none of the words are lost
+    eq(sorted(p.js("PB.B.pages.filter(p=>p.k!=='cover').flatMap(p=>p.ph.map(x=>x.id))")), [f'bk{i}' for i in range(8)])
+    said = p.js("""async()=>{let s='';const o=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){s+=t+' ';return o.call(this,t,...a)};const c=document.createElement('canvas');for(let i=0;i<PB.B.pages.length;i++)await pbDraw(c,PB.B,i,.5,0);CanvasRenderingContext2D.prototype.fillText=o;return s}""")
+    assert said.count('number') >= 899 and 'very end.' in said, said.count('number')
+    # Choices are saved with the trip
+    p.js("pbAsk(PB.B.pages.findIndex(p=>p.k==='day'),PB.B.pages.find(p=>p.k==='day').ph)")
+    p.g.locator('[data-pbu^="h:"]').first.click()
+    p.wait(500)
+    p.g.select_option('#pb-s', 'q')
+    p.wait(500)
+    p.js("pbSave({c:'bk3'})")
+    p.wait(700)
+    eq(p.js("[(P.dv||HUB.past.dv).pb.s,(P.dv||HUB.past.dv).pb.h.length,PB.B.photos,PB.B.pages[0].im[0],PB.B.W]"), ['q', 1, 7, 'bk3', 612])
+    p.g.locator('[data-pball]').click()
+    p.wait(700)
+    eq(p.js("PB.B.photos"), 8)
+    p.g.check('#pb-b')
+    p.wait(700)
+    with p.g.expect_download(timeout=90000) as d:
+        p.g.click('#pb-go')
+    f = os.path.join(tempfile.mkdtemp(), 'b.pdf')
+    d.value.save_as(f)
+    raw = open(f, 'rb').read()
+    n = p.js('PB.B.pages.length')
+    eq([d.value.suggested_filename.endswith(' book.pdf'), raw[:8], raw.count(b'/DCTDecode'), raw.count(b'MediaBox[0 0 630 630]'), raw.count(b'/Width 2625/Height 2625')], [True, b'%PDF-1.4', n, n, n])
+    # The table at the end points at every piece
+    at = int(re.search(rb'startxref\n(\d+)', raw).group(1))
+    for i, m in enumerate(re.findall(rb'(\d{10}) 00000 n ', raw[at:]), 1):
+        assert raw[int(m):].startswith(b'%d 0 obj' % i), i
+    if os.environ.get('KEEP_BOOK'):
+        open(os.environ['KEEP_BOOK'], 'wb').write(raw)
     p.c.close()
 
 

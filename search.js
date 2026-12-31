@@ -23,6 +23,7 @@ function searchAll(q){
 // Reservations, confirmation numbers, plans that aren't in the log yet, packing lists and trip notes
 function bookHits(W){
   const o=[],put=(k,n,s,x='')=>o.push({k,n,s,x});
+  for(const d of Object.values(HUB.papers))if(fHit([d.name,d.note,d.txt].join(' '),W))put('paper:'+d.id,d.name,['Document',tripName(d.trip)].filter(Boolean).join(', '),fHit(d.name,W)?'':clauseAt(d.txt,Math.max(0,plainTxt(d.txt).indexOf(W[0]?.w||W[0]||''))).slice(0,160));
   for(const s of Object.values(HUB.stays))if(fHit([s.name,s.kind,s.conf,s.note,s.pa,s.pb,s.park&&PARKS[s.park]?.n].join(' '),W))put('stay:'+s.id,s.name,[s.kind,s.start&&longDate(toD(s.start)),s.conf&&'confirmation '+s.conf].filter(Boolean).join(', '),s.note&&fHit(s.note,W)?s.note:'');
   const c0=cur;for(const p of plans().filter(p=>(ours(p)||p.status)&&!isH(p))){cur=p.id;
     if(p.trips[0].stops.length)for(const r of calc(p.trips[0]).rows)for(const x of permits(r,p))if(x.b.ref&&fHit(x.b.ref+' '+x.p.n,W))put('kit:'+p.id+':tix',x.p.n,p.name+', confirmation '+x.b.ref);
@@ -34,7 +35,7 @@ function bookHits(W){
 function srchDraw(){
   const q=$('fq').value,R=searchAll(q),n=R?{log:R.log.length,place:R.place.length,hike:R.hike.length,photo:R.photo.length,book:R.book.length}:{};if(R)n.all=n.log+n.place+n.hike+n.photo+n.book+R.jump.length;
   $('fk').hidden=!R;$('fk').innerHTML=R?FKS.map(([k,t])=>`<button class="chip${fkd===k?' on':''}" type="button" data-fk="${k}" aria-pressed="${fkd===k}">${t} (${n[k]})</button>`).join(''):'';
-  if(!R){$('fsay').textContent='Finds words in your log, places, hikes, photo captions, bookings, confirmation numbers and trip notes.';$('fout').innerHTML='';fL=[];return}
+  if(!R){$('fsay').textContent='Finds words in your log, places, hikes, photo captions, bookings, documents, confirmation numbers and trip notes.';$('fout').innerHTML='';fL=[];return}
   $('fsay').textContent=n[fkd]?'':fkd==='all'?`Nothing matches "${q.trim()}". Try fewer words.`:'None of these match.';fL=R.photo.map(x=>x.k);const W=R.W,one=fkd!=='all';
   const sec1=(k,t,L,f,wrap=h=>`<ul class="fr">${h}</ul>`)=>{if(!L.length||one&&fkd!==k)return '';const c=one?fmore?1e4:60:k==='photo'?8:5;return `<section><h3>${t}</h3>${wrap(L.slice(0,c).map(f).join(''))}${L.length>c?`<p><button class="b sm" data-${one?'fmore="1"':`fkd="${k}"`}>See all ${L.length}</button></p>`:''}</section>`};
   const row=(k,h,s,x='')=>`<li><button data-fgo="${E(k)}"><b>${h}</b><span class="m">${s}</span>${x?`<span class="fx1">${x}</span>`:''}</button></li>`;
@@ -59,6 +60,7 @@ function srchClick(D){
   const [t,id,...r]=D.fgo.split(':'),W=terms($('fq').value);$('fnd').close();
   if(t==='park')openPark(id);
   else if(t==='trip'){if(taken().includes(id))openTrip(id);else{cur=id;go(plan().trips[0].stops.length?'days':'plan')}}
+  else if(t==='paper')paperOpen(id);
   else if(t==='stay')openStay(HUB.stays[id]);
   else if(t==='kit'){cur=id;ktab.v=r[0];bookings.set=true;go('bookings')}
   else if(t==='day'){cur=id;openDay(r.join(':'))}

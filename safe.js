@@ -25,8 +25,8 @@ function load(txt){
   $('bk-w').hidden=!newer.length;$('bk-c').checked=false;$('bk-go').disabled=!add.length&&!diff.length;$('bkd').showModal();
 }
 async function loadGo(){
-  const {d,add,diff}=BK,all=$('bk-c').checked;$('bkd').close();BK=null;const L=[...add,...diff.filter(x=>all||(x.mine.at||0)<(x.v.at||0))],ids=new Set(L.flatMap(x=>x.v.photos||[]).map(p=>p.id));
-  const have=new Set(await idb.keys('img').catch(()=>[]));for(const [k,v] of Object.entries(d.img||{})){const id=k.split('/')[1];if(/^(thumbs|photos)\/[\w-]{1,80}$/.test(k)&&JPG.test(v)&&ids.has(id)&&!have.has(k)){try{await idb.put('img',k,{d:v,up:true});await markUp(k)}catch{}}}
+  const {d,add,diff}=BK,all=$('bk-c').checked;$('bkd').close();BK=null;const L=[...add,...diff.filter(x=>all||(x.mine.at||0)<(x.v.at||0))],ids=new Set(L.flatMap(x=>[...(x.v.photos||[]).map(p=>p.id),...(x.c==='papers'?[x.v.id]:[])]));
+  const have=new Set(await idb.keys('img').catch(()=>[]));for(const [k,v] of Object.entries(d.img||{})){const id=k.split('/')[1].replace(/^(d.+)_\d+$/,'$1');if((/^(thumbs|photos)\/[\w-]{1,80}$/.test(k)&&JPG.test(v)||/^files\/[\w-]{1,80}_\d{1,2}$/.test(k)&&B64.test(v))&&ids.has(id)&&!have.has(k)){try{await idb.put('img',k,{d:v,up:true});await markUp(k)}catch{}}}
   hubMany(L.filter(x=>x.c!=='plans').map(x=>[x.c,x.v.id,x.v]));for(const {c,v} of L)if(c==='plans'){past.push(snap(v.id));v.at=Date.now();P[v.id]=v;save(v.id)}next=[];
   if(d.settings&&(all||same({...SET,seen:{},nps:''},{...DEF,seen:{},nps:''}))){loadSet(d.settings);save('settings')}if(!P[cur]||P[cur].gone)cur=first();sel=null;ord=null;render(true);toast(L.length?`${pl(L.length,'item')} loaded.`:'Nothing needed loading.');
 }

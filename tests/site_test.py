@@ -589,6 +589,89 @@ def planner_finds_small_towns(b):
     p.c.close()
 
 
+@check
+def planner_takes_any_stop(b):
+    """The planner takes parks, towns and quick stops in any order, and the drive goes through them."""
+    p = Person(b)
+    geocoder(p)
+    p.js("()=>{const x=blank();x.name='West';x.at=1;x.trips[0].start='2027-04-01';addPlan(x);go('plan')}")
+    p.wait()
+    seq = "seqOf(t2()).map(a=>(a.s?'S:':'v:')+(a.s||a.v).n)"
+
+    def add(name):
+        p.g.locator('#pl-n').press_sequentially(name, delay=15)
+        p.g.click('#sgl0 [data-fni], #sgl0 [data-fnk]')
+        p.wait()
+    add('Death Valley')
+    p.g.click('[data-insat="0"]')
+    add('Lone Pine')
+    direct = p.js("calc(t2()).legs[1].mi")
+    add('Alabama Hills')
+    p.g.click('[data-insat="x"]')
+    eq(p.js(seq), ['S:Lone Pine', 'v:Alabama Hills', 'S:Death Valley'])
+    eq(p.js("t2().stops.map(s=>s.d)[0]"), 1, 'a town is one night')
+    assert p.js("calc(t2()).legs[1].parts.length") == 2 and p.js("calc(t2()).legs[1].mi") >= direct
+    eq(p.js("segs(t2()).slice(1,3).map(x=>x.b.n)"), ['Alabama Hills', 'Death Valley'], 'the map line goes through it')
+    eq(p.js("planDays(plan()).flatMap(D=>dayItems(D).map(x=>[D.r.s.n,x.n]))"), [['Death Valley', 'Alabama Hills']], 'it is on its day too')
+    add('Mosaic')
+    eq(p.js(seq)[-1], 'v:Mosaic Canyon', 'after the last stop is on the way home')
+    eq(p.js("calc(t2()).back.parts.length"), 2)
+    p.g.locator('.st.via .grip').last.focus()
+    p.g.keyboard.press('ArrowUp')
+    p.wait()
+    eq(p.js(seq), ['S:Lone Pine', 'v:Alabama Hills', 'v:Mosaic Canyon', 'S:Death Valley'])
+    p.js("$('list').scrollTop=0;document.querySelector('.st').scrollIntoView({block:'start'})")
+    a, z = p.g.locator('.st .grip').nth(1).bounding_box(), p.g.locator('.st').first.bounding_box()
+    p.g.mouse.move(a['x'] + 5, a['y'] + 8)
+    p.g.mouse.down()
+    p.g.mouse.move(a['x'] + 5, a['y'] - 20, steps=4)
+    p.g.mouse.move(z['x'] + 20, z['y'] + 5, steps=8)
+    p.g.mouse.up()
+    p.wait()
+    eq(p.js(seq), ['v:Alabama Hills', 'S:Lone Pine', 'v:Mosaic Canyon', 'S:Death Valley'], 'dragged with the mouse')
+    p.g.locator('.st.via [data-swap]').first.click()
+    p.wait()
+    eq(p.js(seq)[0], 'S:Alabama Hills')
+    p.g.locator('.st:not(.via) [data-swap]').first.click()
+    p.wait()
+    eq(p.js(seq)[0], 'v:Alabama Hills')
+    p.js("dropRow(t2().stops[0].k)")
+    eq(p.js(seq), ['v:Alabama Hills', 'v:Mosaic Canyon', 'S:Death Valley'], 'removing a stop keeps the others')
+    p.js("commit(p=>setStops(p.trips[0],[mk(PARKS.zion),...p.trips[0].stops].reverse()))")
+    eq(sorted(p.js(seq)), sorted(['v:Alabama Hills', 'v:Mosaic Canyon', 'S:Death Valley', 'S:Zion']), 'reordering keeps them too')
+    before = p.js(seq)
+    p.g.reload()
+    p.wait(900)
+    p.go('plan')
+    eq(p.js(seq), before, 'kept after a reload')
+    p.c.close()
+
+
+@check
+def past_trip_follows_roads(b):
+    """The trip map and miles use real roads, including the drive to a park that is only tagged."""
+    p = Person(b)
+    geocoder(p)
+    asked = []
+
+    def road(r):
+        asked.append(r.request.url)
+        r.fulfill(body=json.dumps({'code': 'Ok', 'routes': [{'distance': 160934.4, 'duration': 7200, 'geometry': '_p~iF~ps|U_ulLnnqC_mqNvxq`@'}]}), content_type='application/json', headers={'access-control-allow-origin': '*'})
+    p.c.route('https://router.project-osrm.org/**', road)
+    p.js("""async()=>{await hubSet('past','dv',{id:'dv',name:'Death Valley',start:'2023-03-04',end:'2023-03-06',parks:['deva'],url:'',note:''});
+      const e=(id,date,parks,places,bed)=>hubSet('log',id,{id,date,title:'',text:'x',parks,place:'',places,bed,lat:null,lon:null,trip:'dv',by:'A',photos:[]});const lp={n:'Lone Pine',c:'town',lat:36.606,lon:-118.063};
+      await e('e1','2023-03-04',[],[{n:'Los Angeles',c:'town',lat:34.05,lon:-118.24}],lp);await e('e2','2023-03-05',['deva'],[],null);await e('e3','2023-03-06',['jotr'],[],null)}""")
+    p.js("openTrip('dv')")
+    p.wait(5000)
+    eq(len(asked), 3, 'one drive a day')
+    eq(p.js("tripMiles('dv')"), 300)
+    assert '300 miles' in p.g.inner_text('#v-trip .tot'), p.g.inner_text('#v-trip .tot')
+    eq(p.js("Object.values(tripDays(tripLog('dv'))).map(d=>d.S.map(x=>x.n))"), [['Los Angeles', 'Lone Pine'], ['Death Valley'], ['Joshua Tree']])
+    eq(p.js("document.querySelectorAll('#tmap path[stroke-dasharray]').length-document.querySelectorAll('#tmap path[stroke=\"var(--edge)\"]').length"), 0, 'no dashed line left')
+    eq(p.js("tripDays([{id:'a',date:'2026-01-01',at:0,parks:['olym'],places:[{n:'Forks',c:'town',lat:47.95,lon:-124.385}]}]).a.S.length"), 1, 'a day already near its park is left alone')
+    p.c.close()
+
+
 def main():
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), Server)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

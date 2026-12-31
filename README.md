@@ -98,6 +98,7 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `pick.js` | Finding a place as you type, dragging places into order, and how pop-ups open and close |
 | `safe.js` | Half-written edits, loading a backup, the Back button and signing out |
 | `today.js` | Home during a trip |
+| `stops.js` | The planner's list: stops, quick stops and adding between them |
 | `build.js` | Filling in a past trip day by day |
 | `history.js` | Reads past trips saved by earlier versions |
 | `offline.js` | Topographic maps saved on the device, from the U.S. Geological Survey's public domain map service |
@@ -131,4 +132,4 @@ Every pull request runs `tests/site_test.py` on GitHub: it opens every page at p
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-33`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-34`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

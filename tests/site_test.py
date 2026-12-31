@@ -1685,6 +1685,8 @@ def printed_trip_book(b):
       const e=Object.values(HUB.log).find(e=>ofTrip(e,'dv'));window.bookDay=e.date;await hubSet('log',e.id,{...e,text:'Word number '.repeat(900)+'the very end.',photos:ph})}""")
     p.js("openTrip('dv')")
     p.g.click('[data-tbook]')
+    p.g.wait_for_selector('.bs.in .bs-pg canvas', timeout=20000)
+    p.g.click('#bs-pr')
     p.g.wait_for_function("PB.B&&!$('pb-go').disabled", timeout=15000)
     L = p.js("PB.B.pages.map(p=>p.l)")
     eq([L[0], L[2], L[-1], len(L) % 2], ['Front cover', 'Title page', 'Back cover', 0])
@@ -1767,6 +1769,110 @@ def official_park_maps(b):
     p.js("bmDrop(BMALL)")
     eq(p.js("(async()=>[bmHave.size,(await (await caches.open('parks27-maps')).keys()).length])()"), [0, 0])
     p.c.close()
+
+
+@check
+def slideshow_plays_itself(b):
+    """The trip opens as a book that turns its own pages, draws the drive, and answers to keys, presses and swipes."""
+    for phone in (False, True):
+        p = Person(b, phone=phone)
+        outside(p)
+        geocoder(p)
+        p.js(DV)
+        p.js("openTrip('dv')")
+        eq(p.g.inner_text('[data-tbook]'), 'Your Trip as a Book')
+        p.g.click('[data-tbook]')
+        p.g.wait_for_selector('.bs.in .bs-pg canvas', timeout=20000)
+        eq(p.js('[TBK.S.p,TBK.S.two,TBK.S.n%2]'), [0, not phone, 0])
+        p.g.wait_for_function('TBK.S.p>0&&!TBK.S.busy', timeout=9000)     # opens by itself
+        eq(p.js('TBK.S.play'), True)
+        p.g.wait_for_selector('.bs-rt', timeout=5000)                      # and the drive starts to draw
+        p.g.keyboard.press(' ')
+        eq(p.js('TBK.S.play'), False)
+        at = p.js('TBK.S.p')
+        p.g.keyboard.press('ArrowRight')
+        p.g.wait_for_function(f'TBK.S.p>{at}&&!TBK.S.busy', timeout=6000)
+        p.g.keyboard.press('ArrowLeft')
+        p.g.wait_for_function(f'TBK.S.p<={at + 1}&&!TBK.S.busy', timeout=6000)
+        p.g.keyboard.press('End')
+        p.g.wait_for_function('TBK.S.p===TBK.S.n-1', timeout=6000)
+        p.g.keyboard.press('ArrowRight')
+        eq(p.js('TBK.S.p===TBK.S.n-1'), True, 'stays on the last page')
+        # Every page of the show can be reached and none is blank by mistake
+        eq(p.js("TBK.B.pages.filter(q=>q.k==='day').length>=1&&TBK.S.pages.every(q=>q.t>=400)"), True)
+        eq(p.js('document.documentElement.scrollWidth-innerWidth'), 0)
+        p.g.keyboard.press('Home')
+        p.g.click('#bs-x')
+        p.wait(200)
+        eq(p.js("[!!TBK.S,$('bkd2').open,$('bkd2').children.length]"), [False, False, 0])
+        p.c.close()
+
+
+@check
+def shared_book_opens_for_anyone(b):
+    """A shared book opens with no account, holds only its pages, needs the owner's rule first, and stops when it's turned off."""
+    a = Person(b, 'a@x.com')
+    outside(a)
+    geocoder(a)
+    ruled = []
+
+    def rest(r):
+        k = r.request.url.split('/documents/')[1].split('?')[0]
+        cors = {'access-control-allow-origin': '*'}
+        if not k.startswith('shared/') or not ruled:
+            return r.fulfill(status=403, body='{}', content_type='application/json', headers=cors)
+        v = D.get(k)
+        if v is None:
+            return r.fulfill(status=404, body='{}', content_type='application/json', headers=cors)
+        v = json.loads(v) if isinstance(v, str) else v
+        f = {n: {'stringValue': x} if isinstance(x, str) else {'integerValue': str(x)} if isinstance(x, int) else {'doubleValue': x} for n, x in v.items()}
+        r.fulfill(body=json.dumps({'fields': f}), content_type='application/json', headers=cors)
+    a.c.route('https://firestore.googleapis.com/v1/**', rest)
+    a.js(DV)
+    a.sign_in()
+    a.js("openTrip('dv')")
+    a.g.click('[data-tbook]')
+    a.g.wait_for_selector('.bs.in .bs-pg canvas', timeout=20000)
+    a.g.click('#bs-sh')
+    a.g.click('[data-sh="make"]')
+    a.g.wait_for_selector('.shr', timeout=15000)
+    assert 'allow get: if true' in a.g.inner_text('.shr')
+    a.wait(500)
+    eq([k for k in D if k.startswith('shared/')], [], 'nothing goes up before the rule is in place')
+    ruled.append(1)
+    a.g.click('[data-sh="make"]')
+    a.g.wait_for_selector('#sh-u', timeout=60000)
+    url = a.g.input_value('#sh-u')
+    bid = url.split('b=')[1]
+    n = a.js('TBK.B.pages.length')
+    a.wait(300)
+    eq(sorted(k for k in D if k.startswith('shared/')), sorted([f'shared/{bid}'] + [f'shared/{bid}_{i}' for i in range(n)]))
+    meta = json.dumps(D[f'shared/{bid}'])
+    assert 'x.com' not in meta and '"conf"' not in meta, meta[:300]
+    # Someone else, with no account and nothing saved
+    c = b.new_context(viewport={'width': 1280, 'height': 720})
+    c.route('https://firestore.googleapis.com/v1/**', rest)
+    g = c.new_page()
+    bad = []
+    g.on('pageerror', lambda e: bad.append(str(e)))
+    real = url.split('/view.html')[1]
+    c.route('**/firebase-config.js', lambda r: r.fulfill(body="window.FIREBASE_CONFIG={apiKey:'k',projectId:'p'}", content_type='text/javascript'))
+    g.goto(f'http://localhost:{PORT}/view.html{real}')
+    g.wait_for_selector('.bs.in .bs-pg img', timeout=20000)
+    eq(g.title(), 'Death Valley')
+    g.wait_for_selector('.bs-rt', timeout=9000)
+    eq(g.locator('#bs-sh,#bs-pr').count(), 0)
+    eq(bad, [])
+    # Turned off, the link stops and the pages are gone
+    a.g.click('[data-sh="off"]')
+    a.js("$('ou-ok')?.click()") if a.js("!!$('ou-ok')") else a.g.get_by_role('button', name='Turn it off').click()
+    a.g.wait_for_selector('[data-sh="make"]', timeout=15000)
+    a.wait(500)
+    eq([k for k in D if k.startswith('shared/')], [])
+    g.reload()
+    g.wait_for_function("document.getElementById('msg').textContent.includes('no longer')", timeout=9000)
+    c.close()
+    a.c.close()
 
 
 def main():

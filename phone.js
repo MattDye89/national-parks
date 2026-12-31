@@ -1,5 +1,5 @@
 // Everything that makes the site behave like an app on a phone: the tab bar, updates, uploads that resume, and protected storage.
-const APPV='parks27-50';   // must match V in sw.js and the version line in index.html
+const APPV='parks27-51';   // must match V in sw.js and the version line in index.html
 const STAND=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 document.documentElement.classList.toggle('app',STAND);
 // iOS reads the status bar setting only when the icon is added. A tall top inset means this icon has the old setting.
@@ -58,7 +58,7 @@ const FACT={moreb:()=>moreMenu($('moremenu').hidden),msign:()=>{moreMenu(false);
   savef:()=>{const f=file.held;file.held=null;$('toast').hidden=true;if(f)navigator.share({files:[f]}).catch(()=>{})}};
 function phoneSet(){
   const n=upN(),li=[STAND?'Running as an app from your Home Screen.':'Running in a browser.',OLDBAR?'The top of the screen looks blurred because this icon was added before a fix. When it says All changes saved, remove the icon and add it again from Safari.':'',kept?'This device has agreed to keep your saved data.':kept===false?'This device may clear saved data if space runs low. Anything shared through Firebase is safe.':'',n?pl(n,'photo')+' waiting to upload.':CLOUD?'No photos waiting to upload.':'','Version '+APPV.split('-')[1]+'.'].filter(Boolean);
-  $('phl').innerHTML=li.map(x=>`<li>${E(x)}</li>`).join('');$('phi').hidden=STAND;$('chk').hidden=!reg;
+  $('phl').innerHTML=li.map(x=>`<li>${E(x)}</li>`).join('');$('phi').hidden=STAND;$('chk').hidden=!reg;bmSet();
 }
 function phoneInit(){
   OLDBAR=STAND&&IOS&&innerHeight>innerWidth&&topInset()>30;document.documentElement.classList.toggle('oldbar',OLDBAR);

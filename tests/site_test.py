@@ -742,7 +742,7 @@ def photos_page_stays_still(b):
 
 GOOGLE = r"""(()=>{const E=Math.PI/180;class LatLng{constructor(a,b){if(typeof a==='object'){b=a.lng;a=a.lat}this.a=+a;this.b=+b}lat(){return this.a}lng(){return this.b}}
 class Bus{addListener(k,f){(this.l??={})[k]=[...(this.l?.[k]||[]),f];return {remove(){}}}fire(k,e){for(const f of this.l?.[k]||[])f(e)}}
-class Map1 extends Bus{constructor(el,o){super();window.gmaps=(window.gmaps||0)+1;el.style.position||='relative';this.el=el;el.dataset.gm=1;this.o=o;this.c=o.center;this.z=o.zoom;(window.gall??=[]).push(this)}
+class Map1 extends Bus{constructor(el,o){super();window.gmaps=(window.gmaps||0)+1;el.style.position||='relative';this.el=el;el.dataset.gm=1;this.o=o;this.c=o.center;this.z=o.zoom;(window.gall??=[]).push(this);(window.gopts??=[]).push(o)}
   k(){return 256*2**this.z/360}y(la){return Math.log(Math.tan(Math.PI/4+la*E/2))/E}la(y){return (2*Math.atan(Math.exp(y*E))-Math.PI/2)/E}
   px(p){const W=this.el.clientWidth,H=this.el.clientHeight;return {x:W/2+(p.lng()-this.c.lng)*this.k(),y:H/2-(this.y(p.lat())-this.y(this.c.lat))*this.k()}}
   un(q){const W=this.el.clientWidth,H=this.el.clientHeight;return new LatLng(this.la(this.y(this.c.lat)-(q.y-H/2)/this.k()),this.c.lng+(q.x-W/2)/this.k())}
@@ -911,6 +911,43 @@ def along_the_way(b):
             p.wait(400)
             assert 'Corn Palace' in p.js("seqOf(t2()).map(a=>(a.s||a.v).n)")
         p.c.close()
+
+
+@check
+def next_step_in_one_place(b):
+    """Every planner step has its next button in the same corner, and the trip's numbers show on the first two."""
+    p = Person(b)
+    outside(p, roads=False)
+    p.js("()=>{const x=blank();x.name='West';x.at=1;addPlan(x);for(const k of ['badl','wica'])miss(k);go('plan')}")
+    p.wait(400)
+    spots, want = [], [('plan', 'along the way'), ('way', 'plan each day'), ('days', 'trip guide'), ('guide', 'bookings'), ('bookings', 'commit')]
+    for v, say in want:
+        eq(p.js('view'), v)
+        eq(p.g.inner_text('#snext'), 'Next: ' + say)
+        eq(p.g.is_visible('#figs'), v in ('plan', 'way'), 'numbers on ' + v)
+        q = p.g.locator('#snext .b').bounding_box()
+        spots.append((round(q['x'] + q['width']), round(q['y'])))
+        p.g.click('#snext .b')
+        p.wait(500)
+    assert max(s[0] for s in spots) - min(s[0] for s in spots) < 3 and max(s[1] for s in spots) - min(s[1] for s in spots) < 22, spots
+    assert p.js('!!openDlg()') or p.js("plan().status") == 'next', 'the last button does not commit'
+    p.c.close()
+
+
+@check
+def google_maps_are_sharp(b):
+    """Google maps use the sharp kind, with a map ID for custom colors only when one is saved."""
+    p = Person(b)
+    outside(p)
+    p.js("()=>{gset(GK,'K');gAuto()}")
+    p.wait(500)
+    p.js("()=>{const x=blank();x.at=1;addPlan(x);miss('badl');go('plan')}")
+    p.wait(600)
+    eq(p.js("(o=>[o.renderingType,'mapId' in o,'styles' in o,'isFractionalZoomEnabled' in o])(gopts[0])"), ['VECTOR', False, False, False])
+    p.js("()=>{gopen();$('gmid').value='abcdef123456';gSave()}")
+    p.wait(300)
+    eq(p.js("[SET.gmid,gOpts({}).mapId]"), ['abcdef123456'] * 2)
+    p.c.close()
 
 
 def main():

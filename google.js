@@ -12,9 +12,9 @@ async function gAuto(){
 }
 addEventListener('online',()=>{if(!GS.on)GS.bad='';gAuto()});
 function gSave(){
-  const k=$('gkey').value.trim();if(!/^[\w-]+$/.test(k)){toast('Paste your Google Maps key first.');return}const had=GS.on&&gkey()!==k;GS.bad=SP.bad='';SP.key='';
-  if(live){SET.gkey=k;gset(GK,'');save('settings')}else gset(GK,k);$('gdlg').close();
-  toast(had?'Key saved. Reload the page to start using it.':live?'Key saved for both of you, on every device.':'Key saved on this device. Sign in and it can be shared with every device.');render();gAuto();
+  const k=$('gkey').value.trim();if(!/^[\w-]+$/.test(k)){toast('Paste your Google Maps key first.');return}const had=GS.on&&(gkey()!==k||(SET.gmid||'')!==$('gmid').value.trim()),m=$('gmid').value.trim();if(m&&!/^[\w-]{6,60}$/.test(m)){toast('That doesn\'t look like a map ID.');return}SET.gmid=m;GS.bad=SP.bad='';SP.key='';
+  if(live){SET.gkey=k;gset(GK,'')}else gset(GK,k);save('settings');$('gdlg').close();
+  toast(had?'Saved. Reload the page to start using it.':live?'Key saved for both of you, on every device.':'Key saved on this device. Sign in and it can be shared with every device.');render();gAuto();
 }
 function gShare(){const k=gget(GK);if(!live||!k)return;SET.gkey=k;gset(GK,'');save('settings');toast('Google maps now work wherever either of you signs in.');render()}
 // Offered once, where a key was pasted into this browser before keys were shared
@@ -44,9 +44,13 @@ function legLine(a,b){
 const wantLegs=t=>{if(!gkey()||GS.bad||ROADS.down)wantRoads(segs(t).filter(x=>!x.air).map(x=>[x.a,x.b]))};
 
 /* ---------- maps ---------- */
-// Cities, roads, parks and landmarks show. Shops, transit and offices don't.
-const GBASE=()=>[...['poi.business','poi.medical','poi.school','poi.government','poi.place_of_worship','transit','administrative.land_parcel','administrative.neighborhood'].map(f=>({featureType:f,stylers:[{visibility:'off'}]})),{featureType:'landscape.natural.landcover',elementType:'geometry',stylers:[{color:GC.land}]},{featureType:'water',elementType:'geometry',stylers:[{color:GC.sea}]},{featureType:'road.local',elementType:'labels',stylers:[{visibility:'off'}]},{featureType:'administrative.province',elementType:'geometry.stroke',stylers:[{visibility:'on'},{color:GC.edge},{weight:1.2}]}];
-const gNew=(el,o={})=>gUse('maps')?new lib.Map(el,{center:{lat:38.6,lng:-96},zoom:4,disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,isFractionalZoomEnabled:true,gestureHandling:'cooperative',backgroundColor:GC.sea,styles:GBASE(),...o}):null;
+// Google draws these maps itself, sharp at every zoom level, the way its own site does. Colors set in code don't work on that kind of map,
+// so a look of your own is made in Google Cloud and switched on here with its map ID.
+const GSKIN=()=>[...['poi.business','poi.medical','poi.school','poi.government','poi.place_of_worship','transit','administrative.land_parcel','administrative.neighborhood'].map(f=>({featureType:f,stylers:[{visibility:'off'}]})),{featureType:'landscape.natural.landcover',elementType:'geometry',stylers:[{color:GC.land}]},{featureType:'water',elementType:'geometry',stylers:[{color:GC.sea}]},{featureType:'road.local',elementType:'labels',stylers:[{visibility:'off'}]},{featureType:'administrative.province',elementType:'geometry.stroke',stylers:[{visibility:'on'},{color:GC.edge},{weight:1.2}]}];
+const gOpts=o=>({center:{lat:38.6,lng:-96},zoom:4,renderingType:'VECTOR',...(SET.gmid?{mapId:SET.gmid}:{}),disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,tiltInteractionEnabled:false,headingInteractionEnabled:false,gestureHandling:'cooperative',...o});
+const gNew=(el,o={})=>gUse('maps')?new lib.Map(el,gOpts(o)):null;
+// The site's colors, ready to import as a map style in Google Cloud
+const gSkin=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(GSKIN(),null,1));toast('Colors copied. Paste them into the JSON tab in Google Cloud.')}catch{toast('This browser didn\'t allow copying. Try again from a computer.')}};
 // Our own drawing on top of a Google map. paint gets a function that turns a place into a spot on the screen.
 function gLayer(g,el,paint,press){
   const o=new google.maps.OverlayView(),s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','glayer');

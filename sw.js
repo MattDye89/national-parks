@@ -1,6 +1,6 @@
 // Opens the saved copy of the site right away, with or without a signal. A new version downloads whole in the background, then waits until you choose Update.
 // When you change any file, raise the number here, in phone.js and in index.html, or phones will keep the old copy.
-const V='parks27-37',SDK='parks27-sdk',CFG='firebase-config.js';
+const V='parks27-38',SDK='parks27-sdk',CFG='firebase-config.js';
 const FILES=['./','index.html','style.css','geo.js','data.js','info.js','hikes.js','far.js','art.js','stay.js','calc.js','sync.js',CFG,'hub.js','photos.js','areas.js','where.js','trip.js','treks.js','places.js','days.js','finds.js','lodging.js','journal.js','sights.js','gallery.js','pick.js','stops.js','google.js','explore.js','build.js','safe.js','offline.js','today.js','history.js','bin.js','search.js','fixpin.js','guide.js','kit.js','phone.js','app.js','geofar.js','manifest.json','icon-180.png','icon-192.png','icon-512.png','fonts/young-serif-latin-400-normal.woff2','fonts/young-serif-latin-ext-400-normal.woff2','fonts/jost-latin-wght-normal.woff2','fonts/jost-latin-ext-wght-normal.woff2'];
 const FB='https://www.gstatic.com/firebasejs/',LIBS=['app','auth','firestore'].map(x=>FB+'13.5.1/firebase-'+x+'.js');
 const HOME=new URL('./',location).href,OURS=new Set(FILES.map(f=>new URL(f,location).href));

@@ -77,3 +77,31 @@ async function sharpen(files){
       const v=HUB[c0][c.id];if(!v){dropImg(id);continue}await keepImgs([id]);await hubSet(c0,c.id,{...v,...(c0==='pics'&&v.lat===null&&g.lat!==undefined?{lat:+g.lat.toFixed(5),lon:+g.lon.toFixed(5),geo:0}:{}),photos:v.photos.map(p=>p.id===c.pid?{...p,id}:p)});dropImg(c.pid);hit++}catch{miss++}}
   sharpen.on=false;$('shrb').disabled=false;say([hit?`${pl(hit,'photo')} ${hit===1?'is':'are'} sharper now.`:'',same0?`${pl(same0,'photo')} ${same0===1?'was':'were'} already as sharp as the one you chose.`:'',sh?sharedSay(sh):'',miss?`${pl(miss,'photo')} didn't match anything on the site.`:''].filter(Boolean).join(' '));fillPlaces();
 }
+
+/* ---------- the town and park to show with a photo ---------- */
+// "Forks, WA", or "Near Lone Pine, CA" out in the country. Each spot is looked up once and kept on this device. Until then the nearest larger town stands in.
+const STAB={Alabama:'AL',Alaska:'AK',Arizona:'AZ',Arkansas:'AR',California:'CA',Colorado:'CO',Connecticut:'CT',Delaware:'DE',Florida:'FL',Georgia:'GA',Hawaii:'HI',Idaho:'ID',Illinois:'IL',Indiana:'IN',Iowa:'IA',Kansas:'KS',Kentucky:'KY',Louisiana:'LA',Maine:'ME',Maryland:'MD',Massachusetts:'MA',Michigan:'MI',Minnesota:'MN',Mississippi:'MS',Missouri:'MO',Montana:'MT',Nebraska:'NE',Nevada:'NV','New Hampshire':'NH','New Jersey':'NJ','New Mexico':'NM','New York':'NY','North Carolina':'NC','North Dakota':'ND',Ohio:'OH',Oklahoma:'OK',Oregon:'OR',Pennsylvania:'PA','Rhode Island':'RI','South Carolina':'SC','South Dakota':'SD',Tennessee:'TN',Texas:'TX',Utah:'UT',Vermont:'VT',Virginia:'VA',Washington:'WA','West Virginia':'WV',Wisconsin:'WI',Wyoming:'WY','District of Columbia':'DC'};
+const TWK='parks27town';let TWN={},twQ=new Map(),twOn=false,twT,twNew=0;try{TWN=JSON.parse(localStorage.getItem(TWK)||'{}')||{}}catch{}
+const twKey=p=>(+p.lat).toFixed(2)+','+(+p.lon).toFixed(2);
+function townOf(p){
+  if(!p||p.lat==null)return '';const k=twKey(p);if(TWN[k]!==undefined)return TWN[k];if(!HOSTED&&!twQ.has(k)){twQ.set(k,{lat:+p.lat,lon:+p.lon});clearTimeout(twT);twT=setTimeout(townRun,600)}
+  let b=null;for(const c of CITIES){if(Math.abs(c.lat-p.lat)>1.2||Math.abs(c.lon-p.lon)>1.6)continue;const d=crow(c,p);if(!b||d<b.d)b={d,n:c.n}}return b&&b.d<60?(b.d<4?'':'Near ')+b.n:'';
+}
+async function townRun(){
+  if(twOn||!navigator.onLine||Date.now()<phDown)return;twOn=true;
+  try{for(const [k,p] of twQ){if(TWN[k]!==undefined){twQ.delete(k);continue}
+    const q=`lat=${p.lat.toFixed(4)}&lon=${p.lon.toFixed(4)}&lang=en`,L=await geo(`reverse?${q}&radius=1&limit=5`),st=s=>STAB[s]||s||'',a=L.map(f=>f.properties).find(x=>x.city||x.town||x.village||x.osm_key==='place'&&/city|town|village|hamlet/.test(x.osm_value));let v='';
+    if(a)v=[a.city||a.town||a.village||a.name,st(a.state)].filter(Boolean).join(', ');
+    else{const N=(await geo(`reverse?${q}&radius=60&limit=12&osm_tag=place:city&osm_tag=place:town&osm_tag=place:village`)).map(f=>({d:crow(p,at2(f)),x:f.properties})).sort((a,b)=>a.d-b.d)[0];if(N)v=(N.d<3?'':'Near ')+[N.x.name,st(N.x.state)].filter(Boolean).join(', ');else if(L[0]?.properties.state)v=L[0].properties.state}
+    TWN[k]=str(v,80);twQ.delete(k);if(++twNew%8===0)townKeep()}}catch{}
+  twOn=false;townKeep();
+}
+function townKeep(){if(!twNew)return;twNew=0;try{localStorage.setItem(TWK,JSON.stringify(TWN))}catch{}if(['photos','build','home'].includes(view)&&!openDlg()&&!typed0(document.activeElement)&&!dg&&!cd){car.sig='';render()}else if(GV)galSay(GV.i)}
+// Where a photo was taken: the spot, then the town, then any national or state park around it
+const PARKN=k=>k==='npsa'?'National Park of American Samoa':PARKS[k].n+' National Park';
+function picWhere(e,p){
+  const one=e.places.filter(x=>x.lat!=null),pt=p.la!=null?{lat:p.la,lon:p.lo}:e.lat!=null?{lat:e.lat,lon:e.lon}:HUB.pics[e.id]||one.length&&one.every(x=>crow(x,one[0])<12)?one[0]:null;
+  const u=p.la!=null?unitAt(p.la,p.lo):null,ks=u?.park?[u.park]:e.parks.length===1||HUB.pics[e.id]?e.parks:[],own=e.places.find(x=>x.c==='state'||/\b(National|State) (Park|Monument|Historic|Seashore|Recreation|Beach|Memorial|Preserve)/i.test(x.n)),parks=ks.length?ks.map(PARKN):u?.n?[u.n]:own&&(HUB.pics[e.id]||one.length===1)?[own.n]:[];
+  const town=townOf(pt),spot=HUB.pics[e.id]?(e.place&&!/^Near /.test(e.place)?e.place.split(', ')[0]:e.places[0]?.n||''):one.length===1?one[0].n:'';
+  return {spot:parks.includes(spot)?'':spot,town,line:[town,...parks].filter(Boolean).join(' · ')};
+}

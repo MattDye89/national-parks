@@ -15,7 +15,7 @@ async function parkPics(k){
   if(ok&&out.length){GLK[id]={t:Date.now(),L:out};try{localStorage.setItem(GLC,JSON.stringify(GLK))}catch{}}return out;
 }
 const ownLabel=(e,p)=>p.cap||e.places[0]?.n||e.place||e.title||'Our photo';
-const ownShots=k=>allPics().filter(x=>x.e.parks.includes(k)).map(x=>{const e=picDoc(x.e.id),p=e.photos[+x.k.split(':')[1]];return {id:p.id,k:x.k,t:ownLabel(e,p),d:'',c:`${longDate(toD(e.date))}${e.by?', by '+e.by:''}`}});
+const ownShots=k=>allPics().filter(x=>x.e.parks.includes(k)).map(x=>{const e=picDoc(x.e.id),p=e.photos[+x.k.split(':')[1]];return {id:p.id,k:x.k,t:ownLabel(e,p),d:'',c:[picWhere(e,p).town,longDate(toD(e.date))+(e.by?', by '+e.by:'')].filter(Boolean).join(' · ')}});
 const shotImg=(x,big)=>x.id?`<img data-img="${big?'photos':'thumbs'}/${x.id}"${big?'':` data-full="photos/${x.id}"`} alt="${E(x.t)}">`:`<img src="${E(x.u)}" alt="${E(x.t)}" loading="lazy" referrerpolicy="no-referrer">`;
 const parkGal=k=>`<div class="pcar" id="pcar" data-gk="${k}"><div class="pct" id="pct" tabindex="0" role="group" aria-label="Photos of ${E(PARKS[k].n)}"></div><p class="row pcb" id="pcb" hidden><button class="b sm" data-gs="-1" aria-label="Previous photo">‹</button><span class="m" id="pcn"></span><button class="b sm" data-gs="1" aria-label="Next photo">›</button></p></div>`;
 function galFill(k){

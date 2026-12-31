@@ -6,7 +6,7 @@ try{for(const k of ['parks27claude','parks27ideas'])localStorage.removeItem(k)}c
 const rkey=P=>P.map(p=>p.lon.toFixed(4)+','+p.lat.toFixed(4)).join(';'),estMi=P=>P.reduce((n,p,i)=>i?n+crow(P[i-1],p)*1.25:0,0);
 const tripLog=id=>story().filter(e=>ofTrip(e,id)).sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at);
 // Each day starts where the last one ended. A jump of more than 400 miles is taken as a flight, not a drive.
-function tripDays(L){let last=null;const o={};for(const e of L){let n=0;const S=e.places.filter(p=>p.lat!==null).map(p=>({...p,no:++n})),far=(a,b)=>crow(a,b)>400,start=S.length&&last&&!far(last,S[0])?last:null,runs=[];
+function tripDays(L){let last=null;const o={};for(const e of L){let n=0;const S=e.places.filter(p=>p.lat!==null).map(p=>({...p,no:++n})),b=e.bed;if(b&&b.lat!=null&&!(S.length&&crow(S.at(-1),b)<.05))S.push({...b,no:'Z'});const far=(a,b)=>crow(a,b)>400,start=S.length&&last&&!far(last,S[0])?last:null,runs=[];
     let r=start?[start]:[];for(const p of S){if(r.length&&far(r.at(-1),p)){runs.push(r);r=[]}if(!r.length||crow(r.at(-1),p)>.05)r.push(p)}runs.push(r);
     o[e.id]={S,start:start&&S.length&&crow(start,S[0])>.3?start:null,runs:runs.filter(r=>r.length>1).flatMap(cut),pk:S.length?[]:e.parks.map(k=>PARKS[k])};if(S.length)last=S.at(-1)}return o}
 const cut=r=>{const o=[];for(let i=0;i<r.length-1;i+=20)o.push(r.slice(i,i+21));return o};
@@ -26,7 +26,7 @@ async function nextRoad(){
   setTimeout(()=>{rbusy=false;nextRoad()},1100);
 }
 addEventListener('online',()=>{rbad.clear();document.querySelectorAll('.dm').forEach(x=>x._off=x._plain=false);if(['trip','days'].includes(view))render()});
-function roadsIn(){for(const x of document.querySelectorAll('[data-tmi]'))x.textContent=milesTxt(x.dataset.tmi);if(!['trip','days','guide'].includes(view)&&!form)return;for(const el of document.querySelectorAll('.dm')){const d=dayMap.D[el.dataset.dm];if(!d)continue;const h=$('dmi-'+el.dataset.dm);if(h)h.textContent=dayMiTxt(d);if(el._w)drawDay(el)}}
+function roadsIn(){for(const x of document.querySelectorAll('[data-tmi]'))x.textContent=milesTxt(x.dataset.tmi);if(!['trip','days','guide','build'].includes(view)&&!form)return;for(const el of document.querySelectorAll('.dm')){const d=dayMap.D[el.dataset.dm];if(!d)continue;const h=$('dmi-'+el.dataset.dm);if(h)h.textContent=dayMiTxt(d);if(el._w)drawDay(el)}}
 function unline(s){const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,h=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<h;h+=5}while(c>=32&&i<s.length);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push({lat:a/1e5,lon:b/1e5})}return o}
 const runLine=r=>{const x=RT[rkey(r)];return x?.g?unline(x.g):r};
 

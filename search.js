@@ -12,7 +12,7 @@ function fMark(s,W){
 function fClip(s,W){const T=plainTxt(s);let i=-1;if(T.length===s.length)for(const w of W){const j=fAt(T,w);if(j>=0&&(i<0||j<i))i=j}if(i<0)i=0;const a=i<50?0:s.indexOf(' ',i-45)+1,b=s.length<=a+170?s.length:Math.max(a+60,s.lastIndexOf(' ',a+170));return (a?'… ':'')+fMark(s.slice(a,b).replace(/\s/g,' '),W)+(b<s.length?' …':'')}
 function searchAll(q){
   const W=terms(q);if(!W.length)return null;const pn=a=>a.map(k=>PARKS[k].n).join(' '),tn=e=>tripName(homeOf(e)||'');
-  const log=story().map(e=>{const t=fHit(e.title,W)?3:fHit(e.text,W)?2:fHit([e.title,e.text,e.place,pn(e.parks),tn(e),...e.places.map(p=>p.n)].join(' '),W)?1:0;return t&&{e,t}}).filter(Boolean).sort((a,b)=>b.t-a.t||b.e.date.localeCompare(a.e.date));
+  const log=story().map(e=>{const t=fHit(e.title,W)?3:fHit(e.text,W)?2:fHit([e.title,e.text,e.out,e.bed?.n,e.place,pn(e.parks),tn(e),...e.places.map(p=>p.n)].join(' '),W)?1:0;return t&&{e,t}}).filter(Boolean).sort((a,b)=>b.t-a.t||b.e.date.localeCompare(a.e.date));
   const pm=new Map();for(const e of story())for(const p of e.places)if(fHit(p.n+' '+KIND[p.c][1],W)){const k=flat(p.n);pm.has(k)?pm.get(k).L.push(e):pm.set(k,{p,L:[e]})}
   const score=n=>fHit(n,W)?plainTxt(n).startsWith(W[0])?0:1:2,place=[...pm.values()].sort((a,b)=>score(a.p.n)-score(b.p.n)||a.p.n.localeCompare(b.p.n));
   const hike=treks().filter(h=>fHit([h.n,h.note,h.park?PARKS[h.park].n:''].join(' '),W)).sort((a,b)=>score(a.n)-score(b.n)||(b.date||'').localeCompare(a.date||''));

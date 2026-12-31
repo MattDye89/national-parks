@@ -378,7 +378,7 @@ function hubClick(b,D){
   if(D.cday){const i=D.cday.indexOf(':');cur=D.cday.slice(0,i);openDay(D.cday.slice(i+1));return true}if(D.pin!==undefined)return pinClick(b);
   if(D.open){cur=D.open;sel=null;go(plan().status==='next'?'guide':plan().trips[0].stops.length?'days':'plan');return true}if(D.details){cur=D.details;bookings.set=true;go('bookings');return true}
   if(D.loose){loose.has(D.loose)?loose.delete(D.loose):loose.add(D.loose);render();return true}
-  if(D.unpark){form.parks=form.parks.filter(k=>k!==D.unpark);chips();formDirty();return true}if(D.unshot){form.drop.push(form.photos.splice(+D.unshot,1)[0].id);shots();return true}if(D.ics){file('national-park-trips.ics',ics());return true}
+  if(D.unpark){form.parks=form.parks.filter(k=>k!==D.unpark);chips();formDirty();return true}if(D.unshot){form.drop.push(form.photos.splice(+D.unshot,1)[0].id);shots();return true}if(D.ics){file('the-long-way-trips.ics',ics());return true}
   return false;
 }
 const go=v=>{setView(v);render(true);scrollTo(0,0)};

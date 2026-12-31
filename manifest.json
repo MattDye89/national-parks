@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "National Park Hub",
-  "short_name": "Park Hub",
+  "name": "The Long Way",
+  "short_name": "Long Way",
   "description": "Our national park map, trips, log and photos.",
   "start_url": "./",
   "scope": "./",

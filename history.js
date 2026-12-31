@@ -1,4 +1,4 @@
-// Reads past trips saved by earlier versions, which kept them as plans. Opening one to edit it moves its days into the Trip Log (see build.js).
+// Reads past trips saved by earlier versions, which kept them as plans. Opening one to edit it moves its days into the Roadbook (see build.js).
 const isH=p=>p?.status==='done',hist=p=>isH(p)&&!!p.trips[0]?.h;
 
 /* ---------- days filled in without a log entry ---------- */
@@ -10,13 +10,13 @@ function planLog(p){
     for(const x of I)if(x.c==='hike')H.push({id:id+'--'+x.i,virt:id,at:0,n:x.n,park,date,trip:p.id,mi:x.mi||0,rate:0,url:/alltrails\.com/.test(x.url||'')?x.url:'',note:x.note||'',by:''})}
   const v={k,L,H};HC.set(p,v);return v;
 }
-// Log entries, plus the days filled in for past trips. You can only be in one place, so a real entry takes over its date.
+// Entries, plus the days filled in for past trips. You can only be in one place, so a real entry takes over its date.
 function story(){const R=entries(),V=plans().filter(hist).flatMap(p=>planLog(p).L);if(!V.length)return R;const have=new Set(R.map(e=>e.date));return [...R,...V.filter(e=>!have.has(e.date))].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at)}
 const logBy=id=>HUB.log[id]||(String(id).startsWith('v-')?plans().filter(hist).flatMap(p=>planLog(p).L).find(e=>e.id===id):null);
 const openVirt=id=>{const [,p,d]=/^v-(.+?)--(.+?)(?:--.*)?$/.exec(id)||[];if(!P[p])return;const D=planDays(P[p]).find(x=>x.id===d);openBuild(p,D&&iso(D.d))};
 
 /* ---------- budget, packing and notes ---------- */
-// These live on a plan, so a past trip becomes one while you look at them. The days themselves stay in the Trip Log.
+// These live on a plan, so a past trip becomes one while you look at them. The days themselves stay in the Roadbook.
 // Which park each day was in, from the log where there is one, then spread evenly over the parks you listed
 function pastStops(t){
   const a=toD(t.start),n=Math.min(200,toD(t.end||t.start)-a+1),day=Array(n).fill('');

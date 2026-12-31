@@ -9,7 +9,7 @@ function keepDraft(){
 }
 const draftNew=()=>{try{const d=JSON.parse(localStorage.getItem(DR)||'null');return d&&(d.text||d.title)?d:null}catch{return null}};
 // Shown at the top of Home while something you wrote isn't saved yet
-const draftBox=()=>{const e=editGet(),n=draftNew();return (e?`<div class="cbox on wh"><div><h3>You were editing ${E(HUB.log[e.id].title||longDate(toD(HUB.log[e.id].date)))}</h3><p>Those changes weren't saved yet.</p></div><p class="row"><button class="b go" data-entry="${e.id}">Keep editing</button><button class="b" data-edrop="1">Throw them away</button></p></div>`:'')+(n?`<div class="cbox on wh"><div><h3>You have an unfinished log entry</h3><p>${E((n.title||n.text).slice(0,90))}</p></div><p class="row"><button class="b go" data-newlog="${E(n.trip&&n.trip!=='+'?n.trip:'')}">Finish it</button></p></div>`:'')};
+const draftBox=()=>{const e=editGet(),n=draftNew();return (e?`<div class="cbox on wh"><div><h3>You were editing ${E(HUB.log[e.id].title||longDate(toD(HUB.log[e.id].date)))}</h3><p>Those changes weren't saved yet.</p></div><p class="row"><button class="b go" data-entry="${e.id}">Keep editing</button><button class="b" data-edrop="1">Throw them away</button></p></div>`:'')+(n?`<div class="cbox on wh"><div><h3>You have an unfinished entry</h3><p>${E((n.title||n.text).slice(0,90))}</p></div><p class="row"><button class="b go" data-newlog="${E(n.trip&&n.trip!=='+'?n.trip:'')}">Finish it</button></p></div>`:'')};
 
 /* ---------- loading a backup ---------- */
 // Nothing is replaced without asking. What's missing here is added, and where both copies have something, the newer one stays unless you say otherwise.

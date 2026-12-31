@@ -485,7 +485,7 @@ OLD = """async()=>{const p=blank();p.id='dv';p.name='Death Valley';p.status='don
 
 @check
 def past_trip_day_by_day(b):
-    """A past trip is filled in inside the Trip Log: small towns are found, and each day starts where you slept."""
+    """A past trip is filled in inside the Roadbook: small towns are found, and each day starts where you slept."""
     p = Person(b, phone=True)
     geocoder(p)
     p.js(OLD)
@@ -777,6 +777,8 @@ def outside(p, roads=True):
         u = urlparse(r.request.url).query
         p.wiki.append(u)
         m = re.search(r'nearcoord%3A(\d+)km%2C([-\d.]+)%2C([-\d.]+)', u)
+        if not m:
+            return r.fulfill(body='{}', content_type='application/json', headers=cors)
         la, lo = float(m[2]), float(m[3])
         hit = [{'pageid': i, 'title': n, 'coordinates': [{'lat': a, 'lon': o}], 'description': d, 'pageviews': {'x': v}} for i, (n, a, o, d, v) in enumerate(WIKI) if abs(a - la) < .5 and abs(o - lo) < .7]
         r.fulfill(body=json.dumps({'query': {'pages': hit}}), content_type='application/json', headers=cors)
@@ -821,6 +823,7 @@ def google_draws_every_route(b):
     """With a key, the day maps, trip map, guide and planner all use Google's map and roads, and share a few maps."""
     p = Person(b)
     outside(p)
+    p.js("gset('parks27tr','0')")  # the home map draws its own roads, so leave it out
     p.js(SEED)
     p.js("""async()=>{const pl=(n,lat,lon)=>({n,c:'poi',lat,lon});for(let i=2;i<11;i++)await hubSet('log','e'+i,{id:'e'+i,date:'2026-10-'+(20+i),title:'Day '+i,text:'x',parks:[],place:'',places:[pl('A'+i,47+i/10,-124),pl('B'+i,47.3+i/10,-123.6)],lat:null,lon:null,trip:'t1',by:'A',photos:[]});gset(GK,'K');gAuto()}""")
     p.wait(800)
@@ -1101,6 +1104,160 @@ def google_positions_stay_fresh(b):
     p.js('gFresh()')
     p.wait(500)
     eq(p.js("[gdetails,HUB.log.e2.places.map(p=>p.lat),HUB.log.e2.places[0].gt===GF.now()]"), [['gZab'], [36.43, 36.1], True])
+    p.c.close()
+
+
+NPS_DATA = {'visitorcenters': [{'name': 'Furnace Creek Visitor Center', 'description': '<p>Exhibits and a film.</p>', 'latitude': '36.4617', 'longitude': '-116.8656', 'operatingHours': [{'name': 'x', 'standardHours': {d: '8:00AM - 5:00PM' for d in ('sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday')}, 'exceptions': []}]}],
+            'campgrounds': [{'name': 'Texas Springs Campground', 'latitude': '36.46', 'longitude': '-116.85', 'campsites': {'totalSites': '92'}, 'fees': [{'cost': '16.00'}], 'accessibility': {}, 'numberOfSitesReservable': '0'}],
+            'thingstodo': [{'title': 'Sunrise at Zabriskie Point', 'shortDescription': 'Golden badlands at first light.', 'latitude': '36.42', 'longitude': '-116.811', 'activities': [], 'duration': '1 Hour', 'url': 'https://www.nps.gov/x'}]}
+
+
+def park_service(p):
+    p.c.route('https://developer.nps.gov/**', lambda r: r.fulfill(body=json.dumps({'total': '1', 'data': next((v for k, v in NPS_DATA.items() if k in r.request.url), [])}), content_type='application/json', headers={'access-control-allow-origin': '*'}))
+    p.js("()=>{SET.nps='TESTKEY1234'}")
+
+
+@check
+def park_opens_over_any_page(b):
+    """A park's details open over the page you're on, with live hours and campgrounds, and closing them leaves you there."""
+    for phone in (False, True):
+        p = Person(b, phone=phone)
+        outside(p)
+        geocoder(p)
+        p.js(DV)
+        park_service(p)
+        p.js("openTrip('dv')")
+        p.wait(500)
+        p.g.click('#v-trip [data-info=deva] >> nth=0')
+        p.wait(900)
+        t = p.g.inner_text('#more')
+        for w in ('What to see', 'Things to do', 'Where to stay in the park', 'Visitor centers', 'Zabriskie Point', '92 sites, $16 a night', '8:00 a.m. to 5:00 p.m.', 'Golden badlands'):
+            assert w in t, w
+        eq(p.js("[view,$('pkd').open,$('pkd').scrollWidth-$('pkd').clientWidth<=0,document.querySelectorAll('#pkmap .spn').length>3,document.querySelectorAll('#pkmap path[stroke]').length>1]"), ['trip', True, True, True, True])
+        p.g.click('[data-been="deva|Artists Drive"]')
+        p.wait(300)
+        assert p.js("Object.values(HUB.sights).some(s=>s.n==='Artists Drive'&&s.park==='deva')&&!document.querySelector('[data-been=\"deva|Artists Drive\"]')")
+        p.g.fill('#pn-deva', 'Try the Racetrack')
+        p.g.keyboard.press('Tab')
+        p.wait(200)
+        eq(p.js('HUB.parks.deva.note'), 'Try the Racetrack')
+        p.g.click('#pk-x')
+        p.wait(200)
+        eq(p.js("[view,$('pkd').open,info]"), ['trip', False, None])
+        p.js("openPark('deva')")
+        p.wait(300)
+        p.g.go_back()
+        p.wait(400)
+        eq(p.js("[view,$('pkd').open]"), ['trip', False], 'Back closes it too')
+        p.c.close()
+
+
+@check
+def park_map_works_offline(b):
+    """A park's map saves to the device and draws with no signal."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    import base64
+    png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+    p.c.route('https://basemap.nationalmap.gov/**', lambda r: r.fulfill(body=png, content_type='image/png', headers={'access-control-allow-origin': '*'}))
+    p.js("openPark('hosp')")
+    p.wait(500)
+    p.g.click('[data-pk="park:hosp"]')
+    p.g.wait_for_function("PKS['park:hosp']&&!packing", timeout=60000)
+    assert 'Works offline' in p.g.inner_text('.pkmb')
+    p.c.unroute('https://basemap.nationalmap.gov/**')
+    p.js("()=>{blobs.clear();$('pkd').close();KM.el.querySelector('.dt0').innerHTML=''}")
+    p.c.set_offline(True)
+    p.js("openPark('hosp')")
+    p.wait(900)
+    eq(p.js("(I=>[I.length>0,I.every(m=>m.src.startsWith('blob:'))])([...document.querySelectorAll('#pkmap .dt0 img')])"), [True, True])
+    p.g.click('[data-kfull]')
+    p.wait(500)
+    eq(p.js("[$('omd').open,$('om-t').textContent]"), [True, 'Hot Springs'])
+    p.c.close()
+
+
+@check
+def been_there_is_a_living_list(b):
+    """Everything seen is listed, inside parks too. Names, notes and photos can be changed there, and places added."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js("hubSet('hikes','h1',{id:'h1',n:'Golden Canyon',park:'deva',date:'2023-03-05',trip:'dv',mi:3,rate:4,url:'',note:'',by:'A'})")
+    p.go('sights')
+    eq(p.js("sgL.map(s=>s.n).sort()"), ['Alabama Hills', 'Badwater Basin', 'Dantes View', 'Golden Canyon', 'Mosaic Canyon'])
+    assert not p.g.locator('#v-sights .phead').count(), 'the heading is gone'
+    eq(p.js("Math.round($('sgtop').getBoundingClientRect().top-document.querySelector('header').getBoundingClientRect().bottom)"), 0, 'filters sit at the top edge')
+    # Renaming changes the Roadbook too, and the words you wrote still link
+    p.g.click('.sgb h3 button:text("Mosaic Canyon")')
+    p.g.fill('#e-n', 'Mosaic Canyon Trail')
+    p.g.select_option('#e-k', 'hike')
+    p.g.fill('#e-note', 'Go early')
+    p.g.click('#e-save')
+    p.wait(300)
+    eq(p.js("[HUB.log.e2.places[0].n,HUB.log.e2.places[0].c,HUB.log.e2.places[0].q,sgL.find(s=>/Mosaic/.test(s.n)).doc.note]"), ['Mosaic Canyon Trail', 'hike', 'Mosaic Canyon', 'Go early'])
+    assert 'Go early' in p.g.inner_text('#sgl')
+    p.g.click('#undo')
+    p.wait(300)
+    eq(p.js("[HUB.log.e2.places[0].n,Object.keys(HUB.sights).length]"), ['Mosaic Canyon', 0])
+    # A new one, with a photo of its own
+    p.g.click('#sg-add')
+    p.g.fill('#e-n', 'Ubehebe Crater')
+    p.g.select_option('#e-park', 'deva')
+    jpg = p.js("()=>{const c=document.createElement('canvas');c.width=60;c.height=40;c.getContext('2d').fillRect(0,0,60,40);return c.toDataURL('image/jpeg').split(',')[1]}")
+    import base64
+    p.g.set_input_files('#e-file', {'name': 'a.jpg', 'mimeType': 'image/jpeg', 'buffer': base64.b64decode(jpg)})
+    p.g.wait_for_selector('#e-pics .on')
+    p.g.click('#e-save')
+    p.wait(500)
+    eq(p.js("(s=>[s.n,s.park,!!s.doc.own,s.own.length,sgShots(s)[0].id===s.doc.pic])(sgL.find(s=>/Ubehebe/.test(s.n)))"), ['Ubehebe Crater', 'deva', True, 1, True])
+    # Hiding one, and bringing it back
+    p.g.click('.sgb h3 button:text("Dantes View")')
+    p.g.click('#e-del')
+    p.wait(300)
+    assert p.js("!sgL.some(s=>s.n==='Dantes View')&&HUB.log.e2.places.length===3")
+    p.g.click('[data-sgk="!"]')
+    p.g.click('.sgb h3 button:text("Dantes View")')
+    p.g.click('#e-del')
+    p.wait(300)
+    assert p.js("sgL.some(s=>s.n==='Dantes View')")
+    p.g.select_option('#sg-p', '-')
+    eq(p.js("[...document.querySelectorAll('.sgb h3')].map(x=>x.textContent)"), ['Alabama Hills'])
+    p.c.close()
+
+
+@check
+def home_shows_routes_totals_and_a_random_day(b):
+    """The home map draws your trips, totals cover everything seen, and a random day changes."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js("()=>{gset(GK,'K');gAuto()}")
+    p.go('home')
+    p.wait(4500)
+    eq(p.js("[document.querySelectorAll('#hroutes button').length,document.querySelectorAll('#pmap path[stroke=\"#b9472f\"]').length>0,(window.gasks||[]).filter(o=>/36\\.(571|2206|2461|606)/.test(JSON.stringify(o))).length]"), [1, True, 0], 'the home map never uses up Google routes')
+    n = len(p.osrm)
+    p.go('parks')
+    p.go('home')
+    p.wait(1500)
+    eq(len(p.osrm), n, 'each road is looked up once')
+    p.g.click('#hpt')
+    p.wait(200)
+    eq(p.js("[document.querySelectorAll('#hroutes button').length,$('hpt').textContent]"), [0, 'Show our trips'])
+    assert '4' in p.g.inner_text('#hstat') and 'points of interest' in p.g.inner_text('#hstat')
+    seen = set()
+    for _ in range(4):
+        seen.add(p.js('rnd'))
+        p.g.click('#rndb')
+        p.wait(100)
+    eq(seen, {'e1', 'e2'}, 'it always moves to another day')
+    p.g.click('#hstat [data-sgk=poi]')
+    p.wait(300)
+    eq(p.js("[view,sgf.k]"), ['sights', 'poi'])
+    eq(p.js("[...document.querySelectorAll('#nav a')].map(a=>a.textContent)"), ['Home', 'Parks', 'Roadbook', 'Planner', 'Photos', 'Been There', 'Settings'])
     p.c.close()
 
 

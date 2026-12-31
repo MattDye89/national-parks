@@ -402,7 +402,7 @@ function hubChange(x){
   return /^[ltsh]-/.test(i)||D.cap!==undefined;
 }
 function hubInit(){
-  srchInit();paperInit();pbInit();bmInit();offInit();parkInit();sgInit();picInit();galInit();phInit();fixInit();placeInit();spotInit();trekInit();journalInit();mapInit('pmap');
+  srchInit();paperInit();pbInit();bkInit();bmInit();offInit();parkInit();sgInit();picInit();galInit();phInit();fixInit();placeInit();spotInit();trekInit();journalInit();mapInit('pmap');
   const pm=$('progress');pm.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;if(e.target.closest('#hpop')){clearTimeout(hopT);return}const t=e.target.closest('#pmap [data-info]');clearTimeout(hopT);if(t)hopT=setTimeout(()=>hoverOpen(t),hopK?90:140);else if(hopK)hopT=setTimeout(hidePop,320)});
   pm.addEventListener('pointerleave',()=>{clearTimeout(hopT);if(hopK)hopT=setTimeout(hidePop,320)});document.addEventListener('click',e=>{if(hopK&&!e.target.closest('#hpop,#pmap [data-info]'))hidePop()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&hopK){const k=hopK;hidePop();document.querySelector(`#pmap .dot[data-info="${k}"]`)?.focus()}});
   $('pq').addEventListener('input',()=>{parks()});

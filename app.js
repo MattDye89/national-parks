@@ -430,7 +430,7 @@ document.addEventListener('click',e=>{
   else if(D.r)commit(p=>{const t=p.trips[tr];t.ret=clamp(calc(t).ret+ +D.r,0,20)});
   else if(D.miss){if(!picking)miss(D.miss)}
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
-  else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id]||GVACT[b.id]||FXACT[b.id]||CMACT[b.id]||FDACT[b.id]||SFACT[b.id]||OFACT[b.id]||BACT[b.id]||PKACT[b.id]||SGACT[b.id]||ABACT[b.id]||PHACT[b.id])?.();
+  else (ACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id]||GVACT[b.id]||FXACT[b.id]||CMACT[b.id]||FDACT[b.id]||SFACT[b.id]||OFACT[b.id]||BACT[b.id]||PKACT[b.id]||SGACT[b.id]||ABACT[b.id]||PHACT[b.id]||PPACT[b.id])?.();
 });
 const ACT={cstep:()=>commitStep(),sign:()=>signIn(),undo:()=>{$('toast').hidden=true;const f=toast.f;toast.f=null;f?f():swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
@@ -443,7 +443,7 @@ const ACT={cstep:()=>commitStep(),sign:()=>signIn(),undo:()=>{$('toast').hidden=
   nsave:saveName,nx:()=>$('named').close(),dyes:()=>{$('deld').close();if(plans().length<2){toast('Keep at least one plan.');return}const L=$('delr').checked?ownStays(delId):[],id=delId,n=P[id].name,go2=isH(P[id])&&(view==='trip'||STEPV.includes(view));binPlan(id);delPlan(id);if(L.length)binMany(L.map(s=>['stays',s.id]));if(go2)go('trips');toast(n+' deleted.',()=>binBack('plans-'+id))},dno:()=>$('deld').close(),
   pick:()=>{$('add').close();if(view!=='plan')setView('plan');picking=true;render();$('mapbox').scrollIntoView({block:'center'})},addx:()=>$('add').close(),addgo:()=>addGo(true),
   exp:()=>backup(),impb:()=>$('imp').click(),
-  ics:()=>file('the-long-way-trips.ics',ics()),share,linkc:async()=>{try{await navigator.clipboard.writeText($('linkt').value);toast('Link copied.')}catch{$('linkt').select();toast('Press Ctrl+C or Cmd+C to copy.')}},linkx:()=>$('linkd').close()};
+  ics:()=>file('trip-hub-trips.ics',ics()),share,linkc:async()=>{try{await navigator.clipboard.writeText($('linkt').value);toast('Link copied.')}catch{$('linkt').select();toast('Press Ctrl+C or Cmd+C to copy.')}},linkx:()=>$('linkd').close()};
 let delId='';const ownStays=id=>Object.values(HUB.stays).filter(s=>s.trip===id);
 function askName(){const used=new Set(plans().map(p=>p.name));let d='My trip',i=2;while(used.has(d))d='My trip '+i++;$('nname').value='';$('nname').placeholder=d;$('nfrom').innerHTML='<option value="">A blank trip</option>'+PRE.flatMap(p=>p.trips.map((t,i)=>[p.id+'|'+i,(p.trips.length>1?t.name:p.name)+', '+pl(t.stops.length,'park')])).map(([k,n])=>`<option value="${k}">${E(n)}</option>`).join('');$('ndate').value=soonDay();$('nsum').textContent='Next, choose the parks you want to see.';$('named').showModal();$('nname').focus()}
 function saveName(){
@@ -616,7 +616,8 @@ function ics(){
 async function backup(){
   const {nps,gkey:gk0,...settings}=SET,L=[...Object.values(HUB.log),...Object.values(HUB.pics)],ph=[...new Set(L.flatMap(e=>e.photos.map(p=>p.id)))].filter(i=>!asset(i)),o=[JSON.stringify({app:'parks27',saved:today(),settings,plans:plans(),hub:{...HUB,bin:undefined}}).slice(0,-1)+',"img":{'];let n=0,miss=0;
   for(const i of ph)for(const s of ['thumbs/','photos/']){if(n%20===0)toast(`Gathering photos, ${Math.floor(n/2)} of ${ph.length}`);const d=await imgGet(s+i);if(d)o.push((n?',':'')+JSON.stringify(s+i)+':"'+d+'"');else{miss++;if(!n)continue}n++}
-  o.push('}}');await file('the-long-way-backup.json',HOSTED?o.join(''):o);toast(miss?`Backup saved, but ${Math.ceil(miss/2)} photos could not be reached. Connect and try again to include them.`:'Backup saved.');
+  for(const d of Object.values(HUB.papers))for(const k of [...(d.pic?['thumbs/'+d.id]:[]),...fkeys(d)]){const s=k[0]==='t'?await imgGet(k):await chunkGet(k);if(s){o.push((n?',':'')+JSON.stringify(k)+':"'+s+'"');n++}else miss+=2}
+  o.push('}}');await file('trip-hub-backup.json',HOSTED?o.join(''):o);toast(miss?`Backup saved, but ${Math.ceil(miss/2)} photos or files could not be reached. Connect and try again to include them.`:'Backup saved.');
 }
 const pipe=async(b,s)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
 async function share(){

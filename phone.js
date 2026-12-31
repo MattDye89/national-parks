@@ -1,5 +1,5 @@
 // Everything that makes the site behave like an app on a phone: the tab bar, updates, uploads that resume, and protected storage.
-const APPV='parks27-48';   // must match V in sw.js and the version line in index.html
+const APPV='parks27-49';   // must match V in sw.js and the version line in index.html
 const STAND=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 document.documentElement.classList.toggle('app',STAND);
 // iOS reads the status bar setting only when the icon is added. A tall top inset means this icon has the old setting.
@@ -12,7 +12,7 @@ const moreMenu=o=>{$('moremenu').hidden=!o;$('moreb').setAttribute('aria-expande
 
 /* ---------- photos waiting to upload ---------- */
 // The list of waiting photos is kept apart from the photos, so checking it never means reading the pictures themselves.
-const UP=new Set(),upN=()=>new Set([...UP].map(k=>k.split('/')[1])).size;let upNow=null,wl=null,prepNow=null;
+const UP=new Set(),upN=()=>new Set([...UP].map(k=>k.split('/')[1].replace(/_\d+$/,''))).size,upW=()=>{const F=new Set([...UP].filter(k=>k[0]==='f').map(k=>k.split('/')[1].replace(/_\d+$/,''))).size;return F?F===upN()?'document':'item':'photo'};let upNow=null,wl=null,prepNow=null;
 const markUp=async k=>{UP.add(k);await idb.put('docs','up/'+k,{t:Date.now()});pendUI()},unmark=async k=>{UP.delete(k);await idb.del('docs','up/'+k).catch(()=>{});pendUI()};
 async function upLoad(){
   const keys=await idb.keys('docs');for(const k of keys)if(k.startsWith('up/'))UP.add(k.slice(3));
@@ -22,7 +22,7 @@ async function upLoad(){
 }
 function pendUI(){
   const n=upN(),q=$('pend');if(prepNow){q.hidden=false;$('pendt').textContent=`Getting photo ${Math.min(prepNow.n,prepNow.i+1)} of ${prepNow.n} ready. Keep the app open.`;$('pendb').hidden=$('pends').hidden=true;return}if(HOSTED||!CLOUD||!n){q.hidden=true;if(view==='settings')phoneSet();return}
-  q.hidden=false;$('pendt').textContent=upNow?`Sharing photo ${Math.min(upNow.n,upNow.n-n+1)} of ${upNow.n}. You can keep using the app.`:!user&&fb?`${pl(n,'photo')} saved on this device. Sign in to share ${n===1?'it':'them'}.`:`${pl(n,'photo')} waiting to upload.${navigator.onLine?'':' They\'ll go when you have a signal.'}`;
+  q.hidden=false;$('pendt').textContent=upNow?`Sharing ${upW()} ${Math.min(upNow.n,upNow.n-n+1)} of ${upNow.n}. You can keep using the app.`:!user&&fb?`${pl(n,upW())} saved on this device. Sign in to share ${n===1?'it':'them'}.`:`${pl(n,upW())} waiting to upload.${navigator.onLine?'':' They\'ll go when you have a signal.'}`;
   $('pendb').hidden=!!upNow||!live;$('pends').hidden=!!upNow||!!user||!fb;if(view==='settings')phoneSet();
 }
 const lock=async on=>{try{if(on&&!wl&&document.visibilityState==='visible')wl=await navigator.wakeLock?.request('screen');else if(!on&&wl){const w=wl;wl=null;await w.release()}}catch{wl=null}};
@@ -33,7 +33,7 @@ function wake(){
   const gone=away?Date.now()-away:0;away=0;
   if(CLOUD&&!fb)cloud();else if(live&&gone>6e4&&!hbusy&&!busy)fb?.wake?.();
   if(live){clearTimeout(hubPush.t);if(UP.size||hdirty.size)hubPush();if(dirty.size)flush()}
-  if(gone>9e5)reg?.update().catch(()=>{});alerts();facts();pendUI();fillPlaces();
+  if(gone>9e5)reg?.update().catch(()=>{});alerts();facts();pendUI();fillPlaces();paperSoon();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){away=Date.now();lock(false);if(dirty.size)local()}else wake()});
 addEventListener('pageshow',e=>{if(e.persisted)wake()});addEventListener('online',()=>wake());addEventListener('offline',()=>pendUI());

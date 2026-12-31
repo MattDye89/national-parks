@@ -1257,7 +1257,37 @@ def home_shows_routes_totals_and_a_random_day(b):
     p.g.click('#hstat [data-sgk=poi]')
     p.wait(300)
     eq(p.js("[view,sgf.k]"), ['sights', 'poi'])
-    eq(p.js("[...document.querySelectorAll('#nav a')].map(a=>a.textContent)"), ['Home', 'Parks', 'Roadbook', 'Planner', 'Photos', 'Been There', 'Settings'])
+    eq(p.js("[...document.querySelectorAll('#nav a')].map(a=>a.textContent)"), ['Home', 'Parks', 'Roadbook', 'Planner', 'Photos', 'Places', 'Settings'])
+    p.c.close()
+
+
+@check
+def small_fixes_hold(b):
+    """Random day photos load after a redraw, map numbers have no white outline, and Places filters stay clear of each other."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js("""async()=>{const c=document.createElement('canvas');c.width=c.height=20;c.getContext('2d').fillRect(0,0,20,20);const d=c.toDataURL('image/jpeg');for(const e of ['e1','e2']){for(const k of ['photos/','thumbs/'])await idb.put('img',k+e,{d,up:true});await hubSet('log',e,{...HUB.log[e],photos:[{id:e,cap:''}]})}}""")
+    for _ in range(3):
+        p.go('parks')
+        p.go('home')
+        p.js("home()")
+        p.js("$('last').scrollIntoView()")
+        p.wait(500)
+        eq(p.js("[...document.querySelectorAll('#last .ph img')].map(i=>i.naturalWidth)"), [20])
+    p.js("()=>{gset(GK,'K');gAuto();openTrip('dv')}")
+    p.wait(900)
+    p.js("document.querySelector('#day-e2 .dm').scrollIntoView({block:'center'})")
+    p.wait(700)
+    eq(p.js("(s=>[s.stroke,s.fill])(getComputedStyle(document.querySelector('#day-e2 .gmb .dpin text')))"), ['none', 'rgb(255, 255, 255)'])
+    p.js("""()=>{for(const [i,c] of ['hike','hist','state','beach','tour','food'].entries())hubSet('sights','x'+i,{id:'x'+i,n:'Spot '+c,c,lat:null,lon:null,park:'',date:'',note:'',pic:'',own:1,by:'A'})}""")
+    p.go('sights')
+    for w in (1400, 1200, 1000, 840):
+        p.g.set_viewport_size({'width': w, 'height': 800})
+        p.wait(150)
+        eq(p.js("(t=>[...document.querySelectorAll('#sgch .chip')].filter(c=>{const a=c.getBoundingClientRect();return a.right>t.left+1&&a.bottom>t.top+1&&a.top<t.bottom-1}).length+(document.documentElement.scrollWidth>innerWidth))(document.querySelector('.sgtl').getBoundingClientRect())"), 0, f'filters overlap at {w}')
+    eq(p.js("(c=>c.querySelector('.sgp').getBoundingClientRect().bottom<=c.querySelector('.sgb').getBoundingClientRect().top+1&&c.offsetWidth<330)(document.querySelector('.sgc'))"), True)
     p.c.close()
 
 

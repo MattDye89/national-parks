@@ -260,8 +260,9 @@ const slide=n=>{const c=$('cars');c.scrollBy({left:n*Math.max(240,c.clientWidth*
 let qlT='';
 function home(){
   {const T=taken(),v=qlT&&(qlT==='+'||tripName(qlT))?qlT:tripOn(today())||T.find(id=>tripOf(id)?.a<=tday())||T[0]||'+';$('qlog').innerHTML=`<label>Write about<select id="ql-t">${logTrips(v==='+'?'':v).replace('<option value="">Choose a trip</option>','')}</select></label><button class="b go" data-qlog="1">New entry</button>`;$('ql-t').value=v}
+  {const D=plans().filter(p=>(!p.status||p.status==='idea')&&ours(p)).sort((a,b)=>(b.at||0)-(a.at||0))[0],n=allPics().length;$('qdraft').innerHTML=D?`<div><span>Latest draft</span><b>${E(D.name)}</b></div><button class="b go" data-open="${D.id}">Resume</button>`:'<div><span>Next trip</span><b>No drafts yet</b></div><button class="b go" data-newp="1">Start one</button>';$('qpics').innerHTML=`<div><span>Photos</span><b>${n?pl(n,'photo')+' so far':'None yet'}</b></div><button class="b go" data-addph="1">Add photos</button>`}
   const nx=nextUp(),d=tday(),all=Object.values(PARKS),seen=all.filter(p=>isSeen(p.id)),n=seen.length,on=new Set(nx?nx.p.trips.flatMap(t=>t.stops.map(s=>s.id)):[]),R=54,len=2*Math.PI*R;
-  const TD=todayDay();$('today').hidden=!TD;$('today').innerHTML=TD?todayBox(TD):'';$('qlog').hidden=!!TD&&!TD.soon;$('hero').hidden=!!TD&&!TD.soon;if(TD)weather([TD.D]);
+  const TD=todayDay();$('today').hidden=!TD;$('today').innerHTML=TD?todayBox(TD):'';$('qlog').hidden=$('qdraft').hidden=!!TD&&!TD.soon;$('qpics').hidden=HOSTED&&!assets;$('hero').hidden=!!TD&&!TD.soon;if(TD)weather([TD.D]);
   hidePop();
   $('prog').innerHTML=`<div class="ring" role="img" aria-label="${n} of 64 parks completed, ${Math.round(n/64*100)} percent"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="${R}" fill="none" stroke="var(--sand)" stroke-width="11"/><circle cx="64" cy="64" r="${R}" fill="none" stroke="var(--green)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${n?Math.max(1,len*n/64):0} ${len}" transform="rotate(-90 64 64)"/></svg><b>${n}</b></div><div><h2>of 64 parks completed</h2><p>${n===64?'You\'ve seen them all.':`${64-n} to go${on.size?`, with ${[...on].filter(k=>PARKS[k]&&!isSeen(k)).length} on your next trip`:''}.`}</p></div><label>Find a park<select id="hfind"><option value="">Choose a park</option>${[...all].sort((a,b)=>a.n.localeCompare(b.n)).map(p=>`<option value="${p.id}">${E(p.n)}${isSeen(p.id)?', visited':''}</option>`).join('')}</select></label>${n?`<div class="won" aria-label="Your completed parks">${seen.slice(0,n>12?11:12).map(p=>`<button data-info="${p.id}" title="${E(p.n)}" aria-label="${E(p.n)}">${ART(p.id)}</button>`).join('')}${n>12?`<a href="#parks" class="wm">+${n-11}</a>`:''}</div>`:''}`;
   homeMap();homeStats();
@@ -364,6 +365,7 @@ function openPhoto(v,list){const L=(list?.includes(v)?list:[v]).map(ownShot).fil
 /* ---------- clicks and fields ---------- */
 const openDlg=()=>document.querySelector('dialog[open]');
 function hubClick(b,D){
+  if(D.newp){askName();return true}if(D.addph){PACT.padd();return true}
   if(D.qlog){const v=$('ql-t').value;openEntry(null,v==='+'?{}:{trip:v});if(v==='+'){$('l-trip').value='+';tripSay();$('l-tn').focus()}return true}
   if(D.newlog!==undefined){openEntry(null,{trip:D.newlog});return true}if(D.newpark){openEntry(null,{park:D.newpark});return true}if(D.entry){openEntry(HUB.log[D.entry]);return true}
   if(D.photo){const e=picDoc(D.photo.split(':')[0]);openPhoto(D.photo,view==='photos'?galSeq().map(x=>x.k):b.closest('#cars')?car.list.filter(x=>x.e).map(x=>x.e+':'+x.i):view==='parks'&&info?allPics().filter(x=>x.e.parks.includes(info)).map(x=>x.k):e?.photos.map((_,i)=>e.id+':'+i));return true}

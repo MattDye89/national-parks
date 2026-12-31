@@ -9,16 +9,7 @@ const PSK='parks27shape';let PSH={},pshT;try{PSH=JSON.parse(localStorage.getItem
 let pickd=null;
 const picShape=id=>+PSH[id]||1.2;
 document.addEventListener('load',e=>{const i=e.target,b=i.closest?.('#gal .gp');if(!b||!i.naturalWidth)return;const id=i.dataset.img.split('/')[1],v=+Math.max(.65,Math.min(2.1,i.naturalWidth/i.naturalHeight)).toFixed(2);if(PSH[id]===v)return;PSH[id]=v;b.style.setProperty('--r',v);clearTimeout(fitT);fitT=setTimeout(galFit,90);clearTimeout(pshT);pshT=setTimeout(()=>{try{localStorage.setItem(PSK,JSON.stringify(PSH))}catch{}},400)},true);
-// Lays photos out in rows that always reach both edges. It tries every way to split a section into rows and keeps the one closest to the size we want.
 let fitT=0;
-function galFit(){
-  const G=[...document.querySelectorAll('#gal:not(.feed) .gal')],W=Math.floor(G[0]?.getBoundingClientRect().width||0),gap=6;if(!W)return;const H=W<700?190:Math.max(250,Math.min(340,W*.33));
-  const all=G.map(g=>{const B=[...g.querySelectorAll('.gp')];return [B,B.map(b=>+b.style.getPropertyValue('--r')||1.2)]});
-  for(const [B,R] of all){
-    const n=B.length,best=[0],cut=[0];for(let i=1;i<=n;i++){best[i]=1/0;let s=0;for(let j=i-1;j>=0&&i-j<=8;j--){s+=R[j];const h=(W-gap*(i-j-1))/s,c=best[j]+(h>H?h/H-1:(H/h-1)*1.15)**2;if(c<best[i]){best[i]=c;cut[i]=j}}}
-    for(let i=n;i>0;i=cut[i]){const j=cut[i],s=R.slice(j,i).reduce((a,b)=>a+b,0),room=W-gap*(i-j-1),h=Math.round(Math.min(room/s,H*1.45));let left=room;for(let k=j;k<i;k++){const w=k===i-1?left:Math.floor(room*R[k]/s);left-=w;B[k].style.width=w+'px';B[k].style.height=h+'px'}}
-  }
-}
 let galW=0;
 // Redraws a list by changing only what's different. Photos already showing stay exactly as they are.
 function still(el,html){const t=document.createElement('template');t.innerHTML=html;stillKids(el,t.content)}
@@ -33,9 +24,10 @@ function stillOne(o,n){
   const A=[...o.children].filter(x=>x!==p),B=[...n.children].filter(x=>x!==q);if(A.map(x=>x.outerHTML).join()!==B.map(x=>x.outerHTML).join()){A.forEach(x=>x.remove());for(const x of B)x.matches('figcaption')?o.prepend(x):o.append(x)}
 }
 const pencil=k=>`<button class="gpe" data-pedit="${k}" aria-label="Edit this photo" title="Edit this photo">${PCL}</button>`;
-const picItem=(x,one)=>{
+// t says what a tile carries: the name of the place it opens, and how many more are behind it
+const picItem=(x,one,t={})=>{
   const w=picWhere(x.e,x.p),at=[w.spot,w.line!==w.spot&&w.line].filter(Boolean).join(', ');
-  return one?`<figure class="fp" data-mk="f ${x.p.id}"><figcaption><b>${E(w.spot||w.line||tripName(x.e.trip)||'No place yet')}</b>${w.spot&&w.line&&w.line!==w.spot?`<span>${E(w.line)}</span>`:''}<span>${E(longDate(toD(x.e.date)))}</span></figcaption><button class="ph" data-photo="${x.k}" aria-label="Open photo${E(x.p.cap?': '+x.p.cap:'')}"><img data-img="thumbs/${x.p.id}" data-full="photos/${x.p.id}" alt="${E(x.p.cap)}"></button>${x.p.cap?`<p>${x.e.by?`<b>${E(x.e.by)}</b> `:''}${E(x.p.cap)}</p>`:''}${pencil(x.k)}</figure>`:`<div data-mk="p ${x.p.id}" class="gp${pickd?.has(x.p.id)?' on':''}" style="--r:${picShape(x.p.id)}"><button class="ph" ${pickd?`data-gpk="${x.p.id}" aria-pressed="${pickd.has(x.p.id)}"`:`data-photo="${x.k}"`} aria-label="${pickd?'Choose':'Open'} photo${E(x.p.cap?': '+x.p.cap:at?' from '+at:'')}"><img data-img="thumbs/${x.p.id}" alt="${E(x.p.cap)}"></button>${pickd?'':pencil(x.k)}</div>`
+  return one?`<figure class="fp" data-mk="f ${x.p.id}"><figcaption><b>${E(w.spot||w.line||tripName(x.e.trip)||'No place yet')}</b>${w.spot&&w.line&&w.line!==w.spot?`<span>${E(w.line)}</span>`:''}<span>${E(longDate(toD(x.e.date)))}</span></figcaption><button class="ph" data-photo="${x.k}" aria-label="Open photo${E(x.p.cap?': '+x.p.cap:'')}"><img data-img="thumbs/${x.p.id}" data-full="photos/${x.p.id}" alt="${E(x.p.cap)}"></button>${x.p.cap?`<p>${x.e.by?`<b>${E(x.e.by)}</b> `:''}${E(x.p.cap)}</p>`:''}${pencil(x.k)}</figure>`:`<div data-mk="p ${x.p.id}" class="gp${pickd?.has(x.p.id)?' on':''}" style="--r:${picShape(x.p.id)}"${t.l?` data-l="${t.l}"`:''}${t.band?' data-band="1"':''}${t.abs?` data-abs="${E(t.abs)}"`:''}><button class="ph" ${pickd?`data-gpk="${x.p.id}" aria-pressed="${pickd.has(x.p.id)}"`:`data-photo="${x.k}"`} aria-label="${pickd?'Choose':'Open'} photo${E(x.p.cap?': '+x.p.cap:at?' from '+at:'')}"><img data-img="thumbs/${x.p.id}" alt="${E(x.p.cap)}"></button>${pickd?'':pencil(x.k)}${t.h?`<div class="gl">${t.h}</div>`:''}${t.more&&!pickd?`<button class="gmr" data-abmore="${E(t.more[0])}" aria-label="Show ${t.more[1]} more">+${t.more[1]}</button>`:''}</div>`
 };
 function photosView(){
   const all=allPics();if(gf.park&&!all.some(x=>gf.park==='!'?HUB.pics[x.e.id]&&x.e.lat===null:gf.park==='-'?!x.e.parks.length:gf.park[0]==='@'?x.e.places.some(p=>p.n===gf.park.slice(1)):x.e.parks.includes(gf.park)))gf.park='';if(!all.some(x=>x.e.trip===gf.trip))gf.trip='';if(!all.some(x=>x.e.by===gf.by))gf.by='';
@@ -44,8 +36,11 @@ function photosView(){
   sel('gf-trip',gf.trip,[...new Set(all.map(x=>x.e.trip))].filter(tripName).map(k=>[k,tripName(k)]),'Trips');sel('gf-by',gf.by,[...new Set(all.map(x=>x.e.by))].filter(Boolean).sort().map(k=>[k,k]),'Who');
   $('gfs').hidden=!all.length;$('shrp').hidden=!all.length;const one=!pickd&&gget('parks27feed')==='1';if(pickd){const S=new Set(all.map(x=>x.p.id));for(const k of pickd)if(!S.has(k))pickd.delete(k)}$('gmode').hidden=!all.length||!!pickd;$('gsel').hidden=!all.length;$('gsel').setAttribute('aria-pressed',!!pickd);$('gsel').title=pickd?'Stop choosing':'Choose photos';$('gsel').setAttribute('aria-label',$('gsel').title);$('gal').classList.toggle('sel',!!pickd);pickBar(L);$('gmode').setAttribute('aria-pressed',one);$('gal').classList.toggle('feed',one);$('padd').hidden=HOSTED&&!assets;
   if(!all.length){$('geo').hidden=$('gview').hidden=$('gmapw').hidden=true;$('gwrap').classList.remove('two');$('gal').innerHTML='<div class="empty"><h3>Start your album</h3><p>Add photos from your phone or computer and put them on a trip. The date, trip and national park fill in by themselves when the photo kept its date and location.</p></div>';return}
-  let h='';if(byPlace())h=albumHtml(L,one);else{let m='';for(const x of L.slice(0,gf.n)){const t=F(toD(x.e.date),{month:'long',year:'numeric'});if(t!==m){h+=`${m?'</div>':''}<h3 class="sh" data-mk="h ${t}">${t}</h3><div class="gal" data-mk="g ${t}">`;m=t}h+=picItem(x,one)}if(h)h+='</div>'+(L.length>gf.n?'<p class="gmo" data-mk="more"><button class="b" id="gmore">Show more</button></p>':'')}
-  geoUI();still($('gal'),(h||'<p data-mk="none">No photos match. Choose a different park, trip or person.</p>')+binLink());abMap(L);galFit();hydrate();
+  let h='';if(byPlace())h=albumHtml(L,one);else{const M=new Map();for(const x of L.slice(0,gf.n)){const t=F(toD(x.e.date),{month:'long',year:'numeric'});M.has(t)?M.get(t).push(x):M.set(t,[x])}
+    if(one)for(const [t,A] of M)h+=`<h3 class="sh" data-mk="h ${t}">${t}</h3><div class="gal" data-mk="g ${t}">${A.map(x=>picItem(x,1)).join('')}</div>`;
+    else{for(const [t,A] of M)A.forEach((x,i)=>{h+=picItem(x,0,i?{}:{l:A.length>=ABBIG?1:2,band:A.length>=ABBIG||!h,h:`<h3>${t}</h3><p>${pl(L.filter(y=>y.e.date.slice(0,7)===x.e.date.slice(0,7)).length,'photo')}</p>`})});if(h)h=`<div class="gal mos" data-mk="g all">${h}</div>`}
+    if(L.length>gf.n)h+='<p class="gmo" data-mk="more"><button class="b" id="gmore">Show more</button></p>'}
+  geoUI();$('gal').style.minHeight=$('gal').offsetHeight+'px';still($('gal'),(h||'<p data-mk="none">No photos match. Choose a different park, trip or person.</p>')+binLink());abMap(L);galFit();$('gal').style.minHeight='';abSync(true);hydrate();
 }
 /* choosing several */
 function pickBar(L){const n=pickd?.size||0;$('gbar').hidden=!pickd;if(!pickd)return;$('gsn').textContent=n?pl(n,'photo')+' chosen':'Press the photos you want';$('gsd').disabled=$('gsl').disabled=!n;const all=L.length&&L.every(x=>pickd.has(x.p.id));$('gsa').textContent=all?'Choose none':`Choose all ${L.length}`;$('gsa').hidden=!L.length}

@@ -22,22 +22,63 @@ function abBuild(L){
   for(const s of S.values())if(s.pts.length)s.pt={lat:s.pts.reduce((n,p)=>n+p.lat,0)/s.pts.length,lon:s.pts.reduce((n,p)=>n+p.lon,0)/s.pts.length};
   const A=[...C.values()];for(const c of A)if(c.near)c.n='Near '+c.n;AB={C:[...A.filter(c=>c.k!=='!'),...A.filter(c=>c.k==='!')],S};return AB;
 }
-// A wide photo opens a chapter. Once picked it stays, so the page doesn't shuffle as photos load.
+// The photo that opens a chapter and carries its name, a wide one where there is one. Once picked it stays, so the page doesn't shuffle as photos load.
 function abHero(c){
-  if(c.k==='!')return null;const M=c.S.filter(s=>s.ps.length>1).flatMap(s=>s.ps),Q=M.length?M:c.ps,was=Q.find(x=>x.p.id===abCover.get(c.k));if(was)return was;
+  const M=c.S.filter(s=>s.ps.length>1).flatMap(s=>s.ps),Q=M.length?M:c.ps,was=Q.find(x=>x.p.id===abCover.get(c.k));if(was)return was;
   const v=x=>{const r=+PSH[x.p.id]||0;return (r>=1.25?4:r?0:1)+(x.p.cap?1:0)},b=Q.slice(0,80).reduce((a,x)=>v(x)>v(a)?x:a);if(PSH[b.p.id])abCover.set(c.k,b.p.id);return b;
 }
+const ABBIG=6;   // a chapter this long starts a fresh block with a large opening photo. Shorter ones share the space.
 function albumHtml(L,one){
-  abBuild(L);let h='',n=0,left=false;
+  abBuild(L);let h='',n=0,left=false,first=true;const dot=a=>a.filter(Boolean).join(' · ');
   for(const c of AB.C){
-    if(n>=gf.n){left=true;break}const hero=!pickd&&!one&&abHero(c),hs=hero&&c.S.find(s=>s.ps.includes(hero)),sub=[hs&&hs.ps.length===1&&hs.n!==c.n&&hs.n,!c.S[0].n&&c.S.length===1&&c.S[0].town,abDates(c.ps),pl(c.ps.length,'photo')].filter(Boolean).join(' · '),first=E(c.S[0].k),t=`<div class="gct"><h3>${E(c.n)}</h3><p>${E(sub)}</p>${c.k==='!'&&!pickd&&!HOSTED?'<button class="b sm" data-abadd="1">Set where they were taken</button>':''}</div>`;
-    h+=`<div class="gch${hero?' big'+(c.ps.length<2?' one':''):''}" data-mk="c ${E(c.k)} ${hero?hero.p.id:''}" data-abs="${first}">${hero?`<button class="ph" data-photo="${hero.k}" aria-label="Open photo${E(hero.p.cap?': '+hero.p.cap:' from '+c.n)}"><img data-img="thumbs/${hero.p.id}" data-full="photos/${hero.p.id}" alt="${E(hero.p.cap)}"></button>${pencil(hero.k)}`:''}${t}</div>`;
+    if(n>=gf.n){left=true;break}const count=pl(c.ps.length,'photo'),lone=!c.S[0].n&&c.S.length===1&&c.S[0].town,sdot=s=>dot([s.town!==s.n&&s.town,c.S.length>1&&abDates(s.ps)!==abDates(c.ps)&&abDates(s.ps),pl(s.ps.length,'photo')]),nm=s=>s.n||(c.S.length>1?'Around town':'');
+    if(one){
+      h+=`<div class="gch" data-mk="c ${E(c.k)}" data-abs="${E(c.S[0].k)}"><h3>${E(c.n)}</h3><p>${E(dot([lone,abDates(c.ps),count]))}</p></div>`;
+      for(const s of c.S){h+=(nm(s)?`<div class="gsh" data-mk="s ${E(s.k)}" data-abs="${E(s.k)}"><h4>${E(nm(s))}</h4><p>${E(sdot(s))}</p></div>`:'')+`<div class="gal" data-mk="g ${E(s.k)}">${s.ps.map(x=>picItem(x,1)).join('')}</div>`;n+=s.ps.length}continue;
+    }
+    const big=c.ps.length>=ABBIG,hero=abHero(c),hs=c.S.find(s=>s.ps.includes(hero)),bare=c.k==='!',under=hs.ps.length===1||c.S.length===1;
+    h+=picItem(hero,0,{l:big?1:2,band:big||first,abs:c.S[0].k,h:`<h3>${E(c.n)}</h3>${under&&nm(hs)&&nm(hs)!==c.n?`<p><b>${E(nm(hs))}</b></p>`:''}<p>${E(bare?count:dot([lone,abDates(c.ps),count]))}</p>${bare&&!pickd&&!HOSTED?'<button class="b sm" data-abadd="1">Set the place</button>':''}`});first=false;n++;
     for(const s of c.S){
-      const P=hero?s.ps.filter(x=>x!==hero):s.ps,cut=!pickd&&!abOpen.has(s.k)&&P.length>ABCAP+4,show=cut?P.slice(0,ABCAP):P,name=P.length?s.n||(c.S.length>1?'Around town':''):'';
-      h+=`<div class="gsh${name?'':' none'}" data-mk="s ${E(s.k)}" data-abs="${E(s.k)}">${name?`<h4>${E(name)}</h4><p>${E([s.town!==s.n&&s.town,c.S.length>1&&abDates(s.ps)!==abDates(c.ps)&&abDates(s.ps),c.S.length>1&&pl(s.ps.length,'photo')].filter(Boolean).join(' · '))}</p>`:''}</div>${show.length?`<div class="gal" data-mk="g ${E(s.k)}">${show.map(x=>picItem(x,one)).join('')}</div>`:''}${cut?`<p class="gsm" data-mk="m ${E(s.k)}"><button class="b sm" data-abmore="${E(s.k)}">Show all ${P.length}</button></p>`:''}`;n+=show.length;
+      const P=s.ps.filter(x=>x!==hero),cut=!pickd&&!abOpen.has(s.k)&&P.length>ABCAP+4,show=cut?P.slice(0,ABCAP):P,tag=nm(s)&&!(s===hs&&under);
+      show.forEach((x,i)=>{h+=picItem(x,0,{...(i||!tag?{}:{l:3,abs:s.k,h:`<h4>${E(nm(s))}</h4><p>${E(sdot(s))}</p>`}),...(cut&&i===show.length-1?{more:[s.k,P.length-show.length]}:{})})});n+=show.length;
     }
   }
+  if(!one&&h)h=`<div class="gal mos" data-mk="g all">${h}</div>`;
   return h+(left?'<p class="gmo" data-mk="more"><button class="b" id="gmore">Show more places</button></p>':'');
+}
+
+/* ---------- fitting photos together ---------- */
+// Each block is a few columns side by side, and a column holds one to three photos. The sizes are worked out so every photo keeps its own shape
+// and the block still fills the full width. Trying every way to split the page into blocks finds a mix of large and small with nothing left empty.
+const MOS=[[1],[1,1],[1,1,1],[1,1,1,1],[1,2],[2,1],[1,3],[3,1],[1,2,1],[1,1,2],[2,1,1],[2,2],[2,1,2],[1,2,2],[2,2,1],[1,1,1,1,1]],MOSP=[[1],[1,1],[1,1,1],[1,2],[2,1],[2,2]];
+function mosBlock(T,R,W,g,cap){
+  const cols=[];let i=0;for(const m of T){cols.push(R.slice(i,i+m));i+=m}
+  if(R.length===1){const h=Math.min(W/R[0],cap);return {h,t:[[0,0,W,h]],crop:W/R[0]/h-1}}
+  const A=cols.map(c=>c.reduce((n,r)=>n+1/r,0)),h=(W-g*(cols.length-1)+cols.reduce((n,c,k)=>n+g*(c.length-1)/A[k],0))/A.reduce((n,a)=>n+1/a,0),t=[];let x=0;
+  cols.forEach((c,k)=>{const w=(h-g*(c.length-1))/A[k];let y=0;for(const r of c){t.push([x,y,w,w/r]);y+=w/r+g}x+=w+g});return {h,t,crop:0};
+}
+function mosFit(R,L,W){
+  const ph=W<600,g=ph?5:6,Ts=ph?MOSP:MOS,S=ph?135:Math.max(150,Math.min(215,W*.235)),Hmax=ph?430:Math.min(370,Math.max(320,W*.5)),cap=ph?W*1.1:Math.min(400,W*.46),n=R.length,B=Array.from({length:n+1},()=>[]);B[0]=[{c:0,t:-1}];
+  for(let j=0;j<n;j++){
+    if(!B[j].length)continue;
+    Ts.forEach((T,ti)=>{
+      const m=T.reduce((a,b)=>a+b,0);if(j+m>n)return;const b=mosBlock(T,R.slice(j,j+m),W,g,cap);let c=b.crop**2*1.5+(b.h>Hmax?(b.h/Hmax-1)**2*30:0)+(m>1&&T.every(x=>x===T[0])?.16:0)+(m===1?(ph?.2:.55):0);
+      b.t.forEach(([,,w,h],k)=>{
+        const a=Math.sqrt(w*h)/S,l=L[j+k];if(w<=0||h<=0){c+=99;return}c+=.35*Math.log(a/1.1)**2+(a>2.2&&l!==1?(a-2.2)**2*5:0)+(a<.7?(.7-a)**2*14:0);
+        const mw=l===1?W*(ph?.62:.5):l?(ph?158:190):0,mh=l===1?(ph?190:230):l?(ph?112:125):0;if(w<mw)c+=(mw/w-1)*(l===1?5:4)+.2;if(h<mh)c+=(mh/h-1)*3+.15;
+      });
+      let best=null;for(const p of B[j]){const v=p.c+c+(p.t===ti?.28:0);if(!best||v<best.c)best={c:v,t:ti,p,b,m}}B[j+m].push(best);
+    });
+    B[j+1]&&B[j+1].sort((a,b)=>a.c-b.c);
+  }
+  const o=[];let e=B[n].reduce((a,b)=>!a||b.c<a.c?b:a,null);while(e?.p){o.unshift(e.b);e=e.p}return {o,g};
+}
+function galFit(){
+  const el=document.querySelector('#gal .mos');if(!el)return;const W=el.getBoundingClientRect().width;if(!W)return;const T=[...el.querySelectorAll('.gp')],r=T.map(b=>Math.max(.6,+b.style.getPropertyValue('--r')||1.2)),l=T.map(b=>+b.dataset.l||0),A=[];
+  T.forEach((b,i)=>{if(b.dataset.band||!A.length)A.push([]);A.at(-1).push(i)});let y=0;
+  A.forEach((I,k)=>{if(k)y+=W<600?12:16;const {o,g}=mosFit(I.map(i=>r[i]),I.map(i=>l[i]),W);let q=0;o.forEach((b,z)=>{if(z)y+=g;for(const [x,u,w,h] of b.t){const e=T[I[q++]],s=e.style;s.left=x.toFixed(1)+'px';s.top=(y+u).toFixed(1)+'px';s.width=w.toFixed(1)+'px';s.height=h.toFixed(1)+'px';e.classList.toggle('tiny',w<205);
+    const m=e.querySelector('img');if(w>330&&!m.getAttribute('src')&&!m.dataset.full)m.dataset.full=m.dataset.img.replace('thumbs/','photos/')}y+=b.h})});
+  el.style.height=y.toFixed(1)+'px';
 }
 // The order photos appear on the page, for swiping through them
 const galSeq=()=>byPlace()&&!pickd?abBuild(galPics()).C.flatMap(c=>c.S.flatMap(s=>s.ps)):galPics();
@@ -106,27 +147,27 @@ function abMap(L){
   const on=byPlace()&&!!L.length;PM.S=on?[...AB.S.values()].filter(s=>s.pt):[];const map=on&&mapOn()&&PM.S.length>0;
   $('gview').hidden=!allPics().length;for(const b of $('gview').querySelectorAll('[data-abby]')){const x=(b.dataset.abby==='p')===byPlace();b.classList.toggle('on',x);b.setAttribute('aria-pressed',x)}
   $('gmshow').hidden=!(on&&!mapOn()&&PM.S.length);$('gmapw').hidden=!map;$('gwrap').classList.toggle('two',map);if(!map)return;PM.R=abRoads(L);
-  const t=$('gtop');$('gwrap').style.setProperty('--gt',Math.round((parseFloat(getComputedStyle(t).top)||0)+t.offsetHeight)+'px');PM.mount($('gpm'));abSync(true);
+  const t=$('gtop');$('gwrap').style.setProperty('--gt',Math.round((parseFloat(getComputedStyle(t).top)||0)+t.offsetHeight)+'px');PM.mount($('gpm'));
 }
 // What's at the top of the page right now, below the parts that stay put
 const abTop=()=>{const m=$('gmapw'),r=m.getBoundingClientRect(),g=$('gal').getBoundingClientRect();return m.hidden||r.left>=g.right-4||getComputedStyle(m).position!=='sticky'?$('gtop').getBoundingClientRect().bottom:Math.max(0,parseFloat(getComputedStyle($('gwrap')).getPropertyValue('--gt'))+r.height)};
 let abT=0,abR=0;
 function abSync(now){
-  if(view!=='photos'||$('gmapw').hidden)return;let k='';if(scrollY>24){const y=abTop()+110;for(const h of $('gal').querySelectorAll('[data-abs]')){if(h.getBoundingClientRect().top<=y)k=h.dataset.abs;else break}}
+  if(view!=='photos'||$('gmapw').hidden)return;let k='';if(scrollY>24){if(abPin)k=abPin;else{const y=abTop()+110;let t0=-1/0;for(const h of $('gal').querySelectorAll('[data-abs]')){const t=h.getBoundingClientRect().top;if(t<=y&&t>t0+4){t0=t;k=h.dataset.abs}}}}
   const s=AB.S.get(k);$('gwhere').innerHTML=s?`<b>${E(s.n||s.c.n)}</b><span>${E([s.n&&s.c.n,s.town!==s.n&&s.town,abDates(s.ps)].filter(Boolean).join(' · '))}</span>`:`<b>${pl(AB.C.filter(c=>c.k!=='!').length,'place')}</b><span>Press a stack to go to its photos</span>`;
   clearTimeout(abT);if(now){if(k!==PM.on)abT=setTimeout(()=>PM.go(k),30)}else abT=setTimeout(()=>PM.go(k),150);
 }
 addEventListener('scroll',()=>{if(view==='photos'&&!abR)abR=requestAnimationFrame(()=>{abR=0;abSync()})},{passive:true});
 function abJump(k){
-  const s=AB.S.get(k);if(!s)return;const find=()=>[...$('gal').querySelectorAll('.gsh')].find(x=>x.dataset.abs===k);
+  const s=AB.S.get(k);if(!s)return;const A=()=>[...$('gal').querySelectorAll('[data-abs]')],find=()=>A().find(x=>x.dataset.abs===k)||A().find(x=>x.dataset.abs===s.c.S[0].k);
   if(!find()){let n=0;for(const c of AB.C){n+=c.ps.length;if(c===s.c)break}gf.n=Math.max(gf.n,n+1);photosView()}
   // Photos above can change height as they load, so the landing spot is checked again unless you've started scrolling yourself
   const still0=matchMedia('(prefers-reduced-motion:reduce)').matches,run=++abRun,put=n=>{
-    if(run!==abRun||view!=='photos')return;let h=find();if(!h)return;if(s===s.c.S[0]&&h.previousElementSibling?.matches('.gch'))h=h.previousElementSibling;
+    if(run!==abRun||view!=='photos')return;const h=find();if(!h)return;
     const y=Math.min(document.documentElement.scrollHeight-innerHeight,Math.max(26,Math.round(scrollY+h.getBoundingClientRect().top-abTop()-8)));if(Math.abs(y-scrollY)>3)scrollTo({top:y,behavior:still0||n?'auto':'smooth'});if(n<6)setTimeout(()=>put(n+1),n?300:900);
-  };put(0);
+  };abPin=k;put(0);PM.go(k);
 }
-let abRun=0;for(const t of ['wheel','touchstart','keydown','pointerdown'])addEventListener(t,()=>abRun++,{passive:true,capture:true});
+let abRun=0,abPin='';for(const t of ['wheel','touchstart','keydown','pointerdown'])addEventListener(t,()=>{abRun++;abPin=''},{passive:true,capture:true});
 /* ---------- saying where photos were taken ---------- */
 function abPlace(){
   const ids=new Set(pickd),n=ids.size,X=allPics().filter(x=>ids.has(x.p.id));if(!n)return;const at=X.map(x=>picWhere(x.e,x.p).pt).find(Boolean),e0=X[0].e,near=at?{...at,n:'here'}:dayKnown(e0.trip,e0.date).near||PARKS[tripOf(e0.trip)?.parks?.[0]]||PTS.home;

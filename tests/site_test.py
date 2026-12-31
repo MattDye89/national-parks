@@ -727,7 +727,7 @@ def photos_page_stays_still(b):
     p.js("""async()=>{for(let i=20;i<26;i++){await idb.put('img','thumbs/q'+i,{d:imgMem.get('thumbs/q8'),up:true});await hubSet('pics','p'+i,{...cl(HUB.pics.p8),id:'p'+i,photos:[{id:'q'+i,cap:'New '+i}]})}}""")
     p.wait(1500)
     eq(p.js('allPics().length'), 13)
-    eq(p.js('[seen.blank,seen.back,seen.low]'), [0, 0, 6], 'photos blanked, came back, or dropped out (one of the seven is the cover)')
+    eq(p.js('[seen.blank,seen.back,seen.low]'), [0, 0, 7], 'photos blanked, came back, or dropped out')
     assert p.g.is_visible('#gal .blk')
     p.go('trips')
     eq(p.js("document.querySelectorAll('#v-trips [data-stab=bin]').length"), 0, 'only on the Photos page')
@@ -1330,7 +1330,8 @@ def photos_by_place(b):
                 p.js("()=>{gset(GK,'K');gAuto()}")
             p.go('photos')
             p.wait(1500)
-            eq(p.js("[...document.querySelectorAll('#gal .gch h3')].map(x=>x.textContent)"), ['Olympic National Park', 'Death Valley National Park', 'No place yet'])
+            eq(p.js("[...document.querySelectorAll('#gal .gl h3')].map(x=>x.textContent)"), ['Olympic National Park', 'Death Valley National Park', 'No place yet'])
+            eq(p.js("document.querySelectorAll('#gal .gch,#gal .gsh,#gal .sh').length"), 0, 'names sit on the photos, never as plain text')
             eq(p.js("[PM.mode,document.documentElement.scrollWidth-innerWidth,[...document.querySelectorAll('.pmb:not([hidden]) b')].reduce((n,x)=>n+ +x.textContent,0)]"), ['g' if google else 'o', 0, 34])
             assert '2 places' in p.g.inner_text('#gwhere')
             # Long sections open on request
@@ -1343,7 +1344,7 @@ def photos_by_place(b):
             p.wait(3200)
             eq(p.js("PM.on"), 'Death Valley National Park|Mosaic Canyon')
             assert 'Mosaic Canyon' in p.g.inner_text('#gwhere') and 'Death Valley' in p.g.inner_text('#gwhere')
-            eq(p.js("(h=>{const t=h.getBoundingClientRect().top-abTop();return t>=-2&&t<40})([...document.querySelectorAll('.gch')][1])"), True, 'its heading lands just below the parts that stay put')
+            eq(p.js("(h=>{const t=h.getBoundingClientRect().top-abTop();return t>=-2&&(t<40||scrollY+innerHeight>=document.documentElement.scrollHeight-3&&t<innerHeight-200)})([...document.querySelectorAll('#gal [data-abs]')].find(x=>/^Death/.test(x.dataset.abs)))"), True, 'its photo lands just below the parts that stay put')
             # Back at the top, the whole map
             p.js("scrollTo(0,0)")
             p.wait(900)
@@ -1356,7 +1357,7 @@ def photos_by_place(b):
             p.js("$('gmshow').click()")
             p.js("document.querySelector('[data-abby=m]').click()")
             p.wait(200)
-            eq(p.js("[...document.querySelectorAll('#gal .sh')].map(x=>x.textContent).concat($('gmapw').hidden)"), ['October 2024', 'March 2023', True])
+            eq(p.js("[...document.querySelectorAll('#gal .gl h3')].map(x=>x.textContent).concat($('gmapw').hidden)"), ['October 2024', 'March 2023', True])
             p.c.close()
 
 
@@ -1423,13 +1424,27 @@ def photos_are_edited_from_the_pencil(b):
     p.js("hubSet('log','e2',{...HUB.log.e2,photos:[{id:'z30',cap:''}]})")
     p.go('photos')
     p.wait(1200)
-    # Rows reach both edges and every place with a location has a cover
-    for w in (1400, 1000, 700, 390):
+    # The mosaic has no empty spots, no overlaps, and barely crops anything
+    for w in (1800, 1400, 1000, 700, 390):
         p.g.set_viewport_size({'width': w, 'height': 900})
         p.wait(400)
-        eq(p.js("""[...document.querySelectorAll('#gal .gal')].every(g=>{const G=g.getBoundingClientRect(),R={};for(const b of g.querySelectorAll('.gp')){const r=b.getBoundingClientRect();(R[Math.round(r.top)]??=[]).push(r)}return Object.values(R).every(L=>Math.abs(L[0].left-G.left)<1.5&&Math.abs(L.at(-1).right-G.right)<2&&L.every(r=>Math.abs(r.height-L[0].height)<1))})"""), True, f'rows fill the width at {w}')
+        got = p.js("""(()=>{const g=document.querySelector('.mos'),G=g.getBoundingClientRect(),T=[...g.querySelectorAll('.gp')].map(b=>{const r=b.getBoundingClientRect();return [r.left-G.left,r.top-G.top,r.width,r.height,+b.style.getPropertyValue('--r')]});let gap=0,over=0;
+          for(let x=4;x<G.width-3;x+=11)for(let y=4;y<G.height-3;y+=11){const n=T.filter(t=>x>=t[0]-9&&x<=t[0]+t[2]+9&&y>=t[1]-9&&y<=t[1]+t[3]+9).length;if(!n)gap++;if(T.filter(t=>x>t[0]+1&&x<t[0]+t[2]-1&&y>t[1]+1&&y<t[1]+t[3]-1).length>1)over++}
+          return {gap,over,crop:T.filter(t=>Math.abs(t[2]/t[3]/t[4]-1)>.03).length,small:T.filter(t=>t[2]<60||t[3]<60).length,sizes:new Set(T.map(t=>Math.round(t[2]*t[3]/9000))).size>2}})()""")
+        eq(got, {'gap': 0, 'over': 0, 'crop': 0, 'small': 0, 'sizes': True}, f'the mosaic at {w}')
+    # Redrawing keeps your place on the page
+    p.g.set_viewport_size({'width': 1000, 'height': 500})
+    p.wait(400)
+    p.js('scrollTo(0,600)')
+    p.wait(400)
+    was = p.g.inner_text('#gwhere')
+    p.js('render()')
+    p.wait(300)
+    eq(p.js('Math.round(scrollY)'), 600)
+    eq(p.g.inner_text('#gwhere'), was, 'the caption still names what you are looking at')
+    p.js('scrollTo(0,0)')
     p.g.set_viewport_size({'width': 1400, 'height': 900})
-    eq(p.js("AB.C.filter(c=>c.k!=='!').length===document.querySelectorAll('.gch.big').length"), True)
+    p.wait(400)
     g = p.g.locator('.gp').first
     eq(g.locator('.gpe').evaluate('x=>getComputedStyle(x).opacity'), '0')
     g.hover()
@@ -1462,6 +1477,48 @@ def photos_are_edited_from_the_pencil(b):
     p.g.click('#ph-e')
     p.wait(300)
     eq(p.js("[$('ldlg').open,$('l-date').value,$('l-trip').value]"), [True, '2024-10-27', 't9'])
+    p.c.close()
+
+
+@check
+def home_quick_starts(b):
+    """Home has a button to resume the draft changed last, and one to add photos."""
+    for phone in (False, True):
+        p = Person(b, phone=phone)
+        outside(p)
+        geocoder(p)
+        p.go('home')
+        p.wait(300)
+        ids = p.js("()=>{const D=plans().slice(0,2);D.forEach((q,i)=>{q.status='idea';q.name='Draft '+i;q.at=Date.now()+i*1000;save(q.id)});home();return D.map(q=>q.id)}")
+        assert 'Draft 1' in p.g.inner_text('#qdraft')
+        eq(p.js('document.documentElement.scrollWidth-innerWidth'), 0)
+        with p.g.expect_file_chooser():
+            p.g.click('[data-addph]')
+        eq(p.js("$('gdlg2').open"), True)
+        p.g.click('#g-cancel')
+        p.g.click('#qdraft [data-open]')
+        p.wait(300)
+        eq(p.js("[cur,['plan','days','way'].includes(view)]"), [ids[1], True])
+        p.c.close()
+
+
+@check
+def pencil_shows_on_phones(b):
+    """There's no hovering on a phone, so the pencil is always there and opens the editor."""
+    p = Person(b, phone=True)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js(ALBUM)
+    p.go('photos')
+    p.wait(900)
+    if not p.js("matchMedia('(hover:none)').matches"):
+        p.c.close()
+        return
+    eq(p.js("(c=>[c.display,+c.opacity>.9])(getComputedStyle(document.querySelector('.gp .gpe')))"), ['grid', True])
+    p.g.locator('.gp .gpe').first.tap()
+    p.wait(300)
+    eq(p.js("$('phd').open"), True)
     p.c.close()
 
 

@@ -1,4 +1,4 @@
-// Reads past trips saved by earlier versions, which kept them as plans. Opening one to edit it moves its days into the Roadbook (see build.js).
+// Reads past trips saved by earlier versions, which kept them as plans. Opening one to edit it moves its days into the Trip Log (see build.js).
 const isH=p=>p?.status==='done',hist=p=>isH(p)&&!!p.trips[0]?.h;
 
 /* ---------- days filled in without a log entry ---------- */
@@ -16,7 +16,7 @@ const logBy=id=>HUB.log[id]||(String(id).startsWith('v-')?plans().filter(hist).f
 const openVirt=id=>{const [,p,d]=/^v-(.+?)--(.+?)(?:--.*)?$/.exec(id)||[];if(!P[p])return;const D=planDays(P[p]).find(x=>x.id===d);openBuild(p,D&&iso(D.d))};
 
 /* ---------- budget, packing and notes ---------- */
-// These live on a plan, so a past trip becomes one while you look at them. The days themselves stay in the Roadbook.
+// These live on a plan, so a past trip becomes one while you look at them. The days themselves stay in the Trip Log.
 // Which park each day was in, from the log where there is one, then spread evenly over the parks you listed
 function pastStops(t){
   const a=toD(t.start),n=Math.min(200,toD(t.end||t.start)-a+1),day=Array(n).fill('');

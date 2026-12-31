@@ -485,7 +485,7 @@ OLD = """async()=>{const p=blank();p.id='dv';p.name='Death Valley';p.status='don
 
 @check
 def past_trip_day_by_day(b):
-    """A past trip is filled in inside the Roadbook: small towns are found, and each day starts where you slept."""
+    """A past trip is filled in inside the Trip Log: small towns are found, and each day starts where you slept."""
     p = Person(b, phone=True)
     geocoder(p)
     p.js(OLD)
@@ -1190,7 +1190,7 @@ def been_there_is_a_living_list(b):
     eq(p.js("sgL.map(s=>s.n).sort()"), ['Alabama Hills', 'Badwater Basin', 'Dantes View', 'Golden Canyon', 'Mosaic Canyon'])
     assert not p.g.locator('#v-sights .phead').count(), 'the heading is gone'
     eq(p.js("Math.round($('sgtop').getBoundingClientRect().top-document.querySelector('header').getBoundingClientRect().bottom)"), 0, 'filters sit at the top edge')
-    # Renaming changes the Roadbook too, and the words you wrote still link
+    # Renaming changes the Trip Log too, and the words you wrote still link
     p.g.click('.sgb h3 button:text("Mosaic Canyon")')
     p.g.fill('#e-n', 'Mosaic Canyon Trail')
     p.g.select_option('#e-k', 'hike')
@@ -1257,7 +1257,7 @@ def home_shows_routes_totals_and_a_random_day(b):
     p.g.click('#hstat [data-sgk=poi]')
     p.wait(300)
     eq(p.js("[view,sgf.k]"), ['sights', 'poi'])
-    eq(p.js("[...document.querySelectorAll('#nav a')].map(a=>a.textContent)"), ['Home', 'Parks', 'Roadbook', 'Planner', 'Photos', 'Places', 'Settings'])
+    eq(p.js("[...document.querySelectorAll('#nav a')].map(a=>a.textContent)"), ['Home', 'Parks', 'Trip Log', 'Planner', 'Photos', 'Places', 'Settings'])
     p.c.close()
 
 
@@ -1288,6 +1288,24 @@ def small_fixes_hold(b):
         p.wait(150)
         eq(p.js("(t=>[...document.querySelectorAll('#sgch .chip')].filter(c=>{const a=c.getBoundingClientRect();return a.right>t.left+1&&a.bottom>t.top+1&&a.top<t.bottom-1}).length+(document.documentElement.scrollWidth>innerWidth))(document.querySelector('.sgtl').getBoundingClientRect())"), 0, f'filters overlap at {w}')
     eq(p.js("(c=>c.querySelector('.sgp').getBoundingClientRect().bottom<=c.querySelector('.sgb').getBoundingClientRect().top+1&&c.offsetWidth<330)(document.querySelector('.sgc'))"), True)
+    p.c.close()
+
+
+@check
+def phone_tabs_all_fit(b):
+    """Places is a tab along the bottom of a phone, and all the labels fit on small screens."""
+    p = Person(b, phone=True)
+    eq(p.js("[...document.querySelectorAll('#tabbar>*')].map(x=>x.textContent.trim())"), ['Home', 'Parks', 'Trip Log', 'Planner', 'Photos', 'Places', 'More'])
+    eq(p.js("[document.title,document.querySelector('h1').textContent]"), ['Trip Hub', 'Trip Hub'])
+    p.g.click('#tabbar [data-tab=sights]')
+    p.wait(200)
+    eq(p.js("[view,document.querySelector('#tabbar [aria-current]').textContent.trim()]"), ['sights', 'Places'])
+    for w in (430, 393, 375, 320):
+        p.g.set_viewport_size({'width': w, 'height': 700})
+        p.wait(150)
+        eq(p.js("(L=>L.every((r,i)=>r.left>=0&&r.right<=innerWidth&&(!i||r.left>=L[i-1].right+2)))([...document.querySelectorAll('#tabbar>*')].map(x=>{const g=document.createRange();g.selectNodeContents(x.lastChild);return g.getBoundingClientRect()}))"), True, f'labels touch at {w}')
+    p.g.click('#moreb')
+    eq(p.js("[...document.querySelectorAll('#moremenu a')].map(a=>a.textContent)"), ['Settings'])
     p.c.close()
 
 

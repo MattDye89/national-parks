@@ -420,3 +420,6 @@ mark{background:var(--jasmine);color:var(--ink);border-radius:3px;padding:0 1px}
 @media(min-width:821px){#sgtop{align-items:flex-start}#sgch{flex-wrap:wrap;overflow:visible}}
 @media(max-width:640px){#sgl{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sgp{height:96px}.sgb{padding:8px 10px 6px}.sgb h3{font-size:16px;overflow-wrap:anywhere}}
 .glayer text.no,.glayer text[fill="#fff"]{fill:#fff;stroke:none}
+/* seven tabs along the bottom of a phone */
+#tabbar{grid-template-columns:repeat(7,minmax(0,1fr))}#tabbar>*{font-size:11.5px;white-space:nowrap}#tabbar [aria-current] svg{box-shadow:0 0 0 3px var(--jasmine),7px 0 0 3px var(--jasmine),-7px 0 0 3px var(--jasmine)}
+@media(max-width:359px){#tabbar>*{font-size:10.5px}#tabbar [aria-current] svg{box-shadow:0 0 0 3px var(--jasmine),4px 0 0 3px var(--jasmine),-4px 0 0 3px var(--jasmine)}}

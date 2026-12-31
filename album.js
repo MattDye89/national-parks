@@ -24,17 +24,17 @@ function abBuild(L){
 }
 // A wide photo opens a chapter. Once picked it stays, so the page doesn't shuffle as photos load.
 function abHero(c){
-  if(c.k==='!'||c.ps.length<5)return null;const was=c.ps.find(x=>x.p.id===abCover.get(c.k));if(was)return was;
-  const v=x=>{const r=+PSH[x.p.id]||0;return (r>=1.25?4:r?0:1)+(x.p.cap?1:0)},b=c.ps.slice(0,80).reduce((a,x)=>v(x)>v(a)?x:a);if(PSH[b.p.id])abCover.set(c.k,b.p.id);return b;
+  if(c.k==='!')return null;const M=c.S.filter(s=>s.ps.length>1).flatMap(s=>s.ps),Q=M.length?M:c.ps,was=Q.find(x=>x.p.id===abCover.get(c.k));if(was)return was;
+  const v=x=>{const r=+PSH[x.p.id]||0;return (r>=1.25?4:r?0:1)+(x.p.cap?1:0)},b=Q.slice(0,80).reduce((a,x)=>v(x)>v(a)?x:a);if(PSH[b.p.id])abCover.set(c.k,b.p.id);return b;
 }
 function albumHtml(L,one){
   abBuild(L);let h='',n=0,left=false;
   for(const c of AB.C){
-    if(n>=gf.n){left=true;break}const hero=!pickd&&!one&&abHero(c),sub=[!c.S[0].n&&c.S.length===1&&c.S[0].town,abDates(c.ps),pl(c.ps.length,'photo')].filter(Boolean).join(' · '),first=E(c.S[0].k),t=`<div class="gct"><h3>${E(c.n)}</h3><p>${E(sub)}</p>${c.k==='!'&&!pickd&&!HOSTED?'<button class="b sm" data-abadd="1">Set where they were taken</button>':''}</div>`;
-    h+=`<div class="gch${hero?' big':''}" data-mk="c ${E(c.k)} ${hero?hero.p.id:''}" data-abs="${first}">${hero?`<button class="ph" data-photo="${hero.k}" aria-label="Open photo${E(hero.p.cap?': '+hero.p.cap:' from '+c.n)}"><img data-img="thumbs/${hero.p.id}" data-full="photos/${hero.p.id}" alt="${E(hero.p.cap)}"></button>`:''}${t}</div>`;
+    if(n>=gf.n){left=true;break}const hero=!pickd&&!one&&abHero(c),hs=hero&&c.S.find(s=>s.ps.includes(hero)),sub=[hs&&hs.ps.length===1&&hs.n!==c.n&&hs.n,!c.S[0].n&&c.S.length===1&&c.S[0].town,abDates(c.ps),pl(c.ps.length,'photo')].filter(Boolean).join(' · '),first=E(c.S[0].k),t=`<div class="gct"><h3>${E(c.n)}</h3><p>${E(sub)}</p>${c.k==='!'&&!pickd&&!HOSTED?'<button class="b sm" data-abadd="1">Set where they were taken</button>':''}</div>`;
+    h+=`<div class="gch${hero?' big'+(c.ps.length<2?' one':''):''}" data-mk="c ${E(c.k)} ${hero?hero.p.id:''}" data-abs="${first}">${hero?`<button class="ph" data-photo="${hero.k}" aria-label="Open photo${E(hero.p.cap?': '+hero.p.cap:' from '+c.n)}"><img data-img="thumbs/${hero.p.id}" data-full="photos/${hero.p.id}" alt="${E(hero.p.cap)}"></button>${pencil(hero.k)}`:''}${t}</div>`;
     for(const s of c.S){
-      const P=hero&&s.ps.length>3?s.ps.filter(x=>x!==hero):s.ps,cut=!pickd&&!abOpen.has(s.k)&&P.length>ABCAP+4,show=cut?P.slice(0,ABCAP):P,name=s.n||(c.S.length>1?'Around town':'');
-      h+=`<div class="gsh${name?'':' none'}" data-mk="s ${E(s.k)}" data-abs="${E(s.k)}">${name?`<h4>${E(name)}</h4><p>${E([s.town!==s.n&&s.town,c.S.length>1&&abDates(s.ps)!==abDates(c.ps)&&abDates(s.ps),c.S.length>1&&pl(s.ps.length,'photo')].filter(Boolean).join(' · '))}</p>`:''}</div><div class="gal" data-mk="g ${E(s.k)}">${show.map(x=>picItem(x,one)).join('')}</div>${cut?`<p class="gsm" data-mk="m ${E(s.k)}"><button class="b sm" data-abmore="${E(s.k)}">Show all ${P.length}</button></p>`:''}`;n+=show.length;
+      const P=hero?s.ps.filter(x=>x!==hero):s.ps,cut=!pickd&&!abOpen.has(s.k)&&P.length>ABCAP+4,show=cut?P.slice(0,ABCAP):P,name=P.length?s.n||(c.S.length>1?'Around town':''):'';
+      h+=`<div class="gsh${name?'':' none'}" data-mk="s ${E(s.k)}" data-abs="${E(s.k)}">${name?`<h4>${E(name)}</h4><p>${E([s.town!==s.n&&s.town,c.S.length>1&&abDates(s.ps)!==abDates(c.ps)&&abDates(s.ps),c.S.length>1&&pl(s.ps.length,'photo')].filter(Boolean).join(' · '))}</p>`:''}</div>${show.length?`<div class="gal" data-mk="g ${E(s.k)}">${show.map(x=>picItem(x,one)).join('')}</div>`:''}${cut?`<p class="gsm" data-mk="m ${E(s.k)}"><button class="b sm" data-abmore="${E(s.k)}">Show all ${P.length}</button></p>`:''}`;n+=show.length;
     }
   }
   return h+(left?'<p class="gmo" data-mk="more"><button class="b" id="gmore">Show more places</button></p>':'');
@@ -132,7 +132,7 @@ function abPlace(){
   const ids=new Set(pickd),n=ids.size,X=allPics().filter(x=>ids.has(x.p.id));if(!n)return;const at=X.map(x=>picWhere(x.e,x.p).pt).find(Boolean),e0=X[0].e,near=at?{...at,n:'here'}:dayKnown(e0.trip,e0.date).near||PARKS[tripOf(e0.trip)?.parks?.[0]]||PTS.home;
   pickNew('Place',{title:`Where ${n===1?'this photo was':'these photos were'} taken`,near,day:[],kind:'poi',put:o=>{
     if(o.lat==null){toast('Pick a spot on the map so the photos have a place.');return}const lat=+(+o.lat).toFixed(5),lon=+(+o.lon).toFixed(5),park=unitAt(lat,lon)?.park,was=new Map(),out=[];
-    for(const x of X){const id=x.e.id;if(was.has(id))continue;const own=HUB.pics[id],e=own||HUB.log[id];if(!e)continue;was.set(id,cl(e));if(own){const {nl,...v}=e;out.push(['pics',id,{...v,lat,lon,geo:1,place:o.n,places:[{n:o.n,c:KIND[o.c]?o.c:'poi',lat,lon,...gid(o)}],parks:park?[park]:[]}])}else out.push(['log',id,{...e,photos:e.photos.map(p=>ids.has(p.id)?{...p,la:lat,lo:lon}:p)}])}
+    for(const x of X){const id=x.e.id;if(was.has(id))continue;const own=HUB.pics[id],e=own||HUB.log[id];if(!e)continue;was.set(id,cl(e));if(own){const {nl,...v}=e;out.push(['pics',id,{...v,lat,lon,geo:1,place:o.n,places:[{n:o.n,c:KIND[o.c]?o.c:'poi',lat,lon,...gid(o)}],parks:park?[park]:[]}])}else out.push(['log',id,{...e,photos:e.photos.map(p=>ids.has(p.id)?{...p,la:lat,lo:lon,pn:o.n}:p)}])}
     pickd=null;hubMany(out);photosView();toast(`${pl(n,'photo')} set to ${o.n}.`,()=>{hubMany([...was].map(([id,v])=>[HUB.pics[id]?'pics':'log',id,v]));toast('Put back.')});
   }});
 }

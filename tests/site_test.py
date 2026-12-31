@@ -569,7 +569,7 @@ def photos_say_where(b):
     t = p.g.inner_text('#gal')
     assert 'Mosaic Canyon' in t and 'Near Lone Pine, CA · Death Valley National Park' in t, t[:400]
     p.js("$('gmode').click()")
-    p.g.locator('.gp').first.click()
+    p.g.locator('#gal [data-photo]').first.click()
     p.wait()
     assert 'Lone Pine, CA' in p.g.inner_text('#vcap'), p.g.inner_text('#vcap')
     p.c.close()
@@ -706,7 +706,7 @@ def photos_page_stays_still(b):
     p.go('photos')
     p.wait(800)
     watch = """()=>{window.seen={blank:0,back:0,low:99};window.nodes=new Map([...document.querySelectorAll('#gal .gp')].map(b=>[b.dataset.mk,b]));window.gone=new Set();
-      new MutationObserver(()=>{const T=[...document.querySelectorAll('#gal .gp')];seen.low=Math.min(seen.low,T.length);for(const b of T){if(gone.has(b.dataset.mk))seen.back++;if(nodes.has(b.dataset.mk)&&(nodes.get(b.dataset.mk)!==b||!b.firstElementChild.src))seen.blank++}}).observe($('gal'),{childList:true,subtree:true})}"""
+      new MutationObserver(()=>{const T=[...document.querySelectorAll('#gal .gp')];seen.low=Math.min(seen.low,T.length);for(const b of T){if(gone.has(b.dataset.mk))seen.back++;if(nodes.has(b.dataset.mk)&&(nodes.get(b.dataset.mk)!==b||!b.querySelector('img').src))seen.blank++}}).observe($('gal'),{childList:true,subtree:true})}"""
     p.js(watch)
     p.g.click('#gsel')
     for i in range(6):
@@ -1383,6 +1383,85 @@ def photos_can_be_given_a_place(b):
     p.js("$('undo').click()")
     p.wait(400)
     eq(p.js("AB.C.map(c=>c.n+' '+c.ps.length)"), ['Olympic National Park 27', 'Death Valley National Park 7', 'No place yet 3'])
+    p.c.close()
+
+
+@check
+def each_trip_has_its_own_book(b):
+    """A trip's book style and color are chosen on its page, saved with the trip, and shown in the Trip Log."""
+    a, z = Person(b, 'a@x.com'), None
+    outside(a)
+    geocoder(a)
+    a.js(DV)
+    a.js("openTrip('dv')")
+    a.wait(500)
+    a.g.click('.tbb')
+    eq(a.g.locator('.bko').count(), 3)
+    a.g.click('[data-bks=c]')
+    a.g.click('[data-bkc="4"]')
+    eq(a.js("[HUB.past.dv.book,document.querySelector('.bko.on').dataset.bks,document.querySelectorAll('#v-trip .tbb .wide').length]"), ['c4', 'c', 1])
+    a.g.click('#book-x')
+    a.go('trips')
+    eq(a.js("document.querySelectorAll('#lland .tbk.wide').length"), 1)
+    # A plan that was taken keeps its own too, and a bad value is ignored
+    a.js("()=>{const p=plans()[0];p.status='done';save(p.id);bkT=p.id;bookSave('b1')}")
+    eq(a.js("[clean(plans().find(p=>p.book)).book,clean({...plans()[0],book:'zz'}).book===undefined,tidyHub('past','x',{...HUB.past.dv,book:'<b>'}).book===undefined]"), ['b1', True, True])
+    a.g.reload()
+    a.wait(900)
+    eq(a.js("[HUB.past.dv.book,plans().some(p=>p.book==='b1')]"), ['c4', True])
+    a.c.close()
+
+
+@check
+def photos_are_edited_from_the_pencil(b):
+    """Hovering a photo shows a pencil that changes its caption, place, trip and date, or opens the day's entry."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js(ALBUM)
+    p.js("hubSet('log','e2',{...HUB.log.e2,photos:[{id:'z30',cap:''}]})")
+    p.go('photos')
+    p.wait(1200)
+    # Rows reach both edges and every place with a location has a cover
+    for w in (1400, 1000, 700, 390):
+        p.g.set_viewport_size({'width': w, 'height': 900})
+        p.wait(400)
+        eq(p.js("""[...document.querySelectorAll('#gal .gal')].every(g=>{const G=g.getBoundingClientRect(),R={};for(const b of g.querySelectorAll('.gp')){const r=b.getBoundingClientRect();(R[Math.round(r.top)]??=[]).push(r)}return Object.values(R).every(L=>Math.abs(L[0].left-G.left)<1.5&&Math.abs(L.at(-1).right-G.right)<2&&L.every(r=>Math.abs(r.height-L[0].height)<1))})"""), True, f'rows fill the width at {w}')
+    p.g.set_viewport_size({'width': 1400, 'height': 900})
+    eq(p.js("AB.C.filter(c=>c.k!=='!').length===document.querySelectorAll('.gch.big').length"), True)
+    g = p.g.locator('.gp').first
+    eq(g.locator('.gpe').evaluate('x=>getComputedStyle(x).opacity'), '0')
+    g.hover()
+    p.wait(300)
+    eq(g.locator('.gpe').evaluate('x=>getComputedStyle(x).opacity'), '1')
+    k = g.locator('.gpe').get_attribute('data-pedit').split(':')[0]
+    old = p.js('k=>HUB.pics[k].place', k)
+    g.locator('.gpe').click()
+    p.g.fill('#ph-c', 'Low tide')
+    p.g.fill('#ph-p', 'Second Beach')
+    p.g.click('#ph-save')
+    p.wait(300)
+    eq(p.js("k=>[HUB.pics[k].photos[0].cap,HUB.pics[k].place,HUB.pics[k].lat!==null]", k), ['Low tide', 'Second Beach', True])
+    p.g.click('#undo')
+    p.wait(200)
+    eq(p.js("k=>[HUB.pics[k].photos[0].cap,HUB.pics[k].place]", k), ['', old])
+    # A photo inside an entry keeps its entry, and can have its own place
+    p.js("phEdit('e2:0')")
+    eq(p.js("[$('ph-ow').hidden,$('ph-e').textContent]"), [True, 'Open the entry'])
+    p.g.fill('#ph-p', 'Dunes')
+    p.g.click('#ph-save')
+    p.wait(200)
+    eq(p.js("[HUB.log.e2.photos[0].pn,picWhere(HUB.log.e2,HUB.log.e2.photos[0]).spot,HUB.log.e2.places.length]"), ['Dunes', 'Dunes', 3])
+    p.js("phEdit('e2:0')")
+    p.g.click('#ph-e')
+    p.wait(300)
+    eq(p.js("[$('phd').open,$('ldlg').open,$('l-date').value]"), [False, True, '2023-03-05'])
+    p.g.click('#l-cancel')
+    p.js("phEdit(allPics().find(x=>x.e.date==='2024-10-27').k)")
+    p.g.click('#ph-e')
+    p.wait(300)
+    eq(p.js("[$('ldlg').open,$('l-date').value,$('l-trip').value]"), [True, '2024-10-27', 't9'])
     p.c.close()
 
 

@@ -44,7 +44,7 @@ const galNow=()=>{const t=$('vtrack');return Math.max(0,Math.min((GV?.L.length||
 function galSay(at){
   if(!GV)return;const i=typeof at==='number'?at:galNow(),x=GV.L[i];if(!x)return;GV.i=i;galLoad(i);const low=$('vtrack').children[i].classList.contains('low');
   $('vcap').innerHTML=`<b>${E(x.t)}</b>${x.d&&x.d!==x.t?`<span>${E(x.d)}</span>`:''}<small>${x.f?`<a href="https://en.wikipedia.org/wiki/File:${encodeURIComponent(x.f)}" target="_blank" rel="noopener">Photo: Wikipedia</a>`:E(x.c)}${low?' The full-size copy hasn\'t reached this device yet.':''}</small>`;
-  $('vn').textContent=`${i+1} of ${GV.L.length}`;$('vn').hidden=GV.L.length<2;$('vp').hidden=i<1;$('vx1').hidden=i>=GV.L.length-1;$('vedit').hidden=!x.k;$('vedit').textContent=x.k&&HUB.log[x.k.split(':')[0]]?'Open entry':'Edit';
+  $('vn').textContent=`${i+1} of ${GV.L.length}`;$('vn').hidden=GV.L.length<2;$('vp').hidden=i<1;$('vx1').hidden=i>=GV.L.length-1;$('vedit').hidden=!x.k;
 }
 const galGo=d=>{const t=$('vtrack');t.scrollTo({left:Math.max(0,Math.min(GV.L.length-1,galNow()+d))*t.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
 function galInit(){
@@ -58,4 +58,4 @@ function galClick(b,D){
   if(D.gv!==undefined){galOpen(galFill.L,+D.gv);return true}if(D.gs){$('pct').scrollBy({left:+D.gs*galStep(),behavior:'smooth'});return true}
   if(D.sgv!==undefined){const s=sgL[+D.sgv],L=sgShots(s);if(L.length)galOpen(L,0);return true}return false;
 }
-const GVACT={vp:()=>galGo(-1),vx1:()=>galGo(1),vclose:()=>$('vdlg').close(),vedit:()=>{const id=GV?.L[GV.i]?.k?.split(':')[0];if(!id)return;$('vdlg').close();if($('fnd').open)$('fnd').close();HUB.pics[id]?openPics(HUB.pics[id]):openEntry(HUB.log[id])}};
+const GVACT={vp:()=>galGo(-1),vx1:()=>galGo(1),vclose:()=>$('vdlg').close(),vedit:()=>{const k=GV?.L[GV.i]?.k;if(!k)return;$('vdlg').close();if($('fnd').open)$('fnd').close();phEdit(k)}};

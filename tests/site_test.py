@@ -1668,6 +1668,57 @@ def any_document_is_kept(b):
     p.c.close()
 
 
+@check
+def printed_trip_book(b):
+    """A trip lays out as a book: the whole story in order, choices saved with the trip, and a real PDF with one picture per page."""
+    import base64, re, tempfile, os
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js("""async()=>{const mk=(w,h,c)=>{const v=document.createElement('canvas');v.width=w;v.height=h;const g=v.getContext('2d');g.fillStyle=c;g.fillRect(0,0,w,h);return v.toDataURL('image/jpeg',.8)};
+      const S=[[600,400],[400,600],[600,400],[700,300],[400,600],[600,400],[600,400],[500,500]],ph=[];for(let i=0;i<S.length;i++){const d=mk(...S[i],`hsl(${i*40} 50% 50%)`);for(const k of ['photos/','thumbs/'])await idb.put('img',k+'bk'+i,{d,up:true});ph.push({id:'bk'+i,cap:i?'':'First light'})}
+      const e=Object.values(HUB.log).find(e=>ofTrip(e,'dv'));window.bookDay=e.date;await hubSet('log',e.id,{...e,text:'Word number '.repeat(900)+'the very end.',photos:ph})}""")
+    p.js("openTrip('dv')")
+    p.g.click('[data-tbook]')
+    p.g.wait_for_function("PB.B&&!$('pb-go').disabled", timeout=15000)
+    L = p.js("PB.B.pages.map(p=>p.l)")
+    eq([L[0], L[2], L[-1], len(L) % 2], ['Front cover', 'Title page', 'Back cover', 0])
+    assert any('continued' in x for x in L), L
+    # Every photo is in the book once, not counting the cover, and none of the words are lost
+    eq(sorted(p.js("PB.B.pages.filter(p=>p.k!=='cover').flatMap(p=>p.ph.map(x=>x.id))")), [f'bk{i}' for i in range(8)])
+    said = p.js("""async()=>{let s='';const o=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){s+=t+' ';return o.call(this,t,...a)};const c=document.createElement('canvas');for(let i=0;i<PB.B.pages.length;i++)await pbDraw(c,PB.B,i,.5,0);CanvasRenderingContext2D.prototype.fillText=o;return s}""")
+    assert said.count('number') >= 899 and 'very end.' in said, said.count('number')
+    # Choices are saved with the trip
+    p.js("pbAsk(PB.B.pages.findIndex(p=>p.k==='day'),PB.B.pages.find(p=>p.k==='day').ph)")
+    p.g.locator('[data-pbu^="h:"]').first.click()
+    p.wait(500)
+    p.g.select_option('#pb-s', 'q')
+    p.wait(500)
+    p.js("pbSave({c:'bk3'})")
+    p.wait(700)
+    eq(p.js("[(P.dv||HUB.past.dv).pb.s,(P.dv||HUB.past.dv).pb.h.length,PB.B.photos,PB.B.pages[0].im[0],PB.B.W]"), ['q', 1, 7, 'bk3', 612])
+    p.g.locator('[data-pball]').click()
+    p.wait(700)
+    eq(p.js("PB.B.photos"), 8)
+    p.g.check('#pb-b')
+    p.wait(700)
+    with p.g.expect_download(timeout=90000) as d:
+        p.g.click('#pb-go')
+    f = os.path.join(tempfile.mkdtemp(), 'b.pdf')
+    d.value.save_as(f)
+    raw = open(f, 'rb').read()
+    n = p.js('PB.B.pages.length')
+    eq([d.value.suggested_filename.endswith(' book.pdf'), raw[:8], raw.count(b'/DCTDecode'), raw.count(b'MediaBox[0 0 630 630]'), raw.count(b'/Width 2625/Height 2625')], [True, b'%PDF-1.4', n, n, n])
+    # The table at the end points at every piece
+    at = int(re.search(rb'startxref\n(\d+)', raw).group(1))
+    for i, m in enumerate(re.findall(rb'(\d{10}) 00000 n ', raw[at:]), 1):
+        assert raw[int(m):].startswith(b'%d 0 obj' % i), i
+    if os.environ.get('KEEP_BOOK'):
+        open(os.environ['KEEP_BOOK'], 'wb').write(raw)
+    p.c.close()
+
+
 def main():
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), Server)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

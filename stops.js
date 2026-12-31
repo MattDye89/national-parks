@@ -24,7 +24,7 @@ const endIdx=t=>insAt===null?seqOf(t).length:Math.min(insAt,seqOf(t).length);
 function addHere(o){
   const t=t2();if(!hasPin(o)&&!PARKS[o.id]){const q=flat(o.n),p=POOL.find(p=>flat(p.n)===q)||POOL.find(p=>flat(p.n.split(',')[0])===q);if(p)o=PARKS[p.id]||{...p,c:'town'};else if(!t.stops.length){toast(`${o.n} isn't in the built-in list. Try a town nearby, or choose a point on the map.`);return}}
   const j=endIdx(t),stay=hasPin(o)&&(nights(o)||!t.stops.length),was=stats(plan()).mi;
-  commit(p=>{const q=p.trips[0],A=seqOf(q);A.splice(j,0,stay?{s:stopFrom(o)}:{v:{i:newId(),n:str(o.n,80),c:KIND[o.c]&&!/^(hotel|camp)$/.test(o.c)?o.c:'poi',lat:o.lat??null,lon:o.lon??null}});putSeq(q,A);if(insAt!==null)insAt=j+1},true);
+  commit(p=>{const q=p.trips[0],A=seqOf(q);A.splice(j,0,stay?{s:stopFrom(o)}:{v:{i:newId(),n:str(o.n,80),c:KIND[o.c]&&!/^(hotel|camp)$/.test(o.c)?o.c:'poi',lat:o.lat??null,lon:o.lon??null}});putSeq(q,A);if(insAt!==null){insAt=j+1;delete q.auto}else autoSort(q)},true);
   const mi=stats(plan()).mi-was;toast(`${o.n} added${stay?'':' as a quick stop'}${mi>0?`, about ${N(mi)} more miles`:''}.`,true);if(!TOUCH)$('pl-n')?.focus({preventScroll:true});
 }
 const stepPt=()=>{const t=t2(),A=seqOf(t).slice(0,endIdx(t)).map(a=>a.s||a.v).filter(hasPin);return A.at(-1)||startPt(t)};
@@ -32,7 +32,7 @@ FINDIN['pl-n']={near:()=>{const p=stepPt();return {lat:p.lat,lon:p.lon,n:p.n}},d
 // Moves a row to a new place in the list
 function moveRow(k,j){
   const A=seqOf(t2()),f=A.findIndex(a=>rowKey(a)===k);if(f<0||j===f||j===f+1){render();return}const was=stats(plan()).mi;
-  commit(p=>{const t=p.trips[0],L=seqOf(t),[a]=L.splice(f,1);L.splice(j>f?j-1:j,0,a);putSeq(t,L)});const x=stats(plan()).mi-was;toast(x?`${x>0?'Adds':'Saves'} ${N(Math.abs(x))} miles. Dates updated.`:'Moved. Dates updated.',true);
+  commit(p=>{const t=p.trips[0],L=seqOf(t),[a]=L.splice(f,1);L.splice(j>f?j-1:j,0,a);putSeq(t,L);delete t.auto});const x=stats(plan()).mi-was;toast(x?`${x>0?'Adds':'Saves'} ${N(Math.abs(x))} miles. Dates updated.`:'Moved. Dates updated.',true);
 }
 const dropRow=k=>commit(p=>{const t=p.trips[0];putSeq(t,seqOf(t).filter(a=>rowKey(a)!==k));if(sel===k)sel=null;insAt=null});
 // A quick stop becomes a night, or a night becomes a quick stop and keeps what was planned there

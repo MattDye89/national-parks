@@ -12,25 +12,26 @@ function tripDays(L){let last=null;const o={};for(const e of L){let n=0;const S=
     if(S.length&&last&&!start)air.push([last,S[0]]);let r=start?[start]:[];for(const p of S){if(r.length&&far(r.at(-1),p)){air.push([r.at(-1),p]);runs.push(r);r=[]}if(!r.length||crow(r.at(-1),p)>.05)r.push(p)}runs.push(r);
     o[e.id]={S,air,start:start&&S.length&&crow(start,S[0])>.3?start:null,runs:runs.filter(r=>r.length>1).flatMap(cut),pk:S.length?[]:e.parks.map(k=>PARKS[k])};if(S.length)last=S.at(-1)}return o}
 const cut=r=>{const o=[];for(let i=0;i<r.length-1;i+=20)o.push(r.slice(i,i+21));return o};
-const runMi=r=>RT[rkey(r)]?.m??estMi(r),dayMi=d=>d.runs.reduce((n,r)=>n+runMi(r),0);
+const roadOf=r=>GR[rkey(r)]||RT[rkey(r)],runMi=r=>roadOf(r)?.m??estMi(r),dayMi=d=>d.runs.reduce((n,r)=>n+runMi(r),0);
 function tripMiles(id){const t=HUB.past[id]||P[id];if(t?.mi)return t.mi;const p=P[id];if(p&&!p.gone&&!tripLog(id).some(e=>e.places.length))return stats(p).mi;return Math.round(Object.values(tripDays(tripLog(id))).reduce((n,d)=>n+dayMi(d),0))}
 const milesTxt=id=>{const m=tripMiles(id),h=miles(treks().filter(h=>ofTrip(h,id)));return [m?`${(HUB.past[id]||P[id])?.mi?'':'About '}${N(m)} miles driven`:'',h?`${h} on foot`:''].filter(Boolean).join(', ')};
 const plain0=n=>n<10?Math.round(n*10)/10:Math.round(n),dayMiTxt=d=>{const m=dayMi(d);return m>=.5?`, about ${N(plain0(m))} miles`:''};
 
 /* ---------- asking for roads ---------- */
 const rq=[],rbad=new Set(),rtry={};let rbusy=false;
-function wantRoads(runs){if(HOSTED)return;for(const r of runs){const k=rkey(r);if(!RT[k]&&!rbad.has(k)&&!rq.includes(k))rq.push(k)}nextRoad()}
+function wantRoads(runs){if(HOSTED)return;for(const r of runs){const k=rkey(r);if((!RT[k]&&!rbad.has(k)||gWant(k)||GS.busy&&!GR[k])&&!rq.includes(k))rq.push(k)}nextRoad()}
 async function nextRoad(){
-  if(rbusy||!rq.length||!navigator.onLine)return;rbusy=true;const k=rq.shift();
+  if(rbusy||GS.busy||!rq.length||!navigator.onLine)return;rbusy=true;const k=rq.shift();
+  if(await gDayRoad(k)){roadsIn();rbusy=false;setTimeout(nextRoad,60);return}if(RT[k]||rbad.has(k)){rbusy=false;nextRoad();return}
   try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000),r=await fetch(ROUTER+k+'?overview=simplified&geometries=polyline',{signal:c.signal});clearTimeout(t);const j=await r.json(),x=j.routes?.[0];
     if(j.code==='Ok'&&x?.distance>=0){RT[k]={m:+(x.distance/1609.344).toFixed(1),g:str(x.geometry,20000)};const K=Object.keys(RT);if(K.length>400)for(const o of K.slice(0,100))delete RT[o];try{localStorage.setItem(RC,JSON.stringify(RT))}catch{}roadsIn()}else rbad.add(k)}
   catch{rbad.add(k);const n=rtry[k]=(rtry[k]||0)+1;if(n<4)setTimeout(()=>{if(rbad.delete(k)&&!rq.includes(k)){rq.push(k);nextRoad()}},n*20000)}   // a slow or busy answer is tried again
   setTimeout(()=>{rbusy=false;nextRoad()},1100);
 }
 addEventListener('online',()=>{rbad.clear();document.querySelectorAll('.dm').forEach(x=>x._off=x._plain=false);if(['trip','days'].includes(view))render()});
-function roadsIn(){for(const x of document.querySelectorAll('[data-tmi]'))x.textContent=milesTxt(x.dataset.tmi);const tm=view==='trip'&&$('tmap');if(tm?._m)usMap(tm,...tm._m);if(!['trip','days','guide','build'].includes(view)&&!form)return;for(const el of document.querySelectorAll('.dm')){const d=dayMap.D[el.dataset.dm];if(!d)continue;const h=$('dmi-'+el.dataset.dm);if(h)h.textContent=dayMiTxt(d);if(el._w)drawDay(el)}}
+function roadsIn(){for(const x of document.querySelectorAll('[data-tmi]'))x.textContent=milesTxt(x.dataset.tmi);if(view==='way')waySync();else if(view==='plan'&&!GS.on)drawMap();const tm=view==='trip'&&$('tmap');if(tm?._m)usMap(tm,...tm._m);if(!['trip','days','guide','build'].includes(view)&&!form)return;for(const el of document.querySelectorAll('.dm')){const d=dayMap.D[el.dataset.dm];if(!d)continue;const h=$('dmi-'+el.dataset.dm);if(h)h.textContent=dayMiTxt(d);if(el._w)drawDay(el)}}
 function unline(s){const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,h=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<h;h+=5}while(c>=32&&i<s.length);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push({lat:a/1e5,lon:b/1e5})}return o}
-const runLine=r=>{const x=RT[rkey(r)];return x?.g?unline(x.g):r};
+const runLine=r=>{const g=GR[rkey(r)];if(g)return g.L;const x=RT[rkey(r)];return x?.g?unline(x.g):r};
 
 /* ---------- drawing a day ---------- */
 const dirs=d=>{const A=[...(d.start?[d.start]:[]),...(d.way||d.S)].filter((p,i,a)=>!i||crow(a[i-1],p)>.05),B=A.length>10?A.filter((_,i)=>i===0||i===A.length-1||Math.floor(i*8/(A.length-1))!==Math.floor((i-1)*8/(A.length-1))).slice(0,10):A,f=p=>p.lat+','+p.lon;return B.length>1?`https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${f(B[0])}&destination=${f(B.at(-1))}${B.length>2?'&waypoints='+encodeURIComponent(B.slice(1,-1).map(f).join('|')):''}`:B[0]?`https://www.google.com/maps/search/?api=1&query=${f(B[0])}`:''};
@@ -42,7 +43,7 @@ const mxy=p=>{const s=Math.sin(rad(p.lat));return [(p.lon+180)/360,.5-Math.log((
 const pins=d=>[...(d.start?[{...d.start,no:'S',st:true}]:[]),...d.S,...d.pk.map(p=>({...p,no:'★',pk:true}))];
 function drawDay(el){const c=el.querySelector('.dcap'),t=c&&!c.hidden?c.dataset.n||'':'';drawDay1(el);const n=t&&el.querySelector('.dcap');if(n){pinCap(n,t,el);n.hidden=false}}   // a label that was open stays open
 function drawDay1(el){
-  const d=dayMap.D[el.dataset.dm],W=el.clientWidth,H=el.clientHeight;if(!d||!W)return;if(dayMaps.lazy&&!el._w)wantRoads(d.runs);el._w=W;const off=!navigator.onLine||el._off;if(HOSTED||el._plain||off&&!tileHave.size){plainDay(el,d);return}
+  const d=dayMap.D[el.dataset.dm],W=el.clientWidth,H=el.clientHeight;if(!d||!W)return;if(dayMaps.lazy&&!el._w)wantRoads(d.runs);el._w=W;if(gDay(el,d))return;const off=!navigator.onLine||el._off;if(HOSTED||el._plain||off&&!tileHave.size){plainDay(el,d);return}
   const L=d.runs.map(r=>runLine(r).map(mxy)),Q=pins(d).map(p=>({p,m:mxy(p)})),A=[...L.flat(),...Q.map(q=>q.m)],x=A.map(a=>a[0]),y=A.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),pad=36;
   const k=Math.min((W-2*pad)/Math.max(x1-x0,1e-9),(H-2*pad)/Math.max(y1-y0,1e-9),256*2**(d.pk.length&&!d.S.length&&d.runs.length<1?8:13)),ox=(x0+x1)/2*k-W/2,oy=(y0+y1)/2*k-H/2;let z=Math.max(2,Math.min(16,Math.ceil(Math.log2(k/256)-.3))),t='';
   if(off){z=topoLevel(z,q=>{const n=2**q,s=k/n,o=[];for(let i=Math.floor(ox/s);i*s<ox+W;i++)for(let j=Math.max(0,Math.floor(oy/s));j*s<oy+H&&j<n;j++)o.push(q+'/'+(i%n+n)%n+'/'+j);return o});if(!z){plainDay(el,d);return}}const n=2**z,s=k/n;

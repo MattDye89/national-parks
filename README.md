@@ -67,15 +67,15 @@ Without this, the site matches the names in a log entry on your device. With it,
 
 ## Google roads and ratings (optional)
 
-Without a key, **Google roads** can open any route in Google Maps, 10 drives at a time. With your own key, the planner uses real roads, miles and drive times on a Google map styled to match. The dots, names and list stay the same.
+Without a key, routes follow roads from OpenStreetMap, and **Open in Google Maps** opens any route there. With your own key, every route map uses Google's map, roads, miles and drive times.
 
 1. In Google Cloud, create a project and turn on billing. Google requires it even if you stay within the free monthly amount.
 2. Enable the **Maps JavaScript API**, the **Routes API** and **Places API (New)**. The last one brings star ratings to Where to stay.
 3. Create an API key. Restrict it to your site, such as `https://YOUR-NAME.github.io/*`, and to those three APIs.
 4. Set a low daily quota or a budget alert, so a mistake can't run up a bill.
-5. On your site, choose **Google roads**, paste the key and turn it on.
+5. On your site, sign in, open **Settings**, **Google Maps**, and paste the key.
 
-The key stays in your browser. Never add it to these files, because a public repository shows it to everyone. Google's terms limit storing its distances, so the planner asks for them again on each visit.
+The key is saved in your shared Firebase settings, which only your two accounts can read, so it works on every device either of you signs in on. Never add it to these files, because a public repository shows it to everyone. Each device stops at 3,000 maps and 2,000 route requests a month. Google's terms limit storing its distances, so the planner asks for them again on each visit.
 
 ## Files to edit
 
@@ -98,6 +98,8 @@ The key stays in your browser. Never add it to these files, because a public rep
 | `pick.js` | Finding a place as you type, dragging places into order, and how pop-ups open and close |
 | `safe.js` | Half-written edits, loading a backup, the Back button and signing out |
 | `today.js` | Home during a trip |
+| `google.js` | Google's map and roads on every route map, with the shared key |
+| `explore.js` | Along the way: landmarks and cities near the route |
 | `stops.js` | The planner's list: stops, quick stops and adding between them |
 | `build.js` | Filling in a past trip day by day |
 | `history.js` | Reads past trips saved by earlier versions |
@@ -132,4 +134,4 @@ Every pull request runs `tests/site_test.py` on GitHub: it opens every page at p
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-36`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-37`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

@@ -6,7 +6,7 @@ let P=Object.fromEntries(PRE.map(p=>[p.id,cl(p)])),cur='one',tr=0,sel=null,view=
 let view0='';const setView=v=>{if(v===view)return;view0=view;view=v;pickd=null;ord=null;picking=false;pop=null;vb=null;if(location.hash.slice(1)!==v)location.hash=v};
 // The date a new plan starts with: May 1, 2027 until that's near, then the first of a month at least six weeks out
 const soonDay=()=>{const f=toD('2027-05-01'),n=tday()+42;if(f>=n)return '2027-05-01';const [y,m]=iso(n).split('-').map(Number);return iso(Date.UTC(y,m,1)/DAY)};
-const blank=()=>({id:'new',name:'My trip',order:0,trips:[{k:uid(),name:'Trip',start:soonDay(),ret:0,from:'home',to:'home',stops:[]}]});
+const blank=()=>({id:'new',name:'My trip',order:0,trips:[{k:uid(),name:'Trip',start:soonDay(),ret:0,from:'home',to:'home',auto:1,stops:[]}]});
 // A trip is one journey, from home and back, held in p.trips[0]. Older plans could hold several legs, so each leg becomes a trip of its own.
 // The new trips get the same id on every device, and the original stays as it was.
 const split=p=>p.trips.filter(t=>t.stops.length).length>1;
@@ -19,7 +19,7 @@ const ids=Object.keys(PARKS),openParks=()=>ids.filter(k=>!isSeen(k)),nc=i=>`var(
 const num=(v,a,b,d)=>{v=+v;return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d},key=k=>/^[\w-]{1,40}$/.test(k)?k:uid();
 function clean(p){
   if(!p||!Array.isArray(p.trips)||!p.trips.length)return null;
-  const o={id:key(p.id),name:String(p.name||'Imported').slice(0,60),order:num(p.order,0,999,50),at:num(p.at,0,1e15,0),books:{},trips:p.trips.slice(0,30).map(t=>({k:key(t.k),name:String(t.name||'Leg').slice(0,50),start:/^\d{4}-\d\d-\d\d$/.test(t.start)&&!isNaN(toD(t.start))?t.start:'2027-05-01',ret:Math.round(num(t.ret,0,20,0)),from:PTS[t.from]?t.from:'home',to:PTS[t.to]?t.to:'home',...(t.fb||t.fly===true?{fb:true}:{}),...(t.h?{h:1}:{}),...(/^\d{4}-\d\d-\d\d$/.test(t.fin||'')?{fin:t.fin}:{}),
+  const o={id:key(p.id),name:String(p.name||'Imported').slice(0,60),order:num(p.order,0,999,50),at:num(p.at,0,1e15,0),books:{},trips:p.trips.slice(0,30).map(t=>({k:key(t.k),name:String(t.name||'Leg').slice(0,50),start:/^\d{4}-\d\d-\d\d$/.test(t.start)&&!isNaN(toD(t.start))?t.start:'2027-05-01',ret:Math.round(num(t.ret,0,20,0)),from:PTS[t.from]?t.from:'home',to:PTS[t.to]?t.to:'home',...(t.fb||t.fly===true?{fb:true}:{}),...(t.h?{h:1}:{}),...(t.auto?{auto:1}:{}),...(/^\d{4}-\d\d-\d\d$/.test(t.fin||'')?{fin:t.fin}:{}),
     stops:(Array.isArray(t.stops)?t.stops:[]).slice(0,120).map(s=>{const r={k:key(s.k),id:key(s.id),n:String(s.n||'Stop').slice(0,60),lat:num(s.lat,-16,72,39),lon:num(s.lon,-172,-60,-98),d:Math.round(num(s.d,1,60,1)),t:Math.round(num(s.t,0,14,0)),note:String(s.note||'').slice(0,500)};if(s.mi!=null)r.mi=num(s.mi,0,9999,0);if(s.hr!=null)r.hr=num(s.hr,0,200,0);if(KP[s.c])r.c=s.c;const x={};for(const [i,q] of Object.entries(plain(s.x)?s.x:{}).slice(0,200))if(/^[a-z]\d{1,24}$/.test(i)&&KP[q?.c]&&q.n)x[i]={n:str(q.n,80),c:q.c,lat:coord(q.lat,90),lon:coord(q.lon,180),...(web(q.url)?{url:web(q.url)}:{}),...(Number.isInteger(q.w)&&Math.abs(q.w)<=60?{w:q.w}:{}),...(q.rt===1||q.rt===2?{rt:q.rt}:{}),...(Number.isFinite(q.o)?{o:num(q.o,0,9999,0)}:{}),...(/^([01]\d|2[0-3]):[0-5]\d$/.test(q.at||'')?{at:q.at}:{}),...(q.hr!=null&&q.hr!==''?{hr:num(q.hr,0,24,1)}:{}),...(q.mi>0?{mi:num(q.mi,0,500,0)}:{}),...(q.cost>0?{cost:num(q.cost,0,1e5,0)}:{}),...(q.note?{note:str(q.note,1000)}:{})};const dn={};for(const [i,q] of Object.entries(plain(s.dn)?s.dn:{}).slice(0,90))if(/^(-?\d{1,2}|h\d{1,2})$/.test(i)&&plain(q)){const z={...(q.t?{t:str(q.t,80)}:{}),...(q.n?{n:str(q.n,4000)}:{}),...(q.s!=null?{s:num(q.s,0,23,8)}:{})};if(Object.keys(z).length)dn[i]=z}if(Object.keys(dn).length)r.dn=dn;if(Object.keys(x).length)r.x=x;if(s.fly||t.fly===true&&s===t.stops[0])r.fly=true;return r})}))};
   for(const [k,v] of Object.entries(p.books||{}).slice(0,400))if(/^[\w-]{1,60}$/.test(k))o.books[k]={done:!!v?.done,ref:String(v?.ref||'').slice(0,60)};
   if(p.par)o.par=key(p.par);const kit=kitClean(p.kit);if(kit)o.kit=kit;if(p.gone)o.gone=true;if(['next','done'].includes(p.status))o.status=p.status;if(web(p.url))o.url=web(p.url);if(p.note)o.note=str(p.note,5000);if(num(p.mi,0,1e5,0)>0)o.mi=Math.round(num(p.mi,0,1e5,0));
@@ -52,7 +52,7 @@ function names(labs,boxes,u,vb,el){
 }
 let gm=null;   // the Google map, once loaded
 function drawMap(){
-  if(view!=='plan')return;$('gmap').hidden=!gm;$('map').toggleAttribute('hidden',!!gm);$('mapbox').classList.toggle('goog',!!gm);
+  if(view!=='plan')return;if(gLive()&&!gm)gPlan();$('gmap').hidden=!gm;$('map').toggleAttribute('hidden',!!gm);$('mapbox').classList.toggle('goog',!!gm);
   if(gm){gdraw();return}const W=$('map').clientWidth;if(!W)return;if(!vb)fit();const u=vb[2]/W;$('map').setAttribute('viewBox',vb.join(' '));$('map').style.touchAction=vb[2]<fitW*.97?'none':'pan-y';
   $('map').innerHTML=terrain(1,u,true)+layer(mproj,u,vb,$('map'),true);placePop();
 }
@@ -64,7 +64,7 @@ function layer(proj,u,box,el,lines){
   const xy=p=>p.id&&at[p.id]||proj(p),B=[],lab=[],hm=proj(PTS.home),g=7*u;let h='',lo='',hi='';const on={};
   const L=a=>'M'+a.map(p=>p.map(v=>v.toFixed(1)).join()).join('L');
   T.forEach((t,i)=>{if(!t.stops.length)return;const me=true,sg=ord?[startPt(t),...ord.map(k=>t.stops.find(s=>s.k===k))].slice(1).map((b,j,q)=>({a:j?q[j-1]:startPt(t),b})):segs(t);
-    for(const x of sg){const a=xy(x.a),b=xy(x.b);if(!x.air){if(lines)h+=`<path d="${L([a,b])}" fill="none" stroke="${col(i)}" stroke-width="${3*u}" stroke-linecap="round"/>`;continue}const d=Math.hypot(a[0]-b[0],a[1]-b[1]);h+=`<path d="M${a.join()}Q${(a[0]+b[0])/2} ${(a[1]+b[1])/2-d*.18} ${b.join()}" fill="none" stroke="var(--green)" stroke-width="${2.2*u}" stroke-dasharray="${2*u} ${6*u}" stroke-linecap="round"/>`;for(const [p,q] of [[x.a,a],[x.b,b]])if(p.code!=='IND'){h+=`<rect x="${q[0]-4*u}" y="${q[1]-4*u}" width="${8*u}" height="${8*u}" transform="rotate(45 ${q.join(' ')})" fill="var(--green)" stroke="var(--card)" stroke-width="${1.5*u}"/>`;lab.push([q,p.n.replace(' airport',''),2])}}
+    for(const x of sg){const a=xy(x.a),b=xy(x.b);if(!x.air){if(lines){const q=ord?null:legLine(x.a,x.b);h+=`<path d="${L(q?[a,...q.slice(1,-1).map(proj),b]:[a,b])}" fill="none" stroke="${col(i)}" stroke-width="${3*u}" stroke-linecap="round"/>`}continue}const d=Math.hypot(a[0]-b[0],a[1]-b[1]);h+=`<path d="M${a.join()}Q${(a[0]+b[0])/2} ${(a[1]+b[1])/2-d*.18} ${b.join()}" fill="none" stroke="var(--green)" stroke-width="${2.2*u}" stroke-dasharray="${2*u} ${6*u}" stroke-linecap="round"/>`;for(const [p,q] of [[x.a,a],[x.b,b]])if(p.code!=='IND'){h+=`<rect x="${q[0]-4*u}" y="${q[1]-4*u}" width="${8*u}" height="${8*u}" transform="rotate(45 ${q.join(' ')})" fill="var(--green)" stroke="var(--card)" stroke-width="${1.5*u}"/>`;lab.push([q,p.n.replace(' airport',''),2])}}
     t.stops.forEach((s,j)=>{const a=xy(s),pk=PARKS[s.id],o=ord&&me?ord.indexOf(s.k):j,off=o<0,r=(sel===s.k?13:!me?sm?5.5:7:sm&&t.stops.length>14?7.5:sm?9.5:11)*u,num=me&&!off&&r>7.6*u;if(pk){if(on[s.id]&&!me)return;on[s.id]=true}
       B.push([a[0]-r,a[1]-r,a[0]+r,a[1]+r]);lab.push([a,s.n,sel===s.k?0:me?1:3]);
       const d=`<g class="dot" data-go="${s.k}"${pk?` data-p="${s.id}"`:''} tabindex="0" role="button" aria-label="${E(s.n)}, stop ${j+1}"><circle cx="${a[0]}" cy="${a[1]}" r="${Math.max(r,(sm?7:11)*u)}" fill="transparent"/><circle cx="${a[0]}" cy="${a[1]}" r="${r}" fill="${off?'var(--card)':col(i)}" stroke="${off?col(i):'var(--card)'}" stroke-width="${(sel===s.k?3:1.5)*u}"/>${num?`<text class="no" x="${a[0]}" y="${a[1]+4.3*u}" style="font-size:${12*u}px;fill:${nc(i)}">${o+1}</text>`:''}</g>`;me?hi+=d:lo+=d})});
@@ -104,10 +104,10 @@ const maps=(a,b)=>`https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lo
 const lead=p=>Math.min(...p.trips.map(t=>toD(t.start)));
 // Text that turns into a date field when clicked
 const dateIn=(id,v,lab)=>`<span class="dt"><span>${dow(toD(v))}, ${md(toD(v))}${v.startsWith('2027')?'':', '+v.slice(0,4)}</span><input id="${id}" type="date" min="${isH(plan())?'1950-01-01':'2026-01-01'}" max="${isH(plan())?today():'2035-12-31'}" value="${v}" aria-label="${E(lab)}"></span>`;
-const TRIPV=['trips','trip','build'],PLNV=['plans','plan','days','guide','bookings'],STEPV=['plan','days','guide','bookings'],OLDV={ideas:'plans',compare:'plans',calendar:'home',log:'trips'};
+const TRIPV=['trips','trip','build'],PLNV=['plans','plan','way','days','guide','bookings'],STEPV=['plan','way','days','guide','bookings'],OLDV={ideas:'plans',compare:'plans',calendar:'home',log:'trips'};
 function header(){
   const p=plan(),H=isH(p),L=H?plans().filter(isH).sort((a,b)=>lead(b)-lead(a)):plans().filter(x=>!isH(x)&&(ours(x)||x.status||x.id===cur)),on=STEPV.includes(view);$('bar2').hidden=!on;document.querySelector('header').classList.toggle('stepping',on);$('allt').hash=H?'#trips':'#plans';$('allt').lastChild.textContent=H?'Trip Log':'All trips';$('steps').hidden=$('tacts').hidden=!on;
-  if(on)$('steps').innerHTML=`<label>Trip<select id="pcur">${L.map(x=>`<option value="${x.id}"${x.id===cur?' selected':''}>${E(x.name)}${x.status==='next'?' (committed)':isH(x)?' (past)':''}</option>`).join('')}</select></label><ol>${(H?[['bookings','Budget, packing and notes','Budget and notes']]:[['plan','Choose stops','Stops'],['days','Plan each day','Days'],['guide','Trip guide','Guide'],['bookings','Bookings','Bookings']]).map(([v,t,s],i)=>`<li><a href="#${v}"${view===v?' aria-current="step"':''}><i>${i+1}</i><span class="lw">${t}</span><span class="sw">${s}</span></a></li>`).join('')}<li>${H?`<button type="button" id="cstep" class="fin"><i>2</i><span class="lw">See the trip</span><span class="sw">See it</span></button>`:`<button type="button" id="cstep" class="${p.status?'on':''}" aria-pressed="${!!p.status}"><i>${p.status?'✓':5}</i>${p.status?'Committed':'Commit'}</button>`}</li></ol>`;
+  if(on)$('steps').innerHTML=`<label>Trip<select id="pcur">${L.map(x=>`<option value="${x.id}"${x.id===cur?' selected':''}>${E(x.name)}${x.status==='next'?' (committed)':isH(x)?' (past)':''}</option>`).join('')}</select></label><ol>${(H?[['bookings','Budget, packing and notes','Budget and notes']]:[['plan','Choose parks','Parks'],['way','Along the way','Explore'],['days','Plan each day','Days'],['guide','Trip guide','Guide'],['bookings','Bookings','Bookings']]).map(([v,t,s],i)=>`<li><a href="#${v}"${view===v?' aria-current="step"':''}><i>${i+1}</i><span class="lw">${t}</span><span class="sw">${s}</span></a></li>`).join('')}<li>${H?`<button type="button" id="cstep" class="fin"><i>2</i><span class="lw">See the trip</span><span class="sw">See it</span></button>`:`<button type="button" id="cstep" class="${p.status?'on':''}" aria-pressed="${!!p.status}"><i>${p.status?'✓':6}</i>${p.status?'Committed':'Commit'}</button>`}</li></ol>`;
   for(const a of $('nav').children)(a.hash==='#'+view||a.hash==='#trips'&&(TRIPV.includes(view)||on&&H)||a.hash==='#plans'&&PLNV.includes(view)&&!(on&&H))?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   tabUI();$('share').hidden=HOSTED;$('ics').hidden=HOSTED&&!dl;
 }
@@ -128,9 +128,9 @@ function planView(){
   $('mtools').hidden=!!ord||picking||!n;$('ordb').hidden=$('short').hidden=n<3;$('zleg').hidden=!n;$('bar').hidden=!ord&&!picking;$('bargo').hidden=!ord;$('map').classList.toggle('pick',picking);
   if(ord){$('bart').textContent=ord.length<n?`Click stops in the order you want. ${ord.length} of ${n} picked. Any you skip go last.`:'All stops picked.';$('bargo').disabled=!ord.length}else if(picking)$('bart').textContent='Click the map where the stop should go.';
   const slack=t.stops.some((s,i)=>c.rows[i].t>c.rows[i].least)||c.ret>c.retLeast,hopRow=(l,k,a,b,d,x='')=>l.air?`<b>Fly ${l.A.code} to ${l.B.code}</b>, about ${dtxt(l.air)} door to door${l.mi>4?`, plus ${N(l.mi)} miles by car`:''}. <a href="${fares(l,d)}" target="_blank" rel="noopener">Check fares</a>${l.must?'':` <button class="lk" data-air="${k==='back'?'dback':'d'+k}">Drive instead</button>`}`:`${N(l.mi)} miles, ${l.hr} hrs${noRoad(a,b)}${x} <a href="${maps(a,b)}" target="_blank" rel="noopener">Directions</a>${l.hr>=5?` <button class="lk" data-air="${k}">Fly instead</button>`:''}`;
-  $('list').innerHTML=`<div id="thead"><input id="pn" class="ie big" maxlength="40" value="${E(p.name)}" aria-label="Trip name" title="Click to rename"><p class="lv">Leaves ${dateIn('pd',t.start,'Departure date')}${n?`, back ${dow(c.end)}, ${md(c.end)}`:''}</p>${slack?'<p><button class="b sm" id="tight" title="Removes extra days on the road that your settings do not require">Use fewest driving days</button></p>':''}</div>${n?airCards(t):''}
+  $('list').innerHTML=`<div id="thead"><input id="pn" class="ie big" maxlength="40" value="${E(p.name)}" aria-label="Trip name" title="Click to rename"><p class="lv">Leaves ${dateIn('pd',t.start,'Departure date')}${n?`, back ${dow(c.end)}, ${md(c.end)}`:''}</p>${slack?'<p><button class="b sm" id="tight" title="Removes extra days on the road that your settings do not require">Use fewest driving days</button></p>':''}</div>${gShareBox()}${n?airCards(t):''}
   ${n?`${stopList(t,c,hopRow)}<p class="hm"><b>${E(endPt(t).n)}</b>, ${c.ret?'back '+dow(c.end)+' '+md(c.end):'the same day as the last stop'}</p>
-  <p class="row" style="padding-top:12px"><a class="b go" href="#days">Next: plan each day</a><button class="b" id="addb">Browse parks and towns</button></p><details class="srcs"><summary>Where the suggested days come from</summary><p class="m">The middle of what six guides recommend, most by people who've been to nearly every park: ${STAYSRC.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(', ')}. Miles and hours are estimates.</p></details>`:`${addBox(t,true)}<p style="padding:10px 4px">You can also press any park on the map to add it. Zoom in where they crowd together.</p><p><button class="b" id="addb">Browse parks and towns</button></p>`}`;
+  <p class="row" style="padding-top:12px"><a class="b go" href="#way">Next: what else is along the way?</a><button class="b" id="addb">Browse parks and towns</button></p><details class="srcs"><summary>Where the suggested days come from</summary><p class="m">The middle of what six guides recommend, most by people who've been to nearly every park: ${STAYSRC.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(', ')}. Miles and hours are estimates.</p></details>`:`${addBox(t,true)}<p style="padding:10px 4px">Press the parks you want on the map, or add them here. They're put in the shortest driving order for you, and the next step shows what else is worth seeing on the way.</p><p><button class="b" id="addb">Browse parks and towns</button></p>`}`;
 }
 // What there is to know about a park. r is the visit, when it is on the open trip.
 function about(id,r){
@@ -206,27 +206,27 @@ const okSet=(k,v)=>{const x=SK[k];v=+v;return x&&v===v&&(Array.isArray(x[3])?x[3
 const STABS=[['backup','Backup and calendar'],['phone','Phone app'],['bin','Recently deleted'],['parks','Park alerts'],['trip','Driving and costs'],['journal','Journal reading'],['maps','Google Maps']];let stab='backup';
 function settings(){
   const TB=STABS.filter(([k])=>!(HOSTED&&(k==='journal'||k==='maps')));if(!TB.some(x=>x[0]===stab))stab='backup';$('setnav').innerHTML=TB.map(([k,t])=>`<button class="b" data-stab="${k}" aria-pressed="${stab===k}">${t}</button>`).join('');
-  document.querySelectorAll('#v-settings [data-sp]').forEach(x=>x.hidden=x.dataset.sp!==stab);$('gsay').textContent=gget(GK)?`A key is saved on this device. Google roads ${ROADS.on?'are on':'are off'}, and star ratings show under Where to stay.`:'No key on this device yet. With one, you get star ratings under Where to stay and real roads on the planning map.';
+  document.querySelectorAll('#v-settings [data-sp]').forEach(x=>x.hidden=x.dataset.sp!==stab);$('gsay').innerHTML=(gkey()?(GS.on?'Google maps and roads are on. ':GS.bad?'Google didn\'t accept the key or couldn\'t be reached. Check that its APIs are on, then reload. ':'')+(SET.gkey?'The key is in your shared settings, so it works on every device either of you signs in on.':'The key is only in this browser.'):'No key yet. With one, every route map uses Google\'s map and roads, and Where to stay shows star ratings. Until then the roads come from OpenStreetMap.')+gShareBox();
   const grp=L=>L.map(([t,d,l])=>`<section><h3>${t}</h3><p class="m">${d}</p><div class="sg">${l.map(([k,n,h,a,b,st])=>`<label>${n}${Array.isArray(a)?pick1('set-'+k,SET[k],a):`<input id="set-${k}" type="number" inputmode="decimal" min="${a}" max="${b}" step="${st}" value="${SET[k]}">`}${h?`<span>${h}</span>`:''}</label>`).join('')}</div></section>`).join('');$('setg').innerHTML=grp(SETS.filter(x=>x[0]!=='Google roads'));$('setgg').innerHTML=grp(SETS.filter(x=>x[0]==='Google roads'));
   if(stab==='bin')binDraw();
   if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';if(document.activeElement!==$('set-rk'))$('set-rk').value=SET.rk||'';$('set-gem').checked=!!SET.gem;$('aihost').textContent=HOSTED?'mattdye89.github.io':location.hostname;phoneSet();$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':[CLOUD?user?SET.nps?'Saved to your shared account. It works in every browser where either of you signs in.':'':'Sign in first, so the key saves to your shared account and works in every browser.':'',alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'')].filter(Boolean).join(' ');$('hostb').hidden=!HOSTED;
   $('setsum').innerHTML=`<p><b>About ${Math.round(cap()*4)/4} hours of driving fit in a day</b>, between ${clock(SET.go)} and ${SET.arr===24?'midnight':clock(SET.arr)} with breaks.</p>${plans().filter(p=>ours(p)||p.status==='next').map(p=>{const s=stats(p);return `<p>${E(p.name)}: ${pl(s.days,'day')}, ${pl(s.wk,'weekday')}, ${N(s.hr)} hours driving, about $${N(Math.round(s.cost/100)*100)}</p>`}).join('')}`;
 }
-const VIEWS={home,parks,sights,trips,trip:tripView,build:buildView,plans:plansView,days:daysView,guide:guideView,photos:photosView,settings,plan:()=>{planView();parkView()},bookings};
+const VIEWS={home,parks,sights,trips,trip:tripView,build:buildView,plans:plansView,days:daysView,guide:guideView,way:wayView,photos:photosView,settings,plan:()=>{planView();parkView()},bookings};
 // Fields whose half-typed text must survive an update from the other person
 const TYPES='main input:not([type=checkbox]):not([type=date]):not([type=search]),main textarea,.ie';let drawing=false;
 // On narrow screens the rows of buttons scroll, so bring the chosen one into view
 const tabsIn=()=>document.querySelectorAll('.ftabs,#steps ol,#pf').forEach(b=>{if(b.scrollWidth<=b.clientWidth+4||!b.clientWidth)return;const a=b.querySelector('[aria-pressed=true],[aria-current]');if(!a)return;const r=a.getBoundingClientRect(),q=b.getBoundingClientRect();if(r.left<q.left+12||r.right>q.right-12)b.scrollLeft+=r.left-q.left-(q.width-r.width)/2});
 function render(refit){
-  if(['plan','days','guide'].includes(view)&&isH(P[cur])){const id=cur;cur=first();sel=null;if(!isH(P[cur])||id!==cur){openBuild(id);return}}   // a trip you've taken is edited in the Trip Log
-  if(view==='bookings'&&!bookings.set){bookings.set=true;if(!['plan','days','guide'].includes(view0)){const n=nextUp();if(n)cur=n.p.id}}
+  if(['plan','way','days','guide'].includes(view)&&isH(P[cur])){const id=cur;cur=first();sel=null;if(!isH(P[cur])||id!==cur){openBuild(id);return}}   // a trip you've taken is edited in the Trip Log
+  if(view==='bookings'&&!bookings.set){bookings.set=true;if(!['plan','way','days','guide'].includes(view0)){const n=nextUp();if(n)cur=n.p.id}}
   const a=document.activeElement?.id,y=$('list').scrollTop;if(curWant&&P[curWant]&&!P[curWant].gone){cur=curWant;curWant=null;tr=0}unleg();if(P[cur]&&!P[cur].gone&&split(P[cur]))cur=plans().find(p=>p.par===cur)?.id||cur;if(!P[cur]||P[cur].gone||split(P[cur]))cur=first();tr=0;if(tr>=plan().trips.length)tr=0;evidence();
   const ae=document.activeElement,typed=ae?.matches?.(TYPES)&&ae.dataset.was!==undefined&&ae.value!==ae.dataset.was?[ae.value,ae.selectionStart,ae.dataset.was]:null;drawing=true;
   for(const v in VIEWS)$('v-'+v).hidden=v!==view;for(const v of ['days','guide','trip','build'])if(v!==view&&$('v-'+v).firstChild)$('v-'+v).replaceChildren();
   header();VIEWS[view]();if(ROADS.on)roads();$('list').scrollTop=y;if(refit)vb=null;drawMap();
   if(a&&$(a)&&document.activeElement!==$(a)){focus0.ok=true;$(a).focus({preventScroll:true});focus0.ok=false}
   if(typed&&$(a)){$(a).value=typed[0];$(a).dataset.was=typed[2];try{$(a).setSelectionRange(typed[1],typed[1])}catch{}}
-  drawing=false;hydrate();tabsIn();
+  drawing=false;hydrate();tabsIn();gAuto();
   try{localStorage.setItem('parks27ui',JSON.stringify({cur:curWant||cur,tr:curWant?wantTr:tr,sel,dk}))}catch{}
 }
 
@@ -263,7 +263,7 @@ async function flush(){
     pushing.delete(id)}
   busy=false;mirror();sync(bad?'Saved here. Will share when connected':'All changes saved');if(bad&&dirty.size)saveT=setTimeout(flush,8000);
 }
-const loadSet=v=>{const was=SET.toll+','+SET.hwy;for(const k in DEF)if(okSet(k,v?.[k]))SET[k]=+v[k];if(v?.fly===2)SET.fly=1;if(typeof v?.nps==='string')SET.nps=v.nps.replace(/[^\w-]/g,'').slice(0,80);if(typeof v?.rk==='string')SET.rk=v.rk.replace(/[^\w-]/g,'').slice(0,80);if(v&&'gem' in v)SET.gem=!!v.gem;if(v?.seen&&typeof v.seen==='object'){SET.seen={};for(const k in v.seen)if(PARKS[k])SET.seen[k]=!!v.seen[k]}if(SET.toll+','+SET.hwy!==was)ROADS.leg={}};
+const loadSet=v=>{const was=SET.toll+','+SET.hwy;for(const k in DEF)if(okSet(k,v?.[k]))SET[k]=+v[k];if(v?.fly===2)SET.fly=1;if(typeof v?.nps==='string')SET.nps=v.nps.replace(/[^\w-]/g,'').slice(0,80);if(typeof v?.rk==='string')SET.rk=v.rk.replace(/[^\w-]/g,'').slice(0,80);if(v&&'gem' in v)SET.gem=!!v.gem;if(typeof v?.gkey==='string'&&v.gkey)SET.gkey=v.gkey.replace(/[^\w-]/g,'').slice(0,80);else if(v?.gkey==='')SET.gkey='';if(v?.seen&&typeof v.seen==='object'){SET.seen={};for(const k in v.seen)if(PARKS[k])SET.seen[k]=!!v.seen[k]}if(SET.toll+','+SET.hwy!==was)ROADS.leg={}};
 // Free Draft is now part of Plan. An old draft becomes a trip once, so nothing is lost.
 function oldDraft(){try{const d=clean(JSON.parse(localStorage.getItem(LD)||'null'));localStorage.removeItem(LD);if(!d?.trips[0].stops.length)return;const c=cur,t=tr;addPlan({...d,name:'My draft'});past.pop();cur=c;tr=t;render(true);toast('Your free draft is now a trip called My draft.')}catch{}}
 function useLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){for(const [k,v] of Object.entries(d.P||{})){const c=clean(v);if(c&&key(k)===k&&c.at>(P[k]?.at||0))P[k]={...c,id:k}}loadSet(d.SET)}}catch{}if(!P[cur]||P[cur].gone)cur=first();sync(CLOUD?'Sign in to share':'Saved in this browser');render(true);if(!CLOUD||!gget('parks27cloud'))oldDraft()}
@@ -336,12 +336,18 @@ function moveTo(k,i,j,refit){
     if(i<0)return;const t=p.trips[i];insert(t,j??spot(t,s),s)},refit!==false);
   const x=stats(plan()).mi-before;toast(i<0?'Taken off the trip.':x?`${x>0?'Adds':'Saves'} ${N(Math.abs(x))} miles. Dates updated.`:'Moved. Dates updated.',true);
 }
-function shortest(){
-  const t=plan().trips[tr],q=ends(t),n=q.length,D=q.map(a=>q.map(b=>a===b||a.id===b.id?0:leg(a,b).mi)),len=o=>o.reduce((s,x,i)=>i?s+D[o[i-1]][x]:0,0);
+// The order of a trip's stops that drives least, and how many miles it saves
+function bestOrder(t){
+  const q=ends(t),n=q.length,D=q.map(a=>q.map(b=>a===b||a.id===b.id?0:leg(a,b).mi)),len=o=>o.reduce((s,x,i)=>i?s+D[o[i-1]][x]:0,0);
   let o=q.map((_,i)=>i),L=len(o),go=true;
   while(go){go=false;for(let i=1;i<n-1;i++)for(let j=i+1;j<n-1;j++){for(const c of [[...o.slice(0,i),...o.slice(i,j+1).reverse(),...o.slice(j+1)],[...o.slice(0,i),...o.slice(i+1,j+1),o[i],...o.slice(j+1)],[...o.slice(0,i),o[j],...o.slice(i,j),...o.slice(j+1)]]){const l=len(c);if(l<L-.5){o=c;L=l;go=true}}}}
-  const was=len(q.map((_,i)=>i));if(was-L<1){toast('This is already the shortest order found.');return}
-  commit(()=>setStops(t,o.slice(1,-1).map(i=>q[i])),true);toast(`Saves about ${N(was-L)} miles. Dates moved, so check the season and ferry warnings.`,true);
+  return {S:o.slice(1,-1).map(i=>q[i]),save:len(q.map((_,i)=>i))-L};
+}
+// While a new trip is only parks, it keeps itself in the shortest order. Moving one yourself, or adding other stops, turns that off.
+function autoSort(t){if(!t.auto||t.stops.length<2)return;if(seqOf(t).some(a=>!a.s||!PARKS[a.s.id])){return}const b=bestOrder(t);if(b.save>1)setStops(t,b.S)}
+function shortest(){
+  const t=plan().trips[tr],b=bestOrder(t);if(b.save<1){toast('This is already the shortest order found.');return}
+  commit(()=>setStops(t,b.S),true);toast(`Saves about ${N(b.save)} miles. Dates moved, so check the season and ferry warnings.`,true);
 }
 function select(k,jump){const f=find(k);if(!f)return;sel=k;const go=view!=='plan';if(go){setView('plan');tr=f.i}render(jump||go);if(low.matches)$('park').classList.add('open');else if(tr>=0)show(k)}
 
@@ -391,7 +397,7 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- clicks and fields ---------- */
 // Adds a park straight to the open leg, or to the leg where it fits best when all legs are showing.
-const t2=()=>plan().trips[0],miss=id=>{const i=0,a=stats(plan()).mi;commit(p=>{const s=mk(PARKS[id]),t=p.trips[i];insert(t,spot(t,s),s);sel=s.k});pop=null;placePop();$('tip').hidden=true;show(sel);toast(`${PARKS[id].n} added, ${pl(recDays(id)||SET.stay,'day')} and ${N(Math.max(0,stats(plan()).mi-a))} more miles.`,true)};
+const t2=()=>plan().trips[0],miss=id=>{const i=0,a=stats(plan()).mi;commit(p=>{const s=mk(PARKS[id]),t=p.trips[i];insert(t,spot(t,s),s);autoSort(t);sel=s.k});pop=null;placePop();$('tip').hidden=true;show(sel);toast(`${PARKS[id].n} added, ${pl(recDays(id)||SET.stay,'day')} and ${N(Math.max(0,stats(plan()).mi-a))} more miles.`,true)};
 // Brings a stop into view inside the list without moving the page.
 const show=k=>{const L=$('list'),e=L.querySelector(`[data-k="${k}"]`);if(!e||low.matches)return;const a=e.getBoundingClientRect(),b=L.getBoundingClientRect();if(a.top<b.top)L.scrollTop+=a.top-b.top-40;else if(a.bottom>b.bottom)L.scrollTop+=a.bottom-b.bottom+12};
 const dot=k=>{if(picking)return;if(ord){const i=ord.indexOf(k);i<0?ord.push(k):ord.splice(i);render();return}sel=k;pop=pop===k?null:k;$('tip').hidden=true;render();if(tr>=0&&find(k).i===tr)show(k)};
@@ -400,8 +406,8 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
   const b=e.target.closest('button,[data-stab],[data-spin],[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
   if(D.stab){stab=D.stab;if(view==='settings'){if(!b.matches('a'))settings()}}
-  if(stopClick(b,D)||srchClick(D)||binClick(D)||bClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||safeClick(D)||offClick(D)||todayClick(D)||hubClick(b,D)||pickClick(b,D))return;
-  if(D.ptog){const k=D.ptog;if(t2().stops.some(s=>s.id===k)){commit(()=>setStops(t2(),t2().stops.filter(x=>x.id!==k)),true);toast(PARKS[k].n+' removed.',true)}else if(view!=='plan'){commit(p=>{const x=mk(PARKS[k]),q=p.trips[0];insert(q,spot(q,x),x)});toast(`${PARKS[k].n} added to ${plan().name}.`,true)}else miss(k);return}
+  if(wayClick(b,D)||stopClick(b,D)||srchClick(D)||binClick(D)||bClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||safeClick(D)||offClick(D)||todayClick(D)||hubClick(b,D)||pickClick(b,D))return;
+  if(D.ptog){const k=D.ptog;if(t2().stops.some(s=>s.id===k)){commit(()=>{setStops(t2(),t2().stops.filter(x=>x.id!==k));autoSort(t2())},true);toast(PARKS[k].n+' removed.',true)}else if(view!=='plan'){commit(p=>{const x=mk(PARKS[k]),q=p.trips[0];insert(q,spot(q,x),x)});toast(`${PARKS[k].n} added to ${plan().name}.`,true)}else miss(k);return}
   if(D.air){setAir(D.air);return}if(D.rec){commit(()=>{const s=find(D.rec).s;s.d=recDays(s.id)});return}
   if(D.x){askDel(D.x);return}
   if(D.rm){const n=find(D.rm).s.n;dropRow(D.rm);toast(n+' removed.',true);return}
@@ -421,9 +427,9 @@ document.addEventListener('click',e=>{
 });
 const ACT={cstep:()=>commitStep(),sign:()=>signIn(),undo:()=>{$('toast').hidden=true;const f=toast.f;toast.f=null;f?f():swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
-  setreset:()=>{const was=cl(SET);SET={...DEF,seen:SET.seen,nps:SET.nps,...(SET.rk?{rk:SET.rk}:{}),...(SET.gem?{gem:true}:{})};ROADS.leg={};save('settings');render()},menub:()=>menu($('menu').hidden),addb:()=>addOpen(),pclose:()=>$('park').classList.remove('open'),short:()=>gm?gshort():shortest(),groads:()=>gopen(),gx:()=>$('gdlg').close(),gon:()=>gstart(true),gsave:()=>{const k=$('gkey').value.trim();if(!k){toast('Paste your Google Maps key first.');return}gset(GK,k);SP.bad='';SP.key='';$('gdlg').close();toast('Key saved on this device.');render()},goff:()=>gstop(false),gdel:()=>gstop(true),addmv:()=>addGo(false),
+  setreset:()=>{const was=cl(SET);SET={...DEF,seen:SET.seen,nps:SET.nps,...(SET.rk?{rk:SET.rk}:{}),...(SET.gem?{gem:true}:{}),...(SET.gkey?{gkey:SET.gkey}:{})};ROADS.leg={};save('settings');render()},menub:()=>menu($('menu').hidden),addb:()=>addOpen(),pclose:()=>$('park').classList.remove('open'),short:()=>gm?gshort():shortest(),groads:()=>gopen(),gx:()=>$('gdlg').close(),gon:()=>gSave(),gshr:()=>gShare(),gdel:()=>gstop(true),addmv:()=>addGo(false),
   ordb:()=>{ord=[];render()},barx:()=>{const a=picking;ord=null;picking=false;render();if(a)$('add').showModal()},
-  bargo:()=>{const t=plan().trips[tr],o=ord;ord=null;const before=calc(t).mi;commit(()=>setStops(t,[...o.map(k=>t.stops.find(s=>s.k===k)),...t.stops.filter(s=>!o.includes(s.k))]),true);const x=calc(plan().trips[tr]).mi-before;toast(x?`New order ${x>0?'adds':'saves'} ${N(Math.abs(x))} miles.`:'Order kept.')},
+  bargo:()=>{const t=plan().trips[tr],o=ord;ord=null;const before=calc(t).mi;commit(()=>{setStops(t,[...o.map(k=>t.stops.find(s=>s.k===k)),...t.stops.filter(s=>!o.includes(s.k))]);delete t.auto},true);const x=calc(plan().trips[tr]).mi-before;toast(x?`New order ${x>0?'adds':'saves'} ${N(Math.abs(x))} miles.`:'Order kept.')},
   'e-rm':()=>{const n=find(sel).s.n;commit(()=>drop(find(sel).t,sel),true);toast(n+' removed.',true)},
   copy:()=>{const n=cl(P[cur]);n.name=(n.name+' copy').slice(0,60);delete n.par;delete n.status;for(const t of n.trips){delete t.h;delete t.fin}delete n.url;delete n.note;delete n.mi;n.at=Date.now();addPlan(n);toast('Saved as a new trip.')},ren:()=>{menu(false);$('pn').focus();$('pn').select()},
   newplan:()=>askName(),newplan2:()=>askName(),
@@ -456,7 +462,7 @@ document.addEventListener('focusout',e=>{const x=e.target;if(drawing)return;if(x
   if(DATES.test(x.id)&&x.value!==x.defaultValue){clearTimeout(dateT);const o={id:x.id,value:x.value,dataset:{}};press?wait.push(()=>changed(o)):changed(o)}});
 const goodDate=v=>/^(19[5-9]|20\d)\d-\d\d-\d\d$/.test(v);
 function changed(x){
-  if(x.id==='pcur'){curWant=null;cur=x.value;tr=0;sel=null;dk='';render(true);return}if(bChange(x)||jChange(x)||stayChange(x)||kitChange(x)||guideChange(x)||hubChange(x))return;
+  if(x.id==='pcur'){curWant=null;cur=x.value;tr=0;sel=null;dk='';render(true);return}if(wayChange(x)||bChange(x)||jChange(x)||stayChange(x)||kitChange(x)||guideChange(x)||hubChange(x))return;
   const i=x.id,v=x.value,D=x.dataset;
   if(i==='imp'){const f=x.files[0];if(f)f.text().then(load);x.value='';return}
   if(D.b)return commit(p=>{(p.books??={})[D.b]={ref:'',...p.books[D.b],done:x.checked}});
@@ -503,7 +509,7 @@ function addOpen(p){picked=p?POOL.find(x=>x.id===p.id):null;$('q').value='';$('a
   let b=Math.max(0,tr);if(picked&&(tr<0||view!=='plan')){let c=1/0;plan().trips.forEach((t,i)=>{const x=best(t,picked)[1];if(x<c){c=x;b=i}})}$('at').value=b;posList();showHits();pos();$('hits').scrollTop=0;$('add').showModal();$('hits').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})}
 function addGo(move){
   const i=+$('at').value,best0=$('ap').value==='b',j=pos(),w=move&&PARKS[picked.id]&&where(picked.id),d=clamp($('ad').value,1,60)||1,name=picked.n,y=$('hits').scrollTop;let k;
-  commit(p=>{const t=p.trips[i];if(w){const s=w.r.s,same=w.t===t,at=t.stops.indexOf(s);k=s.k;if(best0){drop(w.t,k);insert(t,best(t,s)[0],s)}else{let q=j;if(same&&at<j)q--;drop(w.t,k);insert(t,q,s)}}else{const s={...mk(picked),d};k=s.k;insert(t,j,s)}tr=i;sel=k},true);
+  commit(p=>{const t=p.trips[i];if(w){const s=w.r.s,same=w.t===t,at=t.stops.indexOf(s);k=s.k;if(best0){drop(w.t,k);insert(t,best(t,s)[0],s)}else{let q=j;if(same&&at<j)q--;drop(w.t,k);insert(t,q,s)}}else{const s={...mk(picked),d};k=s.k;insert(t,j,s);if(best0)autoSort(t);else delete t.auto}tr=i;sel=k},true);
   toast(`${name} added. Pick another, or choose Done.`);picked=null;posList();showHits();pos();$('hits').scrollTop=y;
 }
 $('q').addEventListener('input',()=>{picked=null;showHits();pos()});
@@ -523,26 +529,18 @@ const tip=e=>{const d=e.target.closest?.('.dot[data-p]');if(!d||pan?.on||pop&&d.
 $('mapbox').addEventListener('pointerover',e=>{if(e.pointerType==='mouse'&&!e.target.closest('#pop'))tip(e)});$('mapbox').addEventListener('focusin',e=>{if(e.target.matches('.dot:focus-visible'))tip(e)});$('mapbox').addEventListener('pointerleave',()=>$('tip').hidden=true);$('mapbox').addEventListener('focusout',()=>$('tip').hidden=true);
 
 /* ---------- Google roads ---------- */
-const GK='parks27key',GF='parks27google';let lib=null,over=[],ov=null,rb=false,rt;
+const GK='parks27key';let lib=null,over=[],ov=null,rb=false,rt;
 const gget=k=>{try{return localStorage.getItem(k)||''}catch{return ''}},gset=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
 function gopen(){
   const q=x=>x.lat+','+x.lon,out=[];
   (tr<0?plan().trips:[plan().trips[tr]]).forEach(t=>{const l=pathOf(t);if(!t.stops.length)return;for(let i=0;i<l.length-1;i+=10){const s=l.slice(i,i+11);out.push(`<a class="buy" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${q(s[0])}&destination=${q(s.at(-1))}${s.length>2?'&waypoints='+s.slice(1,-1).map(q).join('%7C'):''}">${E(s[0].n)} to ${E(s.at(-1).n)}</a>`)}});
-  $('glinks').innerHTML=out.join('')||'<p class="m">Add stops first.</p>';$('gset').hidden=HOSTED;$('gno').hidden=!HOSTED;$('gref').textContent=location.origin+'/*';$('gkey').value=gget(GK);$('goff').hidden=!gm;$('gdel').hidden=!gget(GK);$('gdlg').showModal();
+  $('glinks').innerHTML=out.join('')||'<p class="m">Add stops first.</p>';$('gset').hidden=HOSTED;$('gno').hidden=!HOSTED;$('gref').textContent=location.origin+'/*';$('gkey').value=gkey();$('gdel').hidden=!gkey();$('gwho').textContent=live?'It saves to your shared settings, so it works on every device either of you signs in on. It stays out of the public code, backups and share links.':CLOUD?'Sign in first, so it saves to your shared settings and works on every device.':'It stays in this browser and is left out of backups and share links.';$('gdlg').showModal();
 }
-window.gm_authFailure=()=>{gstop(false);if(!SP.bad){SP.bad='google';SP.key='';SP.busy=false;stayDraw()}toast('Google rejected the key. Check its restrictions, billing and enabled APIs.')};
 // Loads Google's map code once, for roads or for ratings
 async function gload(k){if(!window.google?.maps?.importLibrary)await(gload.p??=new Promise((ok,no)=>{window.__gmready=ok;const s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(k)+'&v=weekly&loading=async&callback=__gmready';s.onerror=()=>no(Error('load'));document.head.append(s);setTimeout(()=>no(Error('slow')),15000)}).catch(e=>{gload.p=null;throw e}));await google.maps.importLibrary('maps')}
-async function gstart(ask){
-  const k=ask?$('gkey').value.trim():gget(GK);if(!k){toast('Paste your Google Maps key first.');return}gset(GK,k);if(ask)$('gdlg').close();
-  try{
-    await gload(k);
-    const [a,c]=await Promise.all(['maps','routes'].map(x=>google.maps.importLibrary(x)));lib={...a,...c};
-    $('gmap').hidden=false;gm=new lib.Map($('gmap'),{center:{lat:38.6,lng:-96},zoom:4,disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,isFractionalZoomEnabled:true,gestureHandling:'cooperative',backgroundColor:GC.sea,styles:GSTYLE});gmake();gzoom(0);
-    gm.addListener('click',e=>{if(picking)drop1({lat:e.latLng.lat(),lon:e.latLng.lng()})});ROADS.on=true;gset(GF,'1');ROADS.down='';roadsFoot();render(true);
-  }catch(e){gstop(false);toast('Google Maps did not load. Check the key and your connection.')}
+function gPlan(){
+  $('gmap').hidden=false;gm=gNew($('gmap'));if(!gm)return;gmake();gzoom(0);gm.addListener('click',e=>{if(picking)drop1({lat:e.latLng.lat(),lon:e.latLng.lng()})});
 }
-function gstop(del){gm=null;ov=null;ROADS.on=false;over=[];$('foot').textContent=FOOT;$('gmap').innerHTML='';gset(GF,'');if(del)gset(GK,'');if($('gdlg').open)$('gdlg').close();render(true);if(del)toast('Key removed. Reload the page before using a different one.')}
 // Fetches any road legs this option still needs, up to 11 legs per request.
 // Trouble with the key, the limit or the connection stops everything, unlike a single drive with no road
 const roadsDown=e=>{const t=`${e?.code||''} ${e?.message||e}`;return /PERMISSION|DENIED|API.?KEY|not authorized|not been used|disabled/i.test(t)?"Google turned the request down. Check that the Routes API is on and allowed for your key.":/EXHAUSTED|QUOTA|OVER_|429/i.test(t)?"Your Google key has reached its limit for now.":/INVALID|NOT_FOUND|ZERO_RESULTS/i.test(t)?'':"Google didn't answer. Reload the page to try again."};
@@ -553,8 +551,7 @@ function roads(){clearTimeout(rt);rt=setTimeout(async()=>{
   if(rb||!ROADS.on||dg)return;const runs=[],seen=new Set();
   for(const t of plan().trips){if(!t.stops.length)continue;let run=null;for(const x of segs(t)){if(x.air){run=null;continue}const k=rk(x.a,x.b);if(ROADS.leg[k]||seen.has(k)){run=null;continue}seen.add(k);if(!run||run.length>11||run.at(-1)!==x.a)runs.push(run=[x.a]);run.push(x.b)}}
   if(!runs.length)return;rb=true;sync('Getting roads from Google');let down='';
-  const ll=p=>({lat:p.lat,lng:p.lon}),ask=async r=>{const {routes}=await lib.Route.computeRoutes({origin:ll(r[0]),destination:ll(r.at(-1)),intermediates:r.slice(1,-1).map(p=>({location:ll(p)})),travelMode:'DRIVING',...mods(),fields:['legs']}),L=routes?.[0]?.legs;if(!L||L.length!==r.length-1)return false;
-    L.forEach((g,i)=>ROADS.leg[rk(r[i],r[i+1])]={mi:Math.round(g.distanceMeters/1609.344),hr:Math.round(g.durationMillis/9e5)/4,path:g.path});return true};
+  const ask=async r=>{const L=await gRoute(r);if(!L)return false;L.forEach((g,i)=>ROADS.leg[rk(r[i],r[i+1])]={mi:Math.round(g.mi),hr:Math.round(g.hr*4)/4,path:g.path});return true};
   // One place with no road to it, like an island, fails the whole request. Asking again one drive at a time keeps the rest.
   for(const r of runs){const one=r.slice(1).map((p,i)=>[r[i],p]);let ok=false;if(!down)try{ok=await ask(r)}catch(e){down=roadsDown(e)}if(ok)continue;
     for(const x of one){let got=false;if(!down&&one.length>1)try{got=await ask(x)}catch(e){down=roadsDown(e)}if(!got)ROADS.leg[rk(...x)]={mi:-1,none:!down}}}
@@ -563,7 +560,6 @@ function roads(){clearTimeout(rt);rt=setTimeout(async()=>{
 const FOOT=$('foot').textContent,mods=()=>SET.toll||SET.hwy?{routeModifiers:{avoidTolls:!!SET.toll,avoidHighways:!!SET.hwy}}:{};
 // Google's map, styled to match the built-in one. The dots, names and list are the planner's own.
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim(),GC={land:css('--land'),sea:css('--sea'),edge:css('--edge')};
-const GSTYLE=[{elementType:'labels',stylers:[{visibility:'off'}]},...['road','poi','transit','administrative.land_parcel','administrative.neighborhood','administrative.locality'].map(f=>({featureType:f,stylers:[{visibility:'off'}]})),{featureType:'landscape',elementType:'geometry',stylers:[{visibility:'on'},{color:GC.land}]},{featureType:'water',elementType:'geometry',stylers:[{color:GC.sea}]},...['administrative.province','administrative.country'].map(f=>({featureType:f,elementType:'geometry.stroke',stylers:[{visibility:'on'},{color:GC.edge},{weight:1.4}]}))];
 const USA={north:49.4,south:24.5,west:-124.8,east:-66.9};
 function gzoom(f){if(f==='leg'){const B=new google.maps.LatLngBounds();ends(plan().trips[tr]).forEach(p=>B.extend({lat:p.lat,lng:p.lon}));gm.fitBounds(B,50)}else if(!+f)gm.fitBounds(USA,8);else gm.setZoom(gm.getZoom()+(f<1?1:-1))}
 function gmake(){
@@ -577,9 +573,9 @@ function gmake(){
   ov.setMap(gm);gm.addListener('idle',()=>ov?.draw());gm.addListener('dragstart',()=>{pop=null;$('pop').hidden=$('tip').hidden=true});
 }
 function gdraw(){
-  over.forEach(o=>o.setMap(null));over=[];
+  over.forEach(o=>o.setMap(null));over=[];const roadDrawn=(a,b)=>legLine(a,b);
   plan().trips.forEach((t,i)=>{if(!t.stops.length)return;const c=css('--t'+i%8),q=ord?[startPt(t),...ord.map(k=>t.stops.find(s=>s.k===k))]:null,sg=q?q.slice(1).map((b,j)=>({a:q[j],b})):segs(t);
-    for(const x of sg){if(x.air)continue;const g=ROADS.leg[rk(x.a,x.b)];over.push(new google.maps.Polyline({map:gm,path:g?.path||[{lat:x.a.lat,lng:x.a.lon},{lat:x.b.lat,lng:x.b.lon}],strokeColor:c,strokeWeight:4,strokeOpacity:g?.path?.95:.4,clickable:false}))}});
+    for(const x of sg){if(x.air)continue;const g=roadDrawn(x.a,x.b);over.push(new google.maps.Polyline({map:gm,path:(g||[x.a,x.b]).map(p=>({lat:p.lat,lng:p.lon})),strokeColor:c,strokeWeight:4,strokeOpacity:g?.95:.4,clickable:false}))}});
   if(!vb){vb=[0,0,995,570];gzoom(0)}ov?.draw();
 }
 async function gshort(){
@@ -611,7 +607,7 @@ function ics(){
 }
 // Everything in one file: plans, log, past trips, reservations, park notes and photos.
 async function backup(){
-  const {nps,...settings}=SET,L=[...Object.values(HUB.log),...Object.values(HUB.pics)],ph=[...new Set(L.flatMap(e=>e.photos.map(p=>p.id)))].filter(i=>!asset(i)),o=[JSON.stringify({app:'parks27',saved:today(),settings,plans:plans(),hub:{...HUB,bin:undefined}}).slice(0,-1)+',"img":{'];let n=0,miss=0;
+  const {nps,gkey:gk0,...settings}=SET,L=[...Object.values(HUB.log),...Object.values(HUB.pics)],ph=[...new Set(L.flatMap(e=>e.photos.map(p=>p.id)))].filter(i=>!asset(i)),o=[JSON.stringify({app:'parks27',saved:today(),settings,plans:plans(),hub:{...HUB,bin:undefined}}).slice(0,-1)+',"img":{'];let n=0,miss=0;
   for(const i of ph)for(const s of ['thumbs/','photos/']){if(n%20===0)toast(`Gathering photos, ${Math.floor(n/2)} of ${ph.length}`);const d=await imgGet(s+i);if(d)o.push((n?',':'')+JSON.stringify(s+i)+':"'+d+'"');else{miss++;if(!n)continue}n++}
   o.push('}}');await file('national-park-hub-backup.json',HOSTED?o.join(''):o);toast(miss?`Backup saved, but ${Math.ceil(miss/2)} photos could not be reached. Connect and try again to include them.`:'Backup saved.');
 }
@@ -638,6 +634,6 @@ const start=d=>{let u=d;if(!u?.cur)try{u=JSON.parse(localStorage.getItem('parks2
   if(!HOSTED&&u?.cur){cur=u.cur;tr=0;sel=u.sel}else if(u?.cur&&P[u.cur]){cur=u.cur;tr=0;sel=u.sel}
   if(!P[cur]&&HOSTED)cur=first();if(P[cur]){if(!(tr<P[cur].trips.length))tr=0;if(!sel)sel=P[cur].trips[Math.max(0,tr)]?.stops[0]?.k||null;render(true)}
   let v0=location.hash.slice(1);v0=OLDV[v0]||v0;if(VIEWS[v0]&&v0!==view){setView(v0);render(true)}
-  hubInit();boot();if(link)fromLink();if(!HOSTED&&gget(GF)&&gget(GK))gstart(false)};
+  hubInit();boot();if(link)fromLink();gAuto()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 

@@ -740,6 +740,179 @@ def photos_page_stays_still(b):
     p.c.close()
 
 
+GOOGLE = r"""(()=>{const E=Math.PI/180;class LatLng{constructor(a,b){if(typeof a==='object'){b=a.lng;a=a.lat}this.a=+a;this.b=+b}lat(){return this.a}lng(){return this.b}}
+class Bus{addListener(k,f){(this.l??={})[k]=[...(this.l?.[k]||[]),f];return {remove(){}}}fire(k,e){for(const f of this.l?.[k]||[])f(e)}}
+class Map1 extends Bus{constructor(el,o){super();window.gmaps=(window.gmaps||0)+1;el.style.position||='relative';this.el=el;el.dataset.gm=1;this.o=o;this.c=o.center;this.z=o.zoom;(window.gall??=[]).push(this)}
+  k(){return 256*2**this.z/360}y(la){return Math.log(Math.tan(Math.PI/4+la*E/2))/E}la(y){return (2*Math.atan(Math.exp(y*E))-Math.PI/2)/E}
+  px(p){const W=this.el.clientWidth,H=this.el.clientHeight;return {x:W/2+(p.lng()-this.c.lng)*this.k(),y:H/2-(this.y(p.lat())-this.y(this.c.lat))*this.k()}}
+  un(q){const W=this.el.clientWidth,H=this.el.clientHeight;return new LatLng(this.la(this.y(this.c.lat)-(q.y-H/2)/this.k()),this.c.lng+(q.x-W/2)/this.k())}
+  fitBounds(b){if(b.north===undefined)return;const W=this.el.clientWidth||600,H=this.el.clientHeight||400;this.c={lat:this.la((this.y(b.north)+this.y(b.south))/2),lng:(b.east+b.west)/2};this.z=Math.log2(Math.min((W-80)/(b.east-b.west),(H-80)/(this.y(b.north)-this.y(b.south)))*360/256);setTimeout(()=>this.fire('idle'))}
+  getCenter(){return new LatLng(this.c)}getZoom(){return this.z}setZoom(z){this.z=z;setTimeout(()=>this.fire('idle'))}panTo(c){this.c=c;setTimeout(()=>this.fire('idle'))}
+  getBounds(){const W=this.el.clientWidth,H=this.el.clientHeight,a=this.un({x:0,y:H}),b=this.un({x:W,y:0});return {getNorthEast:()=>b,getSouthWest:()=>a}}}
+class OverlayView{static preventMapHitsFrom(){}setMap(m){this.m=m;const d=document.createElement('div');d.style.cssText='position:absolute;inset:0;pointer-events:none';this.d=d;setTimeout(()=>{m.el.append(d);this.onAdd();this.draw()})}getPanes(){return {overlayMouseTarget:this.d}}getProjection(){const m=this.m;if(!this.d.isConnected)return null;const f=p=>m.px(p);return {fromLatLngToContainerPixel:f,fromLatLngToDivPixel:f,fromContainerPixelToLatLng:q=>m.un(q)}}}
+class Polyline{constructor(o){this.o=o;(window.glines??=[]).push(o)}setMap(){}}class LatLngBounds{extend(){}}class Point{constructor(x,y){this.x=x;this.y=y}}
+class Route{static async computeRoutes(o){(window.gasks??=[]).push(o);const P=[o.origin,...(o.intermediates||[]).map(i=>i.location),o.destination];return {routes:[{legs:P.slice(1).map((b,i)=>{const a=P[i];return {distanceMeters:100*1609.344,durationMillis:72e5,path:[a,{lat:(a.lat+b.lat)/2+.2,lng:(a.lng+b.lng)/2},b]}})}]}}}
+class Place{constructor(o){this.id=o.id}async fetchFields(){this.displayName='Corn Palace';this.types=['museum'];this.rating=4.3;this.userRatingCount=9000;this.websiteURI='https://cornpalace.com'}}
+const L={maps:{Map:Map1,Polyline},routes:{Route},places:{Place}};window.google={maps:{importLibrary:async n=>L[n],Map:Map1,OverlayView,LatLng,LatLngBounds,Point,Polyline}};window.__gmready()})()"""
+WIKI = [('Mount Rushmore', 43.879, -103.459, 'National memorial in South Dakota', 90000), ('Wall Drug', 43.993, -102.241, 'Roadside attraction and museum', 9000), ('Devils Tower', 44.59, -104.715, 'National monument in Wyoming', 60000),
+        ('Dull House', 43.9, -102.3, 'Historic house in South Dakota', 100), ('Pictured Rocks Overlook', 46.56, -86.31, 'Scenic overlook in Michigan', 20000)]
+
+
+def outside(p, roads=True):
+    """Stands in for Google, the road service and Wikipedia."""
+    cors = {'access-control-allow-origin': '*'}
+    p.c.route('https://maps.googleapis.com/**', lambda r: r.fulfill(body=GOOGLE, content_type='text/javascript'))
+    p.osrm, p.wiki = [], []
+
+    def road(r):
+        p.osrm.append(r.request.url)
+        if not roads:
+            return r.fulfill(status=503, body='')
+        r.fulfill(body=json.dumps({'code': 'Ok', 'routes': [{'distance': 160934.4, 'duration': 7200, 'geometry': '_p~iF~ps|U_ulLnnqC_mqNvxq`@'}]}), content_type='application/json', headers=cors)
+
+    def wiki(r):
+        u = urlparse(r.request.url).query
+        p.wiki.append(u)
+        m = re.search(r'nearcoord%3A(\d+)km%2C([-\d.]+)%2C([-\d.]+)', u)
+        la, lo = float(m[2]), float(m[3])
+        hit = [{'pageid': i, 'title': n, 'coordinates': [{'lat': a, 'lon': o}], 'description': d, 'pageviews': {'x': v}} for i, (n, a, o, d, v) in enumerate(WIKI) if abs(a - la) < .5 and abs(o - lo) < .7]
+        r.fulfill(body=json.dumps({'query': {'pages': hit}}), content_type='application/json', headers=cors)
+    p.c.route('https://router.project-osrm.org/**', road)
+    p.c.route('https://en.wikipedia.org/**', wiki)
+    p.c.route('https://en.wikivoyage.org/**', lambda r: r.fulfill(body='{"query":{"pages":[]}}', content_type='application/json', headers=cors))
+
+
+@check
+def google_key_is_shared(b):
+    """The key moves to the shared settings once, then works for the other person, and never leaves in a backup."""
+    a = Person(b, 'a@x.com')
+    outside(a)
+    a.js("gset(GK,'KEY_abc-1')")
+    a.g.reload()
+    a.wait(800)
+    a.sign_in()
+    a.wait(1500)
+    a.go('settings')
+    a.js("stab='maps';render()")
+    a.g.click('#gsay #gshr')
+    a.wait(2500)
+    eq(a.js("[SET.gkey,gget(GK),GS.on]"), ['KEY_abc-1', '', True])
+    z = Person(b, 'z@x.com')
+    outside(z)
+    z.sign_in()
+    z.wait(2500)
+    eq(z.js('[SET.gkey,GS.on]'), ['KEY_abc-1', True], 'the other person gets it')
+    z.js("()=>{window.saved='';file=async(n,d)=>{saved=[].concat(d).join('')}}")
+    z.js('backup()')
+    z.wait(500)
+    assert 'KEY_abc' not in z.js('saved') and 'log' in z.js('saved'), 'key in the backup'
+    a.js("gstop(true)")
+    a.wait(2500)
+    eq([a.js('gkey()'), z.js('gkey()')], ['', ''], 'removed for both')
+    a.c.close()
+    z.c.close()
+
+
+@check
+def google_draws_every_route(b):
+    """With a key, the day maps, trip map, guide and planner all use Google's map and roads, and share a few maps."""
+    p = Person(b)
+    outside(p)
+    p.js(SEED)
+    p.js("""async()=>{const pl=(n,lat,lon)=>({n,c:'poi',lat,lon});for(let i=2;i<11;i++)await hubSet('log','e'+i,{id:'e'+i,date:'2026-10-'+(20+i),title:'Day '+i,text:'x',parks:[],place:'',places:[pl('A'+i,47+i/10,-124),pl('B'+i,47.3+i/10,-123.6)],lat:null,lon:null,trip:'t1',by:'A',photos:[]});gset(GK,'K');gAuto()}""")
+    p.wait(800)
+    p.js("openTrip('t1')")
+    p.wait(1500)
+    assert p.g.is_visible('#tmapw .gbig') and not p.g.is_visible('#tmap'), 'the trip map is not Google'
+    for i in range(1, 11):
+        p.js(f"document.querySelector('#day-e{i}').scrollIntoView({{block:'center'}})")
+        p.wait(350)
+        assert p.js(f"!!document.querySelector('#day-e{i} .dm .gmb svg .dpin')"), f'day {i} has no Google map'
+    assert p.js('GD.length') <= 5 and p.js('gmaps') <= 6, p.js('gmaps')
+    p.js("document.querySelector('#day-e1').scrollIntoView({block:'center'})")
+    p.wait(500)
+    assert p.js("!!document.querySelector('#day-e1 .dm .gmb')"), 'the first map did not come back'
+    eq(p.osrm, [], 'the other road service was asked')
+    p.js("document.querySelector('#day-e1 .dpin').dispatchEvent(new MouseEvent('click',{bubbles:true}))")
+    assert p.g.is_visible('#day-e1 .dcap'), 'pins do not open'
+    p.js("()=>{const x=blank();x.name='West';x.at=1;addPlan(x);commit(p=>putSeq(p.trips[0],[PARKS.badl,PARKS.wica].map(q=>({s:stopFrom(q)}))));go('plan')}")
+    p.wait(1500)
+    assert p.g.is_visible('#gmap') and p.js('glines.at(-1).path.length') == 3, 'planner has no Google roads'
+    p.go('guide')
+    p.wait(900)
+    assert p.g.is_visible('#gmapw .gbig')
+    p.js("gm_authFailure()")
+    p.wait(700)
+    assert p.g.is_visible('#gomap') and not p.g.is_visible('#gmapw .gbig'), 'no way back when Google refuses'
+    p.c.close()
+
+
+@check
+def parks_sort_themselves(b):
+    """Picking parks in any order gives the shortest drive, until you move one yourself."""
+    p = Person(b)
+    p.js("()=>{const x=blank();x.name='West';x.at=1;addPlan(x);go('plan');for(const k of ['yell','badl','glac','wica'])miss(k)}")
+    eq(p.js("bestOrder(t2()).save<1"), True)
+    p.js("moveRow(t2().stops[0].k,4)")
+    order = p.js("t2().stops.map(s=>s.id)")
+    p.js("miss('thro')")
+    eq([k for k in p.js("t2().stops.map(s=>s.id)") if k != 'thro'], order, 'your own order is kept')
+    p.c.close()
+
+
+@check
+def along_the_way(b):
+    """The second step finds landmarks and cities near the route, looks around where you pull it, and adds them."""
+    for google in (False, True):
+        p = Person(b)
+        outside(p, roads=False)
+        if google:
+            p.js("()=>{gset(GK,'K');gAuto()}")
+            p.wait(600)
+        p.js("()=>{const x=blank();x.name='West';x.at=1;x.trips[0].start='2027-06-01';addPlan(x);commit(p=>putSeq(p.trips[0],[PARKS.badl,PARKS.wica].map(q=>({s:stopFrom(q)}))));go('plan')}")
+        p.wait(500)
+        p.g.click('a[href="#way"] >> text=Next')
+        p.g.wait_for_function("view==='way'&&WY.left===0&&WY.cells.size>10", timeout=30000)
+        p.wait(500)
+        t = p.g.inner_text('#wl')
+        assert 'Wall Drug' in t and 'Mount Rushmore' in t and 'Dull House' not in t, t[:600]
+        eq(p.js("WM.mode"), 'g' if google else 'o')
+        assert p.js("wayItems().some(x=>x.c==='town')"), 'no cities'
+        eq(p.js("wayItems().filter(x=>/Rushmore|Indianapolis/.test(x.n)).length"), 1, 'the same place twice, or the city you leave from')
+        n, m0 = len(p.wiki), p.js('stats(plan()).mi')
+        p.g.locator('.wc', has_text='Mount Rushmore').locator('button', has_text='Quick stop').click()
+        p.wait(1500)
+        eq(p.js("seqOf(t2()).map(a=>(a.s||a.v).n)").count('Mount Rushmore'), 1)
+        assert p.js('stats(plan()).mi') >= m0 and 'Mount Rushmore' in p.g.text_content('.wst')
+        assert len(p.wiki) - n < 12, 'looked everything up again'
+        # pull the route up toward Devils Tower
+        p.js("WM.fitTo(WM.round({lat:43.7,lon:-103.4}));WM.draw()")
+        p.wait(400)
+        at = p.js("(()=>{const r=WM.el.getBoundingClientRect(),e=[...document.querySelectorAll('.wrt')].find(e=>{const l=wayPath().L[+e.dataset.l];return l.b.n==='Wind Cave'}),s=e.getPointAtLength(e.getTotalLength()*.5);return [r.left+s.x,r.top+s.y]})()")
+        p.g.mouse.move(*at)
+        p.g.mouse.down()
+        p.g.mouse.move(at[0] - 30, at[1] - 60, steps=6)
+        p.g.mouse.up()
+        p.g.wait_for_function("WY.area&&WY.left===0", timeout=20000)
+        p.wait(500)
+        assert p.g.is_visible('#w-area'), 'nothing opened where the route was dropped'
+        p.js("lookAt({lat:44.5,lon:-104.6})")
+        p.g.wait_for_function("WY.left===0", timeout=20000)
+        p.wait(400)
+        assert 'Devils Tower' in p.g.inner_text('#w-area')
+        p.g.locator('#w-area .wc', has_text='Devils Tower').locator('button', has_text='Stay the night').click()
+        p.wait(600)
+        assert 'Devils Tower' in p.js("t2().stops.map(s=>s.n)")
+        if google:
+            p.js("gPoi('ChIJx',{lat:43.71,lon:-98.02})")
+            p.wait(400)
+            assert 'Corn Palace' in p.g.inner_text('.wmp .spc')
+            p.g.locator('.wmp .spc [data-wadd]').first.click()
+            p.wait(400)
+            assert 'Corn Palace' in p.js("seqOf(t2()).map(a=>(a.s||a.v).n)")
+        p.c.close()
+
+
 def main():
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), Server)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

@@ -24,19 +24,19 @@ const mb=n=>n<1e6?'less than 1 MB':Math.round(n/1e6)+' MB';
 
 /* ---------- saving and removing ---------- */
 async function packSave(id){
-  const p=P[id];if(!p||packing||HOSTED)return;if(!navigator.onLine){toast('You need a signal to save the maps. Try again when you have one.');return}
-  const K=[...packTiles(p)],J=packing={id,n:0,all:K.length,bytes:0,bad:0,stop:false};render();keepData(true);let c,full=false;
+  const pk=id.startsWith('park:')&&id.slice(5),p=pk?{id,name:PARKS[pk]?.n}:P[id];if(!p?.name||packing||HOSTED)return;if(!navigator.onLine){toast('You need a signal to save the maps. Try again when you have one.');return}
+  if(pk){toast('Getting the park\'s details first.');await parkLive(pk,true);if(packing)return}const K=[...pk?parkTiles(pk):packTiles(p)],J=packing={id,n:0,all:K.length,bytes:0,bad:0,stop:false};render();keepData(true);let c,full=false;
   try{c=await caches.open(MAPC)}catch{packing=null;render();toast('This browser can\'t keep maps offline.');return}
   await pool(K,6,async k=>{
     if(J.stop||full)return;try{const u=topoUrl(k),had=tileHave.has(k)&&await c.match(u);if(had)J.bytes+=(await had.clone().blob()).size;else{let r;for(let i=0;i<2&&!r?.ok;i++){try{const a=new AbortController(),t=setTimeout(()=>a.abort(),15000);try{r=await fetch(u,{signal:a.signal})}finally{clearTimeout(t)}}catch{r=null}if(r?.status===404)break}
       if(r?.ok){const b=await r.blob();await c.put(u,new Response(b,{headers:{'content-type':b.type||'image/jpeg'}}));tileHave.add(k);J.bytes+=b.size}else if(r?.status!==404)J.bad++}}catch(e){if(e?.name==='QuotaExceededError')full=true;else J.bad++}
     J.n++;if(J.n%10===0||J.n===J.all)packSay()});
-  await weatherKeep(p).catch(()=>{});alerts(true);facts(true);packing=null;
+  if(!pk)await weatherKeep(p).catch(()=>{});alerts(true);facts(true);packing=null;
   if(J.stop||full){render();toast(full?'This device ran out of space. Free some up, then try again.':'Stopped. What was saved so far is kept for next time.');return}
-  PKS[id]={at:Date.now(),n:K.length,bytes:J.bytes,bad:J.bad,sig:packSig(p)};packKeep();render();toast(J.bad>K.length*.1?'Saved, but some maps didn\'t arrive. Press Update to get the rest.':`${p.name} is ready to use with no signal.`);
+  PKS[id]={at:Date.now(),n:K.length,bytes:J.bytes,bad:J.bad,...(pk?{}:{sig:packSig(p)})};packKeep();render();toast(J.bad>K.length*.1?'Saved, but some maps didn\'t arrive. Press Update to get the rest.':`${p.name} is ready to use with no signal.`);
 }
 const packSay=()=>{const J=packing,b=$('pk-bar');if(!J||!b)return;b.firstElementChild.style.width=J.n/J.all*100+'%';$('pk-n').textContent=`Saving map ${N(J.n)} of ${N(J.all)}, ${mb(J.bytes)} so far. Keep this page open.`};
-async function packDrop(id){delete PKS[id];packKeep();const need=new Set(Object.keys(PKS).filter(k=>P[k]).flatMap(k=>[...packTiles(P[k])]));try{const c=await caches.open(MAPC);for(const k of [...tileHave])if(!need.has(k)){await c.delete(topoUrl(k));tileHave.delete(k)}}catch{}render();toast('Offline maps removed from this device.')}
+async function packDrop(id){delete PKS[id];packKeep();const need=new Set();for(const k of Object.keys(PKS)){if(k.startsWith('park:')){const q=k.slice(5);await pkGet(q);if(PARKS[q])parkTiles(q).forEach(t=>need.add(t))}else if(P[k])packTiles(P[k]).forEach(t=>need.add(t))}try{const c=await caches.open(MAPC);for(const k of [...tileHave])if(!need.has(k)){await c.delete(topoUrl(k));tileHave.delete(k)}}catch{}render();toast('Offline maps removed from this device.')}
 // The box on the trip guide and Today
 function packBox(p){
   if(HOSTED||!window.caches||!p.trips[0].stops.length||isH(p))return '';const k=PKS[p.id],J=packing?.id===p.id?packing:null;
@@ -55,15 +55,15 @@ const topoFill=el=>el.querySelectorAll('img[data-tk]').forEach(async m=>{const u
 // One big map of the trip that slides and zooms, works with or without a signal, and shows where you are
 const OM=Object.assign(Object.create(SM),{el:null,mode:'o',v:null,mt:0,raf:0,me:null,watch:null,sel:'',
   frame:'<div class="mz"><button class="b" type="button" data-omz="1.8" aria-label="Zoom in">+</button><button class="b" type="button" data-omz=".55" aria-label="Zoom out">−</button></div><div class="spc" hidden></div>',
-  src(k,m){m.dataset.tk=k;topoSrc(k).then(u=>{if(u&&m.dataset.tk===k)m.src=u})},credit:'<a class="osm" href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">Map: U.S. Geological Survey</a>',
+  src(k,m){m.dataset.tk=k;m.onerror=()=>m.style.visibility='hidden';topoSrc(k).then(u=>{if(u&&m.dataset.tk===k)m.src=u})},credit:'<a class="osm" href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">Map: U.S. Geological Survey</a>',
   lev(z){z=Math.min(15,z);if(navigator.onLine)return z;const at=v=>{const n=2**v;return v+'/'+Math.floor(this.v.x*n)+'/'+Math.floor(this.v.y*n)};while(z>6&&!tileHave.has(at(z)))z--;return z},
-  open(p,k){this.p=p;this.sel='';const c0=cur;cur=p.id;const A=planDays(p),S=new Map();for(const s of p.trips[0].stops)S.set('s'+s.k,{id:'s'+s.k,n:s.n,c:'poi',lat:s.lat,lon:s.lon,big:true,s:s.k});
+  open(p,k){this.p=p;this.park='';this.sel='';const c0=cur;cur=p.id;const A=planDays(p),S=new Map();for(const s of p.trips[0].stops)S.set('s'+s.k,{id:'s'+s.k,n:s.n,c:'poi',lat:s.lat,lon:s.lon,big:true,s:s.k});
     for(const D of A)for(const x of [...dayItems(D).filter(x=>!bed(x)),bedOf(D,p)])if(x?.lat!=null&&!x.home)S.set(x.n+x.lat,{id:x.n+x.lat,n:x.n,c:KIND[x.c]?x.c:'hotel',lat:x.lat,lon:x.lon,s:D.r.s.k,d:`${dow(D.d)} ${md(D.d)}`,x});cur=c0;this.L=[...S.values()];
     $('om-t').textContent=p.name;$('om-s').innerHTML='<option value="">Whole trip</option>'+p.trips[0].stops.map(s=>`<option value="${s.k}">${E(s.n)}</option>`).join('');$('om-s').value=k||'';$('omd').showModal();const h=$('omap'),d=document.createElement('div');d.id='omap';h.replaceWith(d);this.el=d;d.className='smp o';this.osm();d.querySelector('svg').setAttribute('aria-label','Topographic map of this trip');packReady.then(()=>requestAnimationFrame(()=>{this.fit();this.draw()}))},
-  fit(){const k=$('om-s').value,L=(k?this.L.filter(x=>x.s===k):this.L),A=(L.length?L:this.L).map(wx),x=A.map(a=>a[0]),y=A.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),W=this.el.clientWidth||400,H=this.el.clientHeight||500;this.v={x:(x0+x1)/2,y:(y0+y1)/2,k:Math.min((W-90)/Math.max(x1-x0,1e-9),(H-140)/Math.max(y1-y0,1e-9),256*2**(k?12:9))}},
+  fit(){const k=$('om-s').value;if(this.park&&!k){boxFit(this,parkBox(this.park));return}const L=(k?this.L.filter(x=>x.s===k):this.L),A=(L.length?L:this.L).map(wx),x=A.map(a=>a[0]),y=A.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),W=this.el.clientWidth||400,H=this.el.clientHeight||500;this.v={x:(x0+x1)/2,y:(y0+y1)/2,k:Math.min((W-90)/Math.max(x1-x0,1e-9),(H-140)/Math.max(y1-y0,1e-9),256*2**(k?12:9))}},
   moved(){},tap(){this.sel='';this.draw()},pick(e){const g=e.target.closest('[data-om]');if(g){this.sel=g.dataset.om;this.draw()}},
   card(){const c=this.el.querySelector('.spc'),x=this.L.find(x=>x.id===this.sel);c.hidden=!x;if(!x)return;const far=this.me?crow(this.me,x):null;c.innerHTML=`<div><b>${E(x.n)}</b><p class="m">${E([x.d,x.x?.at&&tm(x.x.at),x.x?.conf&&'Confirmation '+x.x.conf,far!==null?`${far<10?far.toFixed(1):Math.round(far)} miles from you`:''].filter(Boolean).join(', '))}</p>${x.x?.note?`<p class="m">${E(x.x.note)}</p>`:''}</div>`},
-  svg(xy,W,H){this.at=this.L.map(x=>[x.id,...xy(x)]);const m=this.me,out=(a,b)=>a<-30||b<-30||a>W+30||b>H+30;
+  svg(xy,W,H){if(this.park)return parkSvg(this,this.park,xy,W,H);this.at=this.L.map(x=>[x.id,...xy(x)]);const m=this.me,out=(a,b)=>a<-30||b<-30||a>W+30||b>H+30;
     return this.L.map(x=>{const [a,b]=xy(x);if(out(a,b))return '';const on=x.id===this.sel,r=x.big?11:8;return `<g class="spn" data-om="${E(x.id)}" tabindex="0" role="button" aria-label="${E(x.n)}"><circle cx="${a}" cy="${b}" r="17" fill="transparent"/><circle cx="${a}" cy="${b}" r="${on?r+3:r}" fill="${x.big?'#355a40':KIND[x.c][2]}" stroke="${on?'#ffd97d':'#fffdf6'}" stroke-width="${on?4:2.5}"/>${x.big?`<text x="${a}" y="${b+4.5}" text-anchor="middle" fill="#fff" font-size="13">★</text>`:''}${this.v.k>256*2**(x.big?5:11)?`<text x="${a+r+5}" y="${b+4.5}" class="pet">${E(x.n)}</text>`:''}</g>`}).join('')+(m?(([a,b])=>`<g pointer-events="none"><circle cx="${a}" cy="${b}" r="${Math.min(90,Math.max(14,m.acc/40075017/Math.cos(rad(m.lat))*this.v.k))}" fill="#2f6fd033"/><circle cx="${a}" cy="${b}" r="8" fill="#2f6fd0" stroke="#fff" stroke-width="3"/></g>`)(xy(m)):'')},
   here(){if(!navigator.geolocation){toast('This device can\'t share its location.');return}const go=()=>{if(this.me){const c=wx(this.me);this.v.x=c[0];this.v.y=c[1];this.v.k=Math.max(this.v.k,256*2**13);this.draw()}};if(this.watch!==null){go();return}
     $('om-m').textContent='Finding you';this.watch=navigator.geolocation.watchPosition(q=>{const one=!this.me;this.me={lat:q.coords.latitude,lon:q.coords.longitude,acc:q.coords.accuracy||30};$('om-m').textContent='';one?go():this.draw()},e=>{this.stop();$('om-m').textContent=e.code===1?'Location is off for this site. Turn it on in your phone\'s settings.':'Couldn\'t find you. Try again with a clear view of the sky.'},{enableHighAccuracy:true,maximumAge:15000,timeout:40000})},
@@ -71,7 +71,7 @@ const OM=Object.assign(Object.create(SM),{el:null,mode:'o',v:null,mt:0,raf:0,me:
 });
 function offClick(D){
   if(D.pk==='stop'){if(packing)packing.stop=true;return true}if(D.pk){packSave(D.pk);return true}
-  if(D.pkx){sure('Remove the offline maps?','They come off this device only. The trip itself isn\'t touched, and you can save them again.',()=>packDrop(D.pkx),'Remove');return true}
+  if(D.pkx){sure('Remove the offline maps?','They come off this device only, and you can save them again.',()=>packDrop(D.pkx),'Remove');return true}
   if(D.topo){OM.open(P[D.topo],D.tstop||'');return true}if(D.omz){OM.zoom(+D.omz);return true}return false;
 }
 const OFACT={'om-x':()=>$('omd').close(),'om-h':()=>OM.here()};

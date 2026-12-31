@@ -19,17 +19,17 @@ const plain0=n=>n<10?Math.round(n*10)/10:Math.round(n),dayMiTxt=d=>{const m=dayM
 
 /* ---------- asking for roads ---------- */
 const rq=[],rbad=new Set(),rtry={};let rbusy=false;
-function wantRoads(runs){if(HOSTED)return;for(const r of runs){const k=rkey(r);if((!RT[k]&&!rbad.has(k)||gWant(k)||GS.busy&&!GR[k])&&!rq.includes(k))rq.push(k)}nextRoad()}
+function wantRoads(runs){if(HOSTED)return;for(const r of runs){const k=rkey(r);openOnly.delete(k);if((!RT[k]&&!rbad.has(k)||gWant(k)||GS.busy&&!GR[k])&&!rq.includes(k))rq.push(k)}nextRoad()}
 async function nextRoad(){
   if(rbusy||GS.busy||!rq.length||!navigator.onLine)return;rbusy=true;const k=rq.shift();
-  if(await gDayRoad(k)){roadsIn();rbusy=false;setTimeout(nextRoad,60);return}if(RT[k]||rbad.has(k)){rbusy=false;nextRoad();return}
-  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000),r=await fetch(ROUTER+k+'?overview=simplified&geometries=polyline',{signal:c.signal});clearTimeout(t);const j=await r.json(),x=j.routes?.[0];
+  if(!openOnly.has(k)&&await gDayRoad(k)){roadsIn();rbusy=false;setTimeout(nextRoad,60);return}if(RT[k]||rbad.has(k)){rbusy=false;nextRoad();return}
+  openOnly.delete(k);try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000),r=await fetch(ROUTER+k+'?overview=simplified&geometries=polyline',{signal:c.signal});clearTimeout(t);const j=await r.json(),x=j.routes?.[0];
     if(j.code==='Ok'&&x?.distance>=0){RT[k]={m:+(x.distance/1609.344).toFixed(1),g:str(x.geometry,20000),...(x.legs?.length?{l:x.legs.map(g=>[+(g.distance/1609.344).toFixed(1),+(g.duration/3600).toFixed(2)])}:{})};const K=Object.keys(RT);if(K.length>400)for(const o of K.slice(0,100))delete RT[o];try{localStorage.setItem(RC,JSON.stringify(RT))}catch{}roadsIn()}else rbad.add(k)}
   catch{rbad.add(k);const n=rtry[k]=(rtry[k]||0)+1;if(n<4)setTimeout(()=>{if(rbad.delete(k)&&!rq.includes(k)){rq.push(k);nextRoad()}},n*20000)}   // a slow or busy answer is tried again
   setTimeout(()=>{rbusy=false;nextRoad()},1100);
 }
 addEventListener('online',()=>{rbad.clear();document.querySelectorAll('.dm').forEach(x=>x._off=x._plain=false);if(['trip','days'].includes(view))render()});
-function roadsIn(){for(const x of document.querySelectorAll('[data-tmi]'))x.textContent=milesTxt(x.dataset.tmi);if(view==='way')waySync();else if(view==='build')bLegs();else if(view==='plan'&&!GS.on)drawMap();const tm=view==='trip'&&$('tmap');if(tm?._m)usMap(tm,...tm._m);if(!['trip','days','guide','build'].includes(view)&&!form)return;for(const el of document.querySelectorAll('.dm')){const d=dayMap.D[el.dataset.dm];if(!d)continue;const h=$('dmi-'+el.dataset.dm);if(h)h.textContent=dayMiTxt(d);if(el._w)drawDay(el)}}
+function roadsIn(){for(const x of document.querySelectorAll('[data-tmi]'))x.textContent=milesTxt(x.dataset.tmi);if(view==='way')waySync();else if(view==='build')bLegs();else if(view==='home'&&routesOn()){clearTimeout(homeMap.t);homeMap.t=setTimeout(()=>view==='home'&&homeMap(),300)}else if(view==='plan'&&!GS.on)drawMap();const tm=view==='trip'&&$('tmap');if(tm?._m)usMap(tm,...tm._m);if(!['trip','days','guide','build'].includes(view)&&!form)return;for(const el of document.querySelectorAll('.dm')){const d=dayMap.D[el.dataset.dm];if(!d)continue;const h=$('dmi-'+el.dataset.dm);if(h)h.textContent=dayMiTxt(d);if(el._w)drawDay(el)}}
 function unline(s){const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,h=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<h;h+=5}while(c>=32&&i<s.length);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push({lat:a/1e5,lon:b/1e5})}return o}
 const runLine=r=>{const g=GR[rkey(r)];if(g)return g.L;const x=RT[rkey(r)];return x?.g?unline(x.g):r};
 
@@ -67,4 +67,4 @@ const pinCap=(c,n,el)=>{const e=HUB.log[el.dataset.dm],own=e?.places.some(p=>p.n
 /* ---------- everything you saw ---------- */
 const SITES=['hist','state','beach','hike','tour','poi','town'];
 function siteList(L,hk){const S=uniq(L.flatMap(e=>e.places.map(p=>({...p,e:e.id})))),have=new Set(S.map(p=>flat(p.n)));for(const h of hk)if(!have.has(flat(h.n))){const e=L.find(e=>e.date===h.date);if(e)S.push({n:h.n,c:'hike',e:e.id})}
-  const G=SITES.map(c=>[c,S.filter(p=>p.c===c)]).filter(g=>g[1].length);return G.length?`<div class="sites"><h4>Other Sights</h4>${G.map(([c,a])=>`<p><b><i style="background:${KIND[c][2]}"></i>${KIND[c][0]}</b><span>${a.map(p=>`<button data-day="${p.e}">${E(p.n)}</button>`).join(' ')}</span></p>`).join('')}</div>`:''}
+  const G=SITES.map(c=>[c,S.filter(p=>p.c===c)]).filter(g=>g[1].length);return G.length?`<div class="sites"><h4>What we saw</h4>${G.map(([c,a])=>`<p><b><i style="background:${KIND[c][2]}"></i>${KIND[c][0]}</b><span>${a.map(p=>`<button data-day="${p.e}">${E(p.n)}</button>`).join(' ')}</span></p>`).join('')}</div>`:''}

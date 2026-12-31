@@ -1,5 +1,5 @@
 // Recently deleted: what either of you deletes waits here for 30 days, photos and all, and can be put back.
-const BINC={log:'Log entry',pics:'Photo',hikes:'Hike',stays:'Reservation',past:'Past trip',plans:'Trip'},BIND=30,BINT='You can get it back for 30 days under Settings, Recently deleted.';
+const BINC={log:'Roadbook entry',pics:'Photo',hikes:'Hike',stays:'Reservation',sights:'Place',past:'Past trip',plans:'Trip'},BIND=30,BINT='You can get it back for 30 days under Settings, Recently deleted.';
 const binned=()=>Object.values(HUB.bin).sort((a,b)=>b.when-a.when);
 // Is this picture still part of anything, deleted or not?
 const picUsed=id=>[...Object.values(HUB.log),...Object.values(HUB.pics),...Object.values(HUB.bin).map(x=>x.v)].some(e=>e.photos?.some(p=>p.id===id));
@@ -15,7 +15,7 @@ function binDrop(L){
   const gone=L.flatMap(x=>x.v.photos||[]).map(p=>p.id);hubMany(L.map(x=>['bin',x.id,null]));for(const id of new Set(gone))if(!picUsed(id))dropImg(id);
 }
 const binSweep=()=>{const L=binned().filter(x=>x.when&&Date.now()-x.when>BIND*864e5);if(L.length)binDrop(L)};
-const binName=x=>{const v=x.v;return x.c==='log'?v.title||v.place||'Log entry':x.c==='pics'?v.photos[0].cap||'Photo':x.c==='hikes'?v.n:v.name};
+const binName=x=>{const v=x.v;return x.c==='log'?v.title||v.place||'Entry':x.c==='pics'?v.photos[0].cap||'Photo':x.c==='hikes'?v.n:v.name};
 const binDay=v=>v.date||v.start||v.trips?.[0]?.start||'';
 const binPlan=id=>{const p=P[id];if(p&&!p.gone)hubSet('bin','plans-'+id,{id:'plans-'+id,c:'plans',when:Date.now(),by:who(),v:cl(p)})};
 const binLink=()=>{const n=binned().length;return n?`<p class="m blk" data-mk="bin"><a href="#settings" data-stab="bin">Recently deleted (${n})</a></p>`:''};

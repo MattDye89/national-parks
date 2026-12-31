@@ -72,7 +72,7 @@ function gDay(el,d){
   const Q=pins(d),L=d.runs.map(runLine),sig=id+Q.map(p=>p.lat+','+p.lon).join()+L.map(l=>l.length).join();
   b.paint=(xy,W,H)=>{const pos=Q.map(xy);spread(pos,23);return gLine(L,xy)+Q.map((p,i)=>pinSvg(p,pos[i])).reverse().join('')};if(b.sig!==sig){b.sig=sig;gFit(b.g,[...L.flat(),...Q])}b.id=id;b.o.draw();return true;
 }
-// The big map of a whole trip, in the Trip Log and the trip guide. el._g says what to draw.
+// The big map of a whole trip, in the Roadbook and the trip guide. el._g says what to draw.
 const GB={};
 function gBig(el,marks,tag){
   const G=el._g,w=el.parentElement;if(!G||!gLive()||!w)return false;let b=GB[el.id];

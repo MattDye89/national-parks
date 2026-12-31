@@ -38,6 +38,7 @@ const FINDIN={
   'da-n':{near:()=>{const s=dayNow().r.s;return {lat:s.lat,lon:s.lon,n:s.n}},day:()=>dayItems(dayNow()).filter(x=>!bed(x)&&x.lat!=null),kind:()=>$('da-c').value,put:o=>addDay(dayNow(),o.n,{c:o.c,lat:o.lat,lon:o.lon,...gid(o)},true)}
 };
 FINDIN['ta-n']={near:()=>tNear(HUB.log[tAdd]),day:()=>tPins(HUB.log[tAdd]),kind:()=>'',put:o=>tripPut(o)};
+FINDIN['e-q']={near:()=>PARKS[$('e-park').value]||PTS.home,day:()=>[],kind:()=>'',put:o=>sePut(o)};
 let SGN=null;const noLook=()=>HOSTED||!navigator.onLine;
 const parkNamed=t=>Object.values(PARKS).find(p=>[p.n,p.n+' National Park'].some(x=>x.toLowerCase()===t.toLowerCase()));
 function sgShut(){SGN&&clearTimeout(SGN.t);SGN=null;$('sgl0')?.remove()}
@@ -122,7 +123,7 @@ const typed0=el=>el?.matches?.('textarea,input:not([type=checkbox],[type=radio],
   HTMLInputElement.prototype.select=function(){if(TOUCH.matches&&document.activeElement!==this)return;sel.call(this)}}
 const focus0={ok:false};   // a page redraw puts the cursor back in the box you were already typing in
 // Pressing beside a pop-up does what its Cancel or Close button does. If you typed something, it checks first.
-const OUT={add:'addx',gdlg:'gx',linkd:'linkx',named:'nx',fnd:'fndx',deld:'dno',ldlg:'l-cancel',xdlg:'fx-cancel',cdlg:'c-no',jdlg:'j-later',tdlg:'t-cancel',sdlg:'s-cancelb',gdlg2:'g-cancel',fdlg:'pfx',hdlg:'h-cancel',qdlg:'qno',bkd:'bk-x',outd:'ou-x',omd:'om-x'},KEEP=new Set(['ldlg','tdlg','sdlg','hdlg','gdlg2']);
+const OUT={pkd:'pk-x',sgd:'e-cancel',add:'addx',gdlg:'gx',linkd:'linkx',named:'nx',fnd:'fndx',deld:'dno',ldlg:'l-cancel',xdlg:'fx-cancel',cdlg:'c-no',jdlg:'j-later',tdlg:'t-cancel',sdlg:'s-cancelb',gdlg2:'g-cancel',fdlg:'pfx',hdlg:'h-cancel',qdlg:'qno',bkd:'bk-x',outd:'ou-x',omd:'om-x'},KEEP=new Set(['sgd','ldlg','tdlg','sdlg','hdlg','gdlg2']);
 const outside=(d,e)=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};let downOut=null;
 const formDirty=()=>{const d=form&&[...document.querySelectorAll('dialog[open]')].find(d=>KEEP.has(d.id));if(d)d.dataset.typed='1';keepDraft()};
 function leaveDlg(d){const go=()=>$(OUT[d.id]).click();if(KEEP.has(d.id)&&(d.dataset.typed||form?.added?.length))sure('Leave without saving?','What you typed or added here hasn\'t been saved.',go,'Leave');else go()}

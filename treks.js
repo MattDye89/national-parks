@@ -10,9 +10,9 @@ const trekBlock=L=>L.length?`<div class="trks"><p class="trh">${trekSum(L)}</p>$
 
 /* ---------- on a park's page ---------- */
 const parkTreks=id=>treks().filter(h=>h.park===id);
-function parkHikes(id){
+function parkHikes(id,more=[]){
   const mine=parkTreks(id),done=new Map(mine.map(h=>[flat(h.n),h])),known=HIKES[id].map(h=>{const d=done.get(flat(h.n));return `<li${d?' class="did"':''}><span>${d?'✓ ':''}${E(h.n)}${h.m?` <span class="m">about ${h.m} mi, ${h.d.toLowerCase()}</span>`:''}</span> ${d?`<button class="lk" data-trek="${d.id}">Done${d.date?' '+md(toD(d.date)):''}</button>`:`<button class="lk" data-did="${id}|${E(h.n)}">We did this</button>`}</li>`}).join('');
-  return `<div class="w hk"><div class="phead"><h3>Hikes</h3><button class="b sm go" data-did="${id}|">Add a hike we did</button></div>${mine.length?`<div class="trks"><p class="trh">You've done ${trekSum(mine)}</p>${mine.map(h=>trekRow(h,true)).join('')}</div>`:''}<h4>Well-known hikes</h4><ul>${known}</ul><p style="margin-top:8px"><a class="buy" href="${ATURL(id)}" target="_blank" rel="noopener">Top trails on AllTrails</a></p></div>`;
+  return `<section class="pkx hk w"><div class="phead"><h3>Hikes</h3><button class="b sm go" data-did="${id}|">Add a hike we did</button></div>${mine.length?`<div class="trks"><p class="trh">You've done ${trekSum(mine)}</p>${mine.map(h=>trekRow(h,true)).join('')}</div>`:''}<h4>Well-known hikes</h4><ul>${known}</ul>${more.length?`<details data-d="hike"><summary>${more.length} more from the Park Service and guides</summary><ul class="pkl">${more.map(x=>`<li><div><b>${E(x.n)}</b>${x.d?`<span>${E(x.d)}${x.u?` <a href="${E(x.u)}" target="_blank" rel="noopener noreferrer">More</a>`:''}</span>`:''}</div><button class="lk" data-did="${E(id+'|'+x.n)}">We did this</button></li>`).join('')}</ul></details>`:''}<p style="margin-top:8px"><a class="buy" href="${ATURL(id)}" target="_blank" rel="noopener">Top trails on AllTrails</a></p></section>`;
 }
 
 /* ---------- the form ---------- */

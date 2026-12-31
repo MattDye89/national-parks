@@ -367,7 +367,7 @@ const openDlg=()=>document.querySelector('dialog[open]');
 function hubClick(b,D){
   if(D.qlog){const v=$('ql-t').value;openEntry(null,v==='+'?{}:{trip:v});if(v==='+'){$('l-trip').value='+';tripSay();$('l-tn').focus()}return true}
   if(D.newlog!==undefined){openEntry(null,{trip:D.newlog});return true}if(D.newpark){openEntry(null,{park:D.newpark});return true}if(D.entry){openEntry(HUB.log[D.entry]);return true}
-  if(D.photo){const e=picDoc(D.photo.split(':')[0]);openPhoto(D.photo,view==='photos'?galPics().map(x=>x.k):b.closest('#cars')?car.list.filter(x=>x.e).map(x=>x.e+':'+x.i):view==='parks'&&info?allPics().filter(x=>x.e.parks.includes(info)).map(x=>x.k):e?.photos.map((_,i)=>e.id+':'+i));return true}
+  if(D.photo){const e=picDoc(D.photo.split(':')[0]);openPhoto(D.photo,view==='photos'?galSeq().map(x=>x.k):b.closest('#cars')?car.list.filter(x=>x.e).map(x=>x.e+':'+x.i):view==='parks'&&info?allPics().filter(x=>x.e.parks.includes(info)).map(x=>x.k):e?.photos.map((_,i)=>e.id+':'+i));return true}
   if(D.mz){const [id,f]=D.mz.split(':');mzoom(id,+f);return true}if(picClick(D)||placeClick(b,D)||spotClick(b,D)||trekClick(D))return true;if(D.stay!==undefined){openStay(HUB.stays[D.stay]);return true}if(D.past!==undefined){settle(D.past);openPast(HUB.past[D.past]);return true}
   if(D.took||D.nogo){const id=D.took||D.nogo,n=P[id].name;cur=id;commit(q=>{D.took?q.status='done':delete q.status});if(D.took)openTrip(id);toast(D.took?n+' is in your Trip Log, and its parks count as visited.':n+' is back in your drafts.',true);return true}
   if(D.pall){pall=pall===D.pall?null:D.pall;render();return true}

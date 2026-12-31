@@ -672,6 +672,29 @@ def past_trip_follows_roads(b):
     p.c.close()
 
 
+@check
+def one_missing_road_keeps_the_rest(b):
+    """A place with no road to it doesn't cost the other drives their Google miles, and no pop-up appears."""
+    p = Person(b)
+    setup = """()=>{const x=blank();x.name='Isles';x.at=1;addPlan(x);commit(p=>putSeq(p.trips[0],[PARKS.cuva,PARKS.drto,PARKS.ever].map(q=>({s:stopFrom(q)}))));go('plan');window.calls=0;window.mode='island';
+      const isle=q=>Math.abs(q.lat-PARKS.drto.lat)<.001;lib={Route:{computeRoutes:async o=>{calls++;if(mode==='denied'){const e=Error('denied');e.code='PERMISSION_DENIED';throw e}const P=[o.origin,...o.intermediates.map(i=>i.location),o.destination];
+      return P.some(isle)?{routes:[]}:{routes:[{legs:P.slice(1).map(()=>({distanceMeters:160934,durationMillis:7200000,path:null}))}]}}}};ROADS.on=true;ROADS.leg={};$('toast').hidden=true;render()}"""
+    p.js(setup)
+    p.wait(1200)
+    eq(p.js("segs(t2()).filter(x=>!x.air).map(x=>{const g=ROADS.leg[rk(x.a,x.b)];return g.mi>=0?g.mi:g.none?'none':'down'})"), [100, 'none', 'none', 100])
+    assert p.js("$('toast').hidden"), p.g.inner_text('#toast')
+    eq(p.g.inner_text('#list').count('Google has no road here'), 2)
+    n = p.js('calls')
+    p.go('home')
+    p.wait(700)
+    eq(p.js('calls'), n, 'the same drives are not asked for twice')
+    p.js("()=>{go('plan');mode='denied';calls=0;ROADS.leg={};render()}")
+    p.wait(1000)
+    eq(p.js('calls'), 1, 'a refused key stops at once')
+    assert 'Routes API' in p.g.inner_text('#foot') and p.js("$('toast').hidden")
+    p.c.close()
+
+
 def main():
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), Server)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

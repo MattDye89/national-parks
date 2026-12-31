@@ -127,7 +127,7 @@ function planView(){
   $('figs').innerHTML=[np||!n?[np,np===1?'park':'parks']:[n,n===1?'stop':'stops'],...(np&&seqOf(t).length>np?[[seqOf(t).length-np,seqOf(t).length-np===1?'other stop':'other stops']]:[]),[n?c.days:0,'days'],[N(n?c.mi:0),'miles'],[N(n?c.hr:0),'hours driving'],...(c.flights&&n?[[c.flights,c.flights===1?'flight':'flights']]:[]),...(isH(p)?[]:[[n?'$'+N(Math.round(st.cost/50)*50):'$0','rough cost']])].map(a=>`<div><b>${a[0]}</b><span>${a[1]}</span></div>`).join('');
   $('mtools').hidden=!!ord||picking||!n;$('ordb').hidden=$('short').hidden=n<3;$('zleg').hidden=!n;$('bar').hidden=!ord&&!picking;$('bargo').hidden=!ord;$('map').classList.toggle('pick',picking);
   if(ord){$('bart').textContent=ord.length<n?`Click stops in the order you want. ${ord.length} of ${n} picked. Any you skip go last.`:'All stops picked.';$('bargo').disabled=!ord.length}else if(picking)$('bart').textContent='Click the map where the stop should go.';
-  const slack=t.stops.some((s,i)=>c.rows[i].t>c.rows[i].least)||c.ret>c.retLeast,hopRow=(l,k,a,b,d,x='')=>l.air?`<b>Fly ${l.A.code} to ${l.B.code}</b>, about ${dtxt(l.air)} door to door${l.mi>4?`, plus ${N(l.mi)} miles by car`:''}. <a href="${fares(l,d)}" target="_blank" rel="noopener">Check fares</a>${l.must?'':` <button class="lk" data-air="${k==='back'?'dback':'d'+k}">Drive instead</button>`}`:`${N(l.mi)} miles, ${l.hr} hrs${x} <a href="${maps(a,b)}" target="_blank" rel="noopener">Directions</a>${l.hr>=5?` <button class="lk" data-air="${k}">Fly instead</button>`:''}`;
+  const slack=t.stops.some((s,i)=>c.rows[i].t>c.rows[i].least)||c.ret>c.retLeast,hopRow=(l,k,a,b,d,x='')=>l.air?`<b>Fly ${l.A.code} to ${l.B.code}</b>, about ${dtxt(l.air)} door to door${l.mi>4?`, plus ${N(l.mi)} miles by car`:''}. <a href="${fares(l,d)}" target="_blank" rel="noopener">Check fares</a>${l.must?'':` <button class="lk" data-air="${k==='back'?'dback':'d'+k}">Drive instead</button>`}`:`${N(l.mi)} miles, ${l.hr} hrs${noRoad(a,b)}${x} <a href="${maps(a,b)}" target="_blank" rel="noopener">Directions</a>${l.hr>=5?` <button class="lk" data-air="${k}">Fly instead</button>`:''}`;
   $('list').innerHTML=`<div id="thead"><input id="pn" class="ie big" maxlength="40" value="${E(p.name)}" aria-label="Trip name" title="Click to rename"><p class="lv">Leaves ${dateIn('pd',t.start,'Departure date')}${n?`, back ${dow(c.end)}, ${md(c.end)}`:''}</p>${slack?'<p><button class="b sm" id="tight" title="Removes extra days on the road that your settings do not require">Use fewest driving days</button></p>':''}</div>${n?airCards(t):''}
   ${n?`${stopList(t,c,hopRow)}<p class="hm"><b>${E(endPt(t).n)}</b>, ${c.ret?'back '+dow(c.end)+' '+md(c.end):'the same day as the last stop'}</p>
   <p class="row" style="padding-top:12px"><a class="b go" href="#days">Next: plan each day</a><button class="b" id="addb">Browse parks and towns</button></p><details class="srcs"><summary>Where the suggested days come from</summary><p class="m">The middle of what six guides recommend, most by people who've been to nearly every park: ${STAYSRC.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(', ')}. Miles and hours are estimates.</p></details>`:`${addBox(t,true)}<p style="padding:10px 4px">You can also press any park on the map to add it. Zoom in where they crowd together.</p><p><button class="b" id="addb">Browse parks and towns</button></p>`}`;
@@ -539,19 +539,26 @@ async function gstart(ask){
     await gload(k);
     const [a,c]=await Promise.all(['maps','routes'].map(x=>google.maps.importLibrary(x)));lib={...a,...c};
     $('gmap').hidden=false;gm=new lib.Map($('gmap'),{center:{lat:38.6,lng:-96},zoom:4,disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,isFractionalZoomEnabled:true,gestureHandling:'cooperative',backgroundColor:GC.sea,styles:GSTYLE});gmake();gzoom(0);
-    gm.addListener('click',e=>{if(picking)drop1({lat:e.latLng.lat(),lon:e.latLng.lng()})});ROADS.on=true;gset(GF,'1');$('foot').textContent='Roads, miles and drive times come from Google for the trip you have open. Other trips may still use estimates until you open them. Hours leave out traffic.';render(true);
+    gm.addListener('click',e=>{if(picking)drop1({lat:e.latLng.lat(),lon:e.latLng.lng()})});ROADS.on=true;gset(GF,'1');ROADS.down='';roadsFoot();render(true);
   }catch(e){gstop(false);toast('Google Maps did not load. Check the key and your connection.')}
 }
 function gstop(del){gm=null;ov=null;ROADS.on=false;over=[];$('foot').textContent=FOOT;$('gmap').innerHTML='';gset(GF,'');if(del)gset(GK,'');if($('gdlg').open)$('gdlg').close();render(true);if(del)toast('Key removed. Reload the page before using a different one.')}
 // Fetches any road legs this option still needs, up to 11 legs per request.
+// Trouble with the key, the limit or the connection stops everything, unlike a single drive with no road
+const roadsDown=e=>{const t=`${e?.code||''} ${e?.message||e}`;return /PERMISSION|DENIED|API.?KEY|not authorized|not been used|disabled/i.test(t)?"Google turned the request down. Check that the Routes API is on and allowed for your key.":/EXHAUSTED|QUOTA|OVER_|429/i.test(t)?"Your Google key has reached its limit for now.":/INVALID|NOT_FOUND|ZERO_RESULTS/i.test(t)?'':"Google didn't answer. Reload the page to try again."};
+const GFOOT='Roads, miles and drive times come from Google for the trip you have open. Other trips may still use estimates until you open them. Hours leave out traffic.';
+const roadsFoot=()=>{if(ROADS.on)$('foot').textContent=ROADS.down?ROADS.down+' Until then, miles and hours here are estimates.':GFOOT};
+const noRoad=(a,b)=>ROADS.on&&ROADS.leg[rk(a,b)]?.none?" (estimate, Google has no road here)":'';
 function roads(){clearTimeout(rt);rt=setTimeout(async()=>{
   if(rb||!ROADS.on||dg)return;const runs=[],seen=new Set();
   for(const t of plan().trips){if(!t.stops.length)continue;let run=null;for(const x of segs(t)){if(x.air){run=null;continue}const k=rk(x.a,x.b);if(ROADS.leg[k]||seen.has(k)){run=null;continue}seen.add(k);if(!run||run.length>11||run.at(-1)!==x.a)runs.push(run=[x.a]);run.push(x.b)}}
-  if(!runs.length)return;rb=true;sync('Getting roads from Google');let bad=0;
-  const ll=p=>({lat:p.lat,lng:p.lon});
-  for(const r of runs){try{const {routes}=await lib.Route.computeRoutes({origin:ll(r[0]),destination:ll(r.at(-1)),intermediates:r.slice(1,-1).map(p=>({location:ll(p)})),travelMode:'DRIVING',...mods(),fields:['legs']});const L=routes?.[0]?.legs;if(!L||L.length!==r.length-1)throw 0;
-      L.forEach((g,i)=>ROADS.leg[rk(r[i],r[i+1])]={mi:Math.round(g.distanceMeters/1609.344),hr:Math.round(g.durationMillis/9e5)/4,path:g.path})}catch{bad++;r.slice(1).forEach((p,i)=>ROADS.leg[rk(r[i],p)]={mi:-1})}}
-  rb=false;sync(live?'All changes saved':CLOUD&&!user?'Sign in to share':'Saved in this browser');if(bad)toast('Google could not route some drives, so those keep the estimate.');if(!dg)render();
+  if(!runs.length)return;rb=true;sync('Getting roads from Google');let down='';
+  const ll=p=>({lat:p.lat,lng:p.lon}),ask=async r=>{const {routes}=await lib.Route.computeRoutes({origin:ll(r[0]),destination:ll(r.at(-1)),intermediates:r.slice(1,-1).map(p=>({location:ll(p)})),travelMode:'DRIVING',...mods(),fields:['legs']}),L=routes?.[0]?.legs;if(!L||L.length!==r.length-1)return false;
+    L.forEach((g,i)=>ROADS.leg[rk(r[i],r[i+1])]={mi:Math.round(g.distanceMeters/1609.344),hr:Math.round(g.durationMillis/9e5)/4,path:g.path});return true};
+  // One place with no road to it, like an island, fails the whole request. Asking again one drive at a time keeps the rest.
+  for(const r of runs){const one=r.slice(1).map((p,i)=>[r[i],p]);let ok=false;if(!down)try{ok=await ask(r)}catch(e){down=roadsDown(e)}if(ok)continue;
+    for(const x of one){let got=false;if(!down&&one.length>1)try{got=await ask(x)}catch(e){down=roadsDown(e)}if(!got)ROADS.leg[rk(...x)]={mi:-1,none:!down}}}
+  ROADS.down=down;rb=false;sync(live?'All changes saved':CLOUD&&!user?'Sign in to share':'Saved in this browser');roadsFoot();if(!dg)render();
 },350)}
 const FOOT=$('foot').textContent,mods=()=>SET.toll||SET.hwy?{routeModifiers:{avoidTolls:!!SET.toll,avoidHighways:!!SET.hwy}}:{};
 // Google's map, styled to match the built-in one. The dots, names and list are the planner's own.

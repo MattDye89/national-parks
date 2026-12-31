@@ -29,7 +29,7 @@ const formNear=()=>form&&([...form.places].reverse().find(p=>p.lat!==null)||(for
 let tv='';try{tv=localStorage.getItem('parks27trip')||''}catch{}
 const tripOf=id=>{if(P[id]&&!P[id].gone){const p=P[id],[a,b]=planSpan(p);return {id,name:p.name,a,b,parks:[...new Set(p.trips.flatMap(t=>t.stops.map(s=>s.id)))].filter(k=>PARKS[k]),note:p.note||'',url:p.url||'',mi:p.mi||0,plan:p}}const t=HUB.past[id];return t&&{id,name:t.name,a:toD(t.start),b:toD(t.end),parks:t.parks,note:t.note,url:t.url}};
 // The whole drive: real roads where they're known, dashes until then, and dots for flights
-const roadLine=(DD,u)=>{const P=l=>'M'+l.map(p=>mproj(p).map(v=>v.toFixed(2)).join()).join('L'),L=Object.values(DD),r=L.flatMap(d=>d.runs),put=(d,x)=>d&&`<path d="${d}" fill="none" stroke-linejoin="round" stroke-linecap="round" ${x}/>`,ok=r.filter(x=>RT[rkey(x)]).map(x=>P(runLine(x))).join(''),no=r.filter(x=>!RT[rkey(x)]).map(P).join('');
+const roadLine=(DD,u)=>{const P=l=>'M'+l.map(p=>mproj(p).map(v=>v.toFixed(2)).join()).join('L'),L=Object.values(DD),r=L.flatMap(d=>d.runs),put=(d,x)=>d&&`<path d="${d}" fill="none" stroke-linejoin="round" stroke-linecap="round" ${x}/>`,ok=r.filter(roadOf).map(x=>P(runLine(x))).join(''),no=r.filter(x=>!roadOf(x)).map(P).join('');
   return put(ok,`stroke="var(--card)" stroke-width="${5*u}"`)+put(ok,`stroke="var(--clay)" stroke-width="${2.6*u}"`)+put(no,`stroke="var(--clay)" stroke-width="${2.2*u}" stroke-dasharray="${6*u} ${5*u}"`)+put(L.flatMap(d=>d.air||[]).map(P).join(''),`stroke="var(--green)" stroke-width="${2*u}" stroke-dasharray="${1*u} ${5*u}"`)};
 const wayAll=DD=>{const L=Object.values(DD);return L.some(d=>d.air?.length)?'':dirs({S:[],way:L.flatMap(d=>d.runs.flat())})};
 function tripView(){
@@ -47,7 +47,7 @@ function tripView(){
   if(route.length){const el=$('tmap');mapInit('tmap');
     if(tripView.fit!==tv||!MV.tmap){tripView.fit=tv;const x=route.map(p=>p[0]),y=route.map(p=>p[1]),w=Math.max(60,(Math.max(...x)-Math.min(...x))*1.35,(Math.max(...y)-Math.min(...y))*1.25*975/VH);MV.tmap=mclamp([(Math.max(...x)+Math.min(...x))/2-w/2,(Math.max(...y)+Math.min(...y))/2-w*VH/975/2,w,0])}
     const first={};L.forEach(e=>e.places.forEach(p=>first[p.n]??=e.id));
-    el._line=u=>roadLine(DD,u);
+    el._line=u=>roadLine(DD,u);el._g={id:tv,runs:()=>Object.values(DD).flatMap(d=>d.runs).map(runLine),air:Object.values(DD).flatMap(d=>d.air||[])};
     usMap(el,[...parks.map(k=>({...PARKS[k],k,r:9,v:true,f:'var(--green)',s:'var(--gold)',lab:0,al:PARKS[k].n+', national park'})),...pl0.filter(p=>p.lat!==null).map(p=>({lat:p.lat,lon:p.lon,n:p.n,k:first[p.n],tag:'data-day',r:5,sm:true,f:KIND[p.c][2],s:'var(--card)',lab:/state|hist/.test(p.c)?1:p.c==='poi'||p.c==='beach'?2:3,al:p.n+', '+KIND[p.c][1].toLowerCase()})),...beds.map(p=>({lat:p.lat,lon:p.lon,n:p.n,k:p.e,tag:'data-day',r:5,sm:true,f:'#2b3a55',s:'var(--card)',lab:2,al:'Slept in '+p.n}))],'data-info')}
   dayMaps(DD);hydrate();
 }

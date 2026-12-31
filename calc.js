@@ -39,32 +39,36 @@ const pt=x=>typeof x==='string'?(SET.fly===0?PTS.home:PTS[x]||PTS.home):x;   // 
 
 /* ---------- one leg, day by day ---------- */
 const startPt=t=>pt(t.from),endPt=t=>pt(t.to),ends=t=>[startPt(t),...t.stops,endPt(t)];
+// Places you pass through on the way to a stop, or on the way home from the last one, in order
+const vias=(s,home)=>!s?.x?[]:Object.entries(s.x).filter(([,x])=>x.c!=='camp'&&x.c!=='hotel'&&(home?x.rt===2:x.rt!==2&&(x.rt===1||x.w<0))).map(([i,x])=>({i,...x})).sort((a,b)=>(a.w??0)-(b.w??0)||(a.o??0)-(b.o??0));
+const via1=(s,home)=>vias(s,home).filter(v=>v.lat!=null&&v.lon!=null),chain=P=>P.slice(1).map((p,i)=>leg(P[i],p));
 const flight=(a,b)=>q4(crow(a,b)/480+.5+SET.airh);   // door to door, before the drive at each end
 // Islands, Alaska and parks with no road have to be flown to
 const mustFly=(a,b)=>farAt(a)!==farAt(b)||(FLYIN[a.id]||FLYIN[b.id])&&a.id!==b.id||farAt(a)==='hi'&&airport(a)!==airport(b);
 // One move between two places, by road or by air
-function hop(a,b,fly){
+function hop(a,b,fly,V=[],home=false){
   const must=!!mustFly(a,b),A=must||fly?airport(a):null,B=must||fly?airport(b):null;
-  if(!must&&(!fly||A===B)){const l=leg(a,b);return {...l,air:0}}
-  const g=(p,q)=>FLYIN[p.id]||p.id==='home'||p.id==='air'?{mi:0,hr:0}:leg(p,q),x=g(a,A),y=g(b,B);return {mi:x.mi+y.mi,hr:x.hr+y.hr,h0:x.hr,h1:y.hr,est:true,air:flight(A,B),A,B,must};
+  if(!must&&(!fly||A===B)){if(!V.length)return {...leg(a,b),air:0};const P=chain([a,...V,b]);return {...addUp(P),air:0,parts:P}}
+  const g=(p,q)=>FLYIN[p.id]||p.id==='home'||p.id==='air'?{mi:0,hr:0}:leg(p,q),xp=home&&V.length?chain([a,...V,A]):null,yp=!home&&V.length?chain([B,...V,b]):null,x=xp?addUp(xp):g(a,A),y=yp?addUp(yp):g(b,B);return {mi:x.mi+y.mi,hr:x.hr+y.hr,h0:x.hr,h1:y.hr,est:true,air:flight(A,B),A,B,must,...(xp||yp?{parts:xp||yp}:{})};
 }
+const addUp=P=>({mi:P.reduce((n,p)=>n+p.mi,0),hr:q4(P.reduce((n,p)=>n+p.hr,0)),est:P.some(p=>p.est)}),runLen=P=>P.reduce((n,p,i)=>i?n+crow(P[i-1],p):0,0);
 // The road and air parts of a trip, in order, for the maps
-const segs=t=>{const o=[],P=ends(t);for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],h=hop(a,b,i<P.length-1?b.fly:t.fb);if(!h.air)o.push({a,b});else{if(!FLYIN[a.id])o.push({a,b:h.A});o.push({a:h.A,b:h.B,air:true});if(!FLYIN[b.id])o.push({a:h.B,b})}}return o.filter(x=>x.air||crow(x.a,x.b)>.5)};
+const segs=t=>{const o=[],P=ends(t);for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],last=i===P.length-1,h=hop(a,b,last?t.fb:b.fly),V=t.h?[]:via1(last?a:b,last),run=L=>L.slice(1).forEach((q,n)=>o.push({a:L[n],b:q}));if(!h.air)run([a,...V,b]);else{if(!FLYIN[a.id]||last&&V.length)run([a,...(last?V:[]),h.A]);o.push({a:h.A,b:h.B,air:true});if(!FLYIN[b.id]||!last&&V.length)run([h.B,...(last?[]:V),b])}}return o.filter(x=>x.air||crow(x.a,x.b)>.5)};
 function calc(t){
   const start=toD(t.start),rows=[],legs=[],full=1+SET.brk/120,day=SET.arr-SET.go,S0=startPt(t);
   let cur=start,streak=0;
   t.stops.forEach((s,i)=>{
-    const p=i?t.stops[i-1]:S0,e=hop(p,s,s.fly),own=!e.air,hr=own?s.hr??e.hr:e.hr,mi=own?s.mi??e.mi:e.mi;
-    const least=t.h?0:own?need(hr):e.air+hr*full>day+2?1:0,n=t.h?s.t:own?Math.max(s.t,least):least,l={a:p.n,b:s.n,mi,hr,est:e.est&&s.mi==null,days:n+1,row:i,air:e.air,A:e.A,B:e.B,h0:e.h0||0,must:e.must,ap:e.B?.n||'',p0:e.air?(FLYIN[s.id]?s:e.B):p};
+    const p=i?t.stops[i-1]:S0,V=t.h?[]:via1(s,false),e=hop(p,s,s.fly,V),own=!e.air,hr=own?s.hr??e.hr:e.hr,mi=own?s.mi??e.mi:e.mi;
+    const least=t.h?0:own?need(hr):e.air+hr*full>day+2?1:0,n=t.h?s.t:own?Math.max(s.t,least):least,l={a:p.n,b:s.n,mi,hr,est:e.est&&s.mi==null,days:n+1,row:i,air:e.air,A:e.A,B:e.B,h0:e.h0||0,must:e.must,ap:e.B?.n||'',p0:e.air?(FLYIN[s.id]?s:e.B):p,...(e.parts?{parts:e.parts,len:runLen([e.air?e.B:p,...V,s])}:{})};
     legs.push(l);
     const dd=driveDays(hr),a=cur+n,b=a+s.d-1;
     if(t.h||hr<3||e.air)streak=0;else streak=n+1>dd?dd:streak+dd;
     rows.push({s,i,l,t:n,least,drive:cur,a,b,fly:!own,streak,eta:e.air&&!n?SET.go+e.air+hr*full:SET.go+hr/(n+1)*full});
     if(s.d>1)streak=0;cur=b+1;
   });
-  const has=t.stops.length>0,z=t.stops.at(-1),e=has?hop(z,endPt(t),t.fb):{mi:0,hr:0,air:0},fly=!!e.air;
+  const has=t.stops.length>0,z=t.stops.at(-1),HV=has&&!t.h?via1(z,true):[],e=has?hop(z,endPt(t),t.fb,HV,true):{mi:0,hr:0,air:0},fly=!!e.air;
   const retLeast=!has?0:fly?(e.air+e.hr*full>day+2?2:1):Math.max(0,Math.ceil((e.hr-4.25)/cap())),ret=t.h?has?t.ret:0:fly?retLeast:Math.max(has?t.ret:0,retLeast);
-  const back={a:has?z.n:'',b:endPt(t).n,mi:e.mi,hr:e.hr,est:e.est,days:Math.max(1,ret),row:-1,air:e.air,A:e.A,B:e.B,must:e.must,ap:e.A?.n||'',end:fly?(FLYIN[z.id]?z:e.A):endPt(t)};
+  const back={a:has?z.n:'',b:endPt(t).n,mi:e.mi,hr:e.hr,est:e.est,days:Math.max(1,ret),row:-1,air:e.air,A:e.A,B:e.B,must:e.must,ap:e.A?.n||'',end:fly?(FLYIN[z.id]?z:e.A):endPt(t),...(e.parts?{parts:e.parts,len:runLen([z,...HV,e.air?e.A:endPt(t)])}:{})};
   if(has)legs.push(back);
   const end=Math.max(start,cur-1+ret);let wk=0;for(let d=start;d<=end;d++)if(wd(d)%6)wk++;
   const road=legs.reduce((n,l)=>n+l.mi,0),hr=legs.reduce((n,l)=>n+l.hr,0),stay=t.stops.reduce((n,s)=>n+s.d,0),days=end-start+1;

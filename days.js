@@ -6,9 +6,11 @@ try{for(const k of ['parks27claude','parks27ideas'])localStorage.removeItem(k)}c
 const rkey=P=>P.map(p=>p.lon.toFixed(4)+','+p.lat.toFixed(4)).join(';'),estMi=P=>P.reduce((n,p,i)=>i?n+crow(P[i-1],p)*1.25:0,0);
 const tripLog=id=>story().filter(e=>ofTrip(e,id)).sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at);
 // Each day starts where the last one ended. A jump of more than 400 miles is taken as a flight, not a drive.
-function tripDays(L){let last=null;const o={};for(const e of L){let n=0;const S=e.places.filter(p=>p.lat!==null).map(p=>({...p,no:++n})),b=e.bed;if(b&&b.lat!=null&&!(S.length&&crow(S.at(-1),b)<.05))S.push({...b,no:'Z'});const far=(a,b)=>crow(a,b)>400,start=S.length&&last&&!far(last,S[0])?last:null,runs=[];
-    let r=start?[start]:[];for(const p of S){if(r.length&&far(r.at(-1),p)){runs.push(r);r=[]}if(!r.length||crow(r.at(-1),p)>.05)r.push(p)}runs.push(r);
-    o[e.id]={S,start:start&&S.length&&crow(start,S[0])>.3?start:null,runs:runs.filter(r=>r.length>1).flatMap(cut),pk:S.length?[]:e.parks.map(k=>PARKS[k])};if(S.length)last=S.at(-1)}return o}
+const PNEAR=60;   // miles. A park tagged on a day with nothing located near it is a stop of its own, or the drive there would be missing
+function tripDays(L){let last=null;const o={};for(const e of L){let n=0;const S=e.places.filter(p=>p.lat!==null).map(p=>({...p,no:++n})),b=e.bed;if(b&&b.lat!=null&&!(S.length&&crow(S.at(-1),b)<.05))S.push({...b,no:'Z'});for(const k of e.parks){const p=PARKS[k];if([...S,...(last?[last]:[])].some(q=>crow(q,p)<PNEAR))continue;const T=last&&crow(last,p)<=400?[last,...S]:S,off=T.length-S.length,z=S.at(-1)?.no==='Z'?S.length-1:S.length;let bi=z,bc=1/0;for(let i=0;i<=z;i++){const a=T[i+off-1],b=S[i],c=(a?crow(a,p):0)+(b?crow(p,b):0)-(a&&b?crow(a,b):0);if(c<=bc){bc=c;bi=i}}S.splice(bi,0,{n:p.n,c:'poi',lat:p.lat,lon:p.lon,pk:true,no:'★'})}
+    const far=(a,b)=>crow(a,b)>400,air=[],start=S.length&&last&&!far(last,S[0])?last:null,runs=[];
+    if(S.length&&last&&!start)air.push([last,S[0]]);let r=start?[start]:[];for(const p of S){if(r.length&&far(r.at(-1),p)){air.push([r.at(-1),p]);runs.push(r);r=[]}if(!r.length||crow(r.at(-1),p)>.05)r.push(p)}runs.push(r);
+    o[e.id]={S,air,start:start&&S.length&&crow(start,S[0])>.3?start:null,runs:runs.filter(r=>r.length>1).flatMap(cut),pk:S.length?[]:e.parks.map(k=>PARKS[k])};if(S.length)last=S.at(-1)}return o}
 const cut=r=>{const o=[];for(let i=0;i<r.length-1;i+=20)o.push(r.slice(i,i+21));return o};
 const runMi=r=>RT[rkey(r)]?.m??estMi(r),dayMi=d=>d.runs.reduce((n,r)=>n+runMi(r),0);
 function tripMiles(id){const t=HUB.past[id]||P[id];if(t?.mi)return t.mi;const p=P[id];if(p&&!p.gone&&!tripLog(id).some(e=>e.places.length))return stats(p).mi;return Math.round(Object.values(tripDays(tripLog(id))).reduce((n,d)=>n+dayMi(d),0))}
@@ -16,17 +18,17 @@ const milesTxt=id=>{const m=tripMiles(id),h=miles(treks().filter(h=>ofTrip(h,id)
 const plain0=n=>n<10?Math.round(n*10)/10:Math.round(n),dayMiTxt=d=>{const m=dayMi(d);return m>=.5?`, about ${N(plain0(m))} miles`:''};
 
 /* ---------- asking for roads ---------- */
-const rq=[],rbad=new Set();let rbusy=false;
+const rq=[],rbad=new Set(),rtry={};let rbusy=false;
 function wantRoads(runs){if(HOSTED)return;for(const r of runs){const k=rkey(r);if(!RT[k]&&!rbad.has(k)&&!rq.includes(k))rq.push(k)}nextRoad()}
 async function nextRoad(){
   if(rbusy||!rq.length||!navigator.onLine)return;rbusy=true;const k=rq.shift();
   try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000),r=await fetch(ROUTER+k+'?overview=simplified&geometries=polyline',{signal:c.signal});clearTimeout(t);const j=await r.json(),x=j.routes?.[0];
     if(j.code==='Ok'&&x?.distance>=0){RT[k]={m:+(x.distance/1609.344).toFixed(1),g:str(x.geometry,20000)};const K=Object.keys(RT);if(K.length>400)for(const o of K.slice(0,100))delete RT[o];try{localStorage.setItem(RC,JSON.stringify(RT))}catch{}roadsIn()}else rbad.add(k)}
-  catch{rbad.add(k)}
+  catch{rbad.add(k);const n=rtry[k]=(rtry[k]||0)+1;if(n<4)setTimeout(()=>{if(rbad.delete(k)&&!rq.includes(k)){rq.push(k);nextRoad()}},n*20000)}   // a slow or busy answer is tried again
   setTimeout(()=>{rbusy=false;nextRoad()},1100);
 }
 addEventListener('online',()=>{rbad.clear();document.querySelectorAll('.dm').forEach(x=>x._off=x._plain=false);if(['trip','days'].includes(view))render()});
-function roadsIn(){for(const x of document.querySelectorAll('[data-tmi]'))x.textContent=milesTxt(x.dataset.tmi);if(!['trip','days','guide','build'].includes(view)&&!form)return;for(const el of document.querySelectorAll('.dm')){const d=dayMap.D[el.dataset.dm];if(!d)continue;const h=$('dmi-'+el.dataset.dm);if(h)h.textContent=dayMiTxt(d);if(el._w)drawDay(el)}}
+function roadsIn(){for(const x of document.querySelectorAll('[data-tmi]'))x.textContent=milesTxt(x.dataset.tmi);const tm=view==='trip'&&$('tmap');if(tm?._m)usMap(tm,...tm._m);if(!['trip','days','guide','build'].includes(view)&&!form)return;for(const el of document.querySelectorAll('.dm')){const d=dayMap.D[el.dataset.dm];if(!d)continue;const h=$('dmi-'+el.dataset.dm);if(h)h.textContent=dayMiTxt(d);if(el._w)drawDay(el)}}
 function unline(s){const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,h=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<h;h+=5}while(c>=32&&i<s.length);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push({lat:a/1e5,lon:b/1e5})}return o}
 const runLine=r=>{const x=RT[rkey(r)];return x?.g?unline(x.g):r};
 

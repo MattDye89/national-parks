@@ -61,13 +61,14 @@ function drawMap(){
 function layer(proj,u,box,el,lines){
   const T=plan().trips,at={},sm=box[2]/u<600,gap=(sm?13:19)*u;for(const k of ids)at[k]=proj(PARKS[k]);
   for(let n=0;n<40;n++)for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const a=at[ids[i]],b=at[ids[j]],dx=b[0]-a[0]||.01,dy=b[1]-a[1],d=Math.hypot(dx,dy);if(d<gap){const m=(gap-d)/2/d;a[0]-=dx*m;a[1]-=dy*m;b[0]+=dx*m;b[1]+=dy*m}}
-  const xy=p=>at[p.id]||proj(p),B=[],lab=[],hm=proj(PTS.home),g=7*u;let h='',lo='',hi='';const on={};
+  const xy=p=>p.id&&at[p.id]||proj(p),B=[],lab=[],hm=proj(PTS.home),g=7*u;let h='',lo='',hi='';const on={};
   const L=a=>'M'+a.map(p=>p.map(v=>v.toFixed(1)).join()).join('L');
   T.forEach((t,i)=>{if(!t.stops.length)return;const me=true,sg=ord?[startPt(t),...ord.map(k=>t.stops.find(s=>s.k===k))].slice(1).map((b,j,q)=>({a:j?q[j-1]:startPt(t),b})):segs(t);
     for(const x of sg){const a=xy(x.a),b=xy(x.b);if(!x.air){if(lines)h+=`<path d="${L([a,b])}" fill="none" stroke="${col(i)}" stroke-width="${3*u}" stroke-linecap="round"/>`;continue}const d=Math.hypot(a[0]-b[0],a[1]-b[1]);h+=`<path d="M${a.join()}Q${(a[0]+b[0])/2} ${(a[1]+b[1])/2-d*.18} ${b.join()}" fill="none" stroke="var(--green)" stroke-width="${2.2*u}" stroke-dasharray="${2*u} ${6*u}" stroke-linecap="round"/>`;for(const [p,q] of [[x.a,a],[x.b,b]])if(p.code!=='IND'){h+=`<rect x="${q[0]-4*u}" y="${q[1]-4*u}" width="${8*u}" height="${8*u}" transform="rotate(45 ${q.join(' ')})" fill="var(--green)" stroke="var(--card)" stroke-width="${1.5*u}"/>`;lab.push([q,p.n.replace(' airport',''),2])}}
     t.stops.forEach((s,j)=>{const a=xy(s),pk=PARKS[s.id],o=ord&&me?ord.indexOf(s.k):j,off=o<0,r=(sel===s.k?13:!me?sm?5.5:7:sm&&t.stops.length>14?7.5:sm?9.5:11)*u,num=me&&!off&&r>7.6*u;if(pk){if(on[s.id]&&!me)return;on[s.id]=true}
       B.push([a[0]-r,a[1]-r,a[0]+r,a[1]+r]);lab.push([a,s.n,sel===s.k?0:me?1:3]);
       const d=`<g class="dot" data-go="${s.k}"${pk?` data-p="${s.id}"`:''} tabindex="0" role="button" aria-label="${E(s.n)}, stop ${j+1}"><circle cx="${a[0]}" cy="${a[1]}" r="${Math.max(r,(sm?7:11)*u)}" fill="transparent"/><circle cx="${a[0]}" cy="${a[1]}" r="${r}" fill="${off?'var(--card)':col(i)}" stroke="${off?col(i):'var(--card)'}" stroke-width="${(sel===s.k?3:1.5)*u}"/>${num?`<text class="no" x="${a[0]}" y="${a[1]+4.3*u}" style="font-size:${12*u}px;fill:${nc(i)}">${o+1}</text>`:''}</g>`;me?hi+=d:lo+=d})});
+  if(!ord)T.forEach(t=>{for(const {v} of t.stops.length?seqOf(t):[])if(v&&hasPin(v)){const q=proj(v),r=5*u;B.push([q[0]-r,q[1]-r,q[0]+r,q[1]+r]);lab.push([q,v.n,2]);hi=`<circle cx="${q[0]}" cy="${q[1]}" r="${r}" fill="${KIND[v.c][2]}" stroke="var(--card)" stroke-width="${1.8*u}" pointer-events="none"/>`+hi}});
   if(!ord)for(const k of ids)if(!on[k]){const a=at[k],r=(sm?5.5:7.5)*u,sn=isSeen(k);B.push([a[0]-r,a[1]-r,a[0]+r,a[1]+r]);lab.push([a,PARKS[k].n,sn?4:2]);
     lo=`<g class="dot" data-miss="${k}" data-p="${k}" tabindex="0" role="button" aria-label="Add ${E(PARKS[k].n)}${sn?', visited before':''}"><circle cx="${a[0]}" cy="${a[1]}" r="${Math.max(r,(sm?7:11)*u)}" fill="transparent"/><circle cx="${a[0]}" cy="${a[1]}" r="${r}" fill="var(--card)" stroke="${sn?'var(--gold)':'var(--ink)'}" stroke-width="${2.5*u}"/></g>`+lo}
   B.push([hm[0]-g,hm[1]-g,hm[0]+g,hm[1]+g]);lab.push([hm,'Indianapolis',0]);
@@ -106,13 +107,12 @@ const dateIn=(id,v,lab)=>`<span class="dt"><span>${dow(toD(v))}, ${md(toD(v))}${
 const TRIPV=['trips','trip','build'],PLNV=['plans','plan','days','guide','bookings'],STEPV=['plan','days','guide','bookings'],OLDV={ideas:'plans',compare:'plans',calendar:'home',log:'trips'};
 function header(){
   const p=plan(),H=isH(p),L=H?plans().filter(isH).sort((a,b)=>lead(b)-lead(a)):plans().filter(x=>!isH(x)&&(ours(x)||x.status||x.id===cur)),on=STEPV.includes(view);$('bar2').hidden=!on;document.querySelector('header').classList.toggle('stepping',on);$('allt').hash=H?'#trips':'#plans';$('allt').lastChild.textContent=H?'Trip Log':'All trips';$('steps').hidden=$('tacts').hidden=!on;
-  if(on)$('steps').innerHTML=`<label>Trip<select id="pcur">${L.map(x=>`<option value="${x.id}"${x.id===cur?' selected':''}>${E(x.name)}${x.status==='next'?' (committed)':isH(x)?' (past)':''}</option>`).join('')}</select></label><ol>${(H?[['bookings','Budget, packing and notes','Budget and notes']]:[['plan','Choose parks','Parks'],['days','Plan each day','Days'],['guide','Trip guide','Guide'],['bookings','Bookings','Bookings']]).map(([v,t,s],i)=>`<li><a href="#${v}"${view===v?' aria-current="step"':''}><i>${i+1}</i><span class="lw">${t}</span><span class="sw">${s}</span></a></li>`).join('')}<li>${H?`<button type="button" id="cstep" class="fin"><i>2</i><span class="lw">See the trip</span><span class="sw">See it</span></button>`:`<button type="button" id="cstep" class="${p.status?'on':''}" aria-pressed="${!!p.status}"><i>${p.status?'✓':5}</i>${p.status?'Committed':'Commit'}</button>`}</li></ol>`;
+  if(on)$('steps').innerHTML=`<label>Trip<select id="pcur">${L.map(x=>`<option value="${x.id}"${x.id===cur?' selected':''}>${E(x.name)}${x.status==='next'?' (committed)':isH(x)?' (past)':''}</option>`).join('')}</select></label><ol>${(H?[['bookings','Budget, packing and notes','Budget and notes']]:[['plan','Choose stops','Stops'],['days','Plan each day','Days'],['guide','Trip guide','Guide'],['bookings','Bookings','Bookings']]).map(([v,t,s],i)=>`<li><a href="#${v}"${view===v?' aria-current="step"':''}><i>${i+1}</i><span class="lw">${t}</span><span class="sw">${s}</span></a></li>`).join('')}<li>${H?`<button type="button" id="cstep" class="fin"><i>2</i><span class="lw">See the trip</span><span class="sw">See it</span></button>`:`<button type="button" id="cstep" class="${p.status?'on':''}" aria-pressed="${!!p.status}"><i>${p.status?'✓':5}</i>${p.status?'Committed':'Commit'}</button>`}</li></ol>`;
   for(const a of $('nav').children)(a.hash==='#'+view||a.hash==='#trips'&&(TRIPV.includes(view)||on&&H)||a.hash==='#plans'&&PLNV.includes(view)&&!(on&&H))?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   tabUI();$('share').hidden=HOSTED;$('ics').hidden=HOSTED&&!dl;
 }
 /* ---------- step 1: choose parks ---------- */
 // Every trip is about the parks, so one without any gets a suggestion
-const goalNote=t=>{if(!t.stops.length||t.stops.some(s=>PARKS[s.id]))return '';const k=openParks().map(k=>[Math.min(...t.stops.map(s=>crow(s,PARKS[k]))),k]).sort((a,b)=>a[0]-b[0])[0];return `<p class="goal">No national park on this trip yet.${k?` The closest one you haven't seen is ${E(PARKS[k[1]].n)}, about ${N(Math.round(k[0]))} miles away. <button class="b sm" data-ptog="${k[1]}">Add it</button>`:''}</p>`};
 const money=v=>v===0?'costs about the same':`costs about $${N(Math.abs(v))} ${v>0?'more':'less'}`,saves=v=>[v.days>0?`saves ${pl(v.days,'day')}`:'',v.hr>0?`means ${N(v.hr)} fewer hours driving`:'',money(v.cost)].filter(Boolean).join(', '),apN=a=>E(a.n.replace(' airport',''));
 function airCards(t){
   const A=advice(t),c=calc(t),L=A.map(x=>{const n=i=>E(t.stops[i].n),to=l=>`${apN(l.A)} to ${apN(l.B)}`;
@@ -124,15 +124,13 @@ function airCards(t){
 function setAir(k){commit(p=>{const t=p.trips[0],a0=calc(t).rows[0].a;if(k==='ends'){t.stops[0].fly=true;t.fb=true}else if(k==='back')t.fb=true;else if(k==='dback')delete t.fb;else if(k[0]==='d')delete t.stops[+k.slice(1)].fly;else t.stops[+k].fly=true;t.start=iso(toD(t.start)+a0-calc(t).rows[0].a)});toast('Updated. Your first park keeps its date.',true)}
 function planView(){
   const p=plan(),t=p.trips[0],c=calc(t),st=stats(p),n=t.stops.length,np=new Set(t.stops.map(s=>s.id).filter(k=>PARKS[k])).size;
-  $('figs').innerHTML=[[np,np===1?'park':'parks'],[n?c.days:0,'days'],[N(n?c.mi:0),'miles'],[N(n?c.hr:0),'hours driving'],...(c.flights&&n?[[c.flights,c.flights===1?'flight':'flights']]:[]),...(isH(p)?[]:[[n?'$'+N(Math.round(st.cost/50)*50):'$0','rough cost']])].map(a=>`<div><b>${a[0]}</b><span>${a[1]}</span></div>`).join('');
+  $('figs').innerHTML=[np||!n?[np,np===1?'park':'parks']:[n,n===1?'stop':'stops'],...(np&&seqOf(t).length>np?[[seqOf(t).length-np,seqOf(t).length-np===1?'other stop':'other stops']]:[]),[n?c.days:0,'days'],[N(n?c.mi:0),'miles'],[N(n?c.hr:0),'hours driving'],...(c.flights&&n?[[c.flights,c.flights===1?'flight':'flights']]:[]),...(isH(p)?[]:[[n?'$'+N(Math.round(st.cost/50)*50):'$0','rough cost']])].map(a=>`<div><b>${a[0]}</b><span>${a[1]}</span></div>`).join('');
   $('mtools').hidden=!!ord||picking||!n;$('ordb').hidden=$('short').hidden=n<3;$('zleg').hidden=!n;$('bar').hidden=!ord&&!picking;$('bargo').hidden=!ord;$('map').classList.toggle('pick',picking);
   if(ord){$('bart').textContent=ord.length<n?`Click stops in the order you want. ${ord.length} of ${n} picked. Any you skip go last.`:'All stops picked.';$('bargo').disabled=!ord.length}else if(picking)$('bart').textContent='Click the map where the stop should go.';
   const slack=t.stops.some((s,i)=>c.rows[i].t>c.rows[i].least)||c.ret>c.retLeast,hopRow=(l,k,a,b,d,x='')=>l.air?`<b>Fly ${l.A.code} to ${l.B.code}</b>, about ${dtxt(l.air)} door to door${l.mi>4?`, plus ${N(l.mi)} miles by car`:''}. <a href="${fares(l,d)}" target="_blank" rel="noopener">Check fares</a>${l.must?'':` <button class="lk" data-air="${k==='back'?'dback':'d'+k}">Drive instead</button>`}`:`${N(l.mi)} miles, ${l.hr} hrs${x} <a href="${maps(a,b)}" target="_blank" rel="noopener">Directions</a>${l.hr>=5?` <button class="lk" data-air="${k}">Fly instead</button>`:''}`;
   $('list').innerHTML=`<div id="thead"><input id="pn" class="ie big" maxlength="40" value="${E(p.name)}" aria-label="Trip name" title="Click to rename"><p class="lv">Leaves ${dateIn('pd',t.start,'Departure date')}${n?`, back ${dow(c.end)}, ${md(c.end)}`:''}</p>${slack?'<p><button class="b sm" id="tight" title="Removes extra days on the road that your settings do not require">Use fewest driving days</button></p>':''}</div>${n?airCards(t):''}
-  ${n?`<ol class="dl" data-list="0">${c.rows.map(r=>{const s=r.s,ck=checks(r).filter(x=>x.l&&x.m.length&&!/season|closed or severe/.test(x.m)),hot=r.streak>SET.run,q=season(r),a=t.stops[r.i-1]||startPt(t),rc=REC[s.id];
-    return `<li class="dr${hot?' hot':''}${r.l.air?' air':''}">${hopRow(r.l,String(r.i),a,s,r.a-r.t,r.t&&!r.l.air?`, ${pl(r.t,'day')} on the road first`:'')}${hot?` ${r.streak} long driving days in a row.`:''}</li><li class="st${sel===s.k?' on':''}" data-k="${s.k}"><button class="grip" id="g-${s.k}" aria-label="Move ${E(s.n)}. Use the arrow keys."></button><span class="th">${ART(PARKS[s.id]?s.id:s.c||s.id)}<b style="background:${col(0)};color:${nc(0)}">${r.i+1}</b></span><button class="nm" data-sel="${s.k}"><b>${E(s.n)}</b><span>${dow(r.a)}, ${span(r.a,r.b)}</span></button><span class="step"><button class="b" id="m-${s.k}" data-d="-1" data-k2="${s.k}" aria-label="One day less at ${E(s.n)}"${s.d<2?' disabled':''}>−</button><output aria-label="days">${s.d}d</output><button class="b" id="p-${s.k}" data-d="1" data-k2="${s.k}" aria-label="One day more at ${E(s.n)}">+</button></span><span class="tags">${rc?`<span class="tg n">Guides suggest ${recSay(s.id)}</span>${s.d<rc.lo||s.d>rc.hi?`<button class="lk" data-rec="${s.k}">Use ${rc.d}</button>`:''}`:''}${seasonTag(q)}${ck.some(x=>x.l===2)?'<span class="tg x">Date problem</span>':''}<button class="rm" id="x-${s.k}" data-rm="${s.k}" aria-label="Remove ${E(s.n)}">Remove</button></span></li>`}).join('')}</ol>
-  <p class="dr${c.back.air?' air':''}">${hopRow(c.back,'back',t.stops.at(-1),endPt(t),c.end)}</p><p class="hm"><b>${E(endPt(t).n)}</b>, ${c.ret?'back '+dow(c.end)+' '+md(c.end):'the same day as the last stop'}</p>
-  ${goalNote(t)}<p class="row" style="padding-top:12px"><a class="b go" href="#days">Next: plan each day</a><button class="b" id="addb">Find a park or town by name</button></p><details class="srcs"><summary>Where the suggested days come from</summary><p class="m">The middle of what six guides recommend, most by people who've been to nearly every park: ${STAYSRC.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(', ')}. Miles and hours are estimates.</p></details>`:'<p style="padding:16px 4px">Press any park on the map to add it. Zoom in where they crowd together.</p><p><button class="b" id="addb">Find a park or town by name</button></p>'}`;
+  ${n?`${stopList(t,c,hopRow)}<p class="hm"><b>${E(endPt(t).n)}</b>, ${c.ret?'back '+dow(c.end)+' '+md(c.end):'the same day as the last stop'}</p>
+  <p class="row" style="padding-top:12px"><a class="b go" href="#days">Next: plan each day</a><button class="b" id="addb">Browse parks and towns</button></p><details class="srcs"><summary>Where the suggested days come from</summary><p class="m">The middle of what six guides recommend, most by people who've been to nearly every park: ${STAYSRC.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(', ')}. Miles and hours are estimates.</p></details>`:`${addBox(t,true)}<p style="padding:10px 4px">You can also press any park on the map to add it. Zoom in where they crowd together.</p><p><button class="b" id="addb">Browse parks and towns</button></p>`}`;
 }
 // What there is to know about a park. r is the visit, when it is on the open trip.
 function about(id,r){
@@ -315,9 +313,14 @@ async function signIn(){
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Math.round(+v)||0));
 // Sets a trip's stops. Any stop whose previous stop changed gets fresh miles, and only the driving days the settings require.
 function setStops(t,arr){
-  const was=new Map(t.stops.map((s,i)=>[s.k,i?t.stops[i-1].k:'start'])),last=t.stops.at(-1)?.k;t.stops=arr;
+  const was=new Map(t.stops.map((s,i)=>[s.k,i?t.stops[i-1].k:'start'])),last=t.stops.at(-1)?.k;carry(t,arr);t.stops=arr;
   arr.forEach((s,i)=>{if(was.get(s.k)!==(i?arr[i-1].k:'start')){delete s.mi;delete s.hr;s.t=0}});
   if(arr.length&&arr.at(-1).k!==last)t.ret=0;
+}
+// When a stop leaves, the places you'd pass through stay on the route. The ones on the way home stay with whichever stop is last.
+function carry(t,arr){
+  const Z=arr.at(-1);if(!Z)return;const old=t.stops,give=(s,q,home)=>{for(const [i,x] of Object.entries(s.x||{}))if(vias(s,home).some(v=>v.i===i)){const y={...s.x};delete y[i];s.x=y;q.x={...q.x,[q.x?.[i]?newId():i]:home?x:{...x,rt:1}}}};
+  old.forEach((s,i)=>{if(s!==Z)give(s,Z,true);if(!arr.includes(s)){const q=old.slice(i+1).find(x=>arr.includes(x));if(q)give(s,q,false);else for(const [i,x] of Object.entries(s.x||{}))if(vias(s,false).some(v=>v.i===i))Z.x={...Z.x,[Z.x?.[i]?newId():i]:{...x,rt:2,w:1}}}});
 }
 const insert=(t,j,s)=>{const a=[...t.stops];a.splice(j,0,s);setStops(t,a)},drop=(t,k)=>setStops(t,t.stops.filter(s=>s.k!==k));
 const best=(t,s)=>{let b=0,c=1/0;const S=startPt(t),Z=endPt(t);for(let j=0;j<=t.stops.length;j++){const a=t.stops[j-1]||S,z=t.stops[j]||Z,x=leg(a,s).mi+leg(s,z).mi-leg(a,z).mi;if(x<=c){c=x;b=j}}return [b,c]},spot=(t,s)=>SET.place?t.stops.length:best(t,s)[0];
@@ -372,7 +375,7 @@ addEventListener('pointermove',e=>{
     dg.mark=document.createElement('li');dg.mark.className='drop';dg.li.classList.add('lift');document.body.append(dg.g);document.body.classList.add('drag');dg.px=e.clientX;dg.py=e.clientY;dg.raf=requestAnimationFrame(autoScroll)}
   e.preventDefault();dragMove(e.clientX,e.clientY);
 },{passive:false});
-function dragEnd(ok){if(!dg)return;const d=dg;dg=null;if(!d.on)return;cancelAnimationFrame(d.raf);d.g.remove();d.mark.remove();d.li.classList.remove('lift');document.body.classList.remove('drag');document.querySelector('#tabs .over')?.classList.remove('over');supp=true;setTimeout(()=>supp=false,60);if(ok&&d.to)moveTo(d.k,...d.to);else render()}
+function dragEnd(ok){if(!dg)return;const d=dg;dg=null;if(!d.on)return;cancelAnimationFrame(d.raf);d.g.remove();d.mark.remove();d.li.classList.remove('lift');document.body.classList.remove('drag');document.querySelector('#tabs .over')?.classList.remove('over');supp=true;setTimeout(()=>supp=false,60);if(ok&&d.to)moveRow(d.k,d.to[1]);else render()}
 addEventListener('pointerup',e=>{if(dg&&e.pointerId===dg.id)dragEnd(true)});addEventListener('pointercancel',()=>dragEnd(false));
 document.addEventListener('click',e=>{if(supp){e.stopPropagation();e.preventDefault();supp=false}},true);
 document.addEventListener('keydown',e=>{
@@ -382,8 +385,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&pop){pop=null;placePop();return}
   if(e.target.id==='nname'&&e.key==='Enter'){e.preventDefault();saveName();return}
   if(e.key==='Escape'&&!openDlg()){if(dg)dragEnd(false);else if(!$('menu').hidden)menu(false);else if(ord||picking){ord=null;picking=false;render()}else if(info&&view==='parks'){const i=info;info=null;render();$('tile-'+i)?.focus()}else $('park').classList.remove('open')}
-  const g=e.target.closest?.('.st .grip');if(g&&/^Arrow/.test(e.key)){const k=g.closest('.st').dataset.k,f=find(k);if(!f){if(e.key==='ArrowLeft')moveTo(k,plan().trips.length-1,null);e.preventDefault();return}e.preventDefault();
-    if(e.key==='ArrowUp'&&f.j)moveTo(k,f.i,f.j-1);if(e.key==='ArrowDown'&&f.j<f.t.stops.length-1)moveTo(k,f.i,f.j+2);if(e.key==='ArrowLeft'&&f.i)moveTo(k,f.i-1,null);if(e.key==='ArrowRight'&&f.i<plan().trips.length-1)moveTo(k,f.i+1,null)}
+  const g=e.target.closest?.('.st .grip');if(g&&/^Arrow/.test(e.key)){e.preventDefault();const k=g.closest('.st').dataset.k,L=seqOf(t2()),j=L.findIndex(a=>rowKey(a)===k);if(e.key==='ArrowUp'&&j>0)moveRow(k,j-1);if(e.key==='ArrowDown'&&j<L.length-1)moveRow(k,j+2)}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!/INPUT|TEXTAREA/.test(e.target.tagName)&&!openDlg()){e.preventDefault();e.shiftKey?swap(next,past):swap(past,next)}
 });
 
@@ -398,11 +400,11 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
   const b=e.target.closest('button,[data-stab],[data-spin],[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
   if(D.stab){stab=D.stab;if(view==='settings'){if(!b.matches('a'))settings()}}
-  if(srchClick(D)||binClick(D)||bClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||safeClick(D)||offClick(D)||todayClick(D)||hubClick(b,D)||pickClick(b,D))return;
+  if(stopClick(b,D)||srchClick(D)||binClick(D)||bClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D)||journalClick(D)||guideClick(D)||kitClick(b,D)||safeClick(D)||offClick(D)||todayClick(D)||hubClick(b,D)||pickClick(b,D))return;
   if(D.ptog){const k=D.ptog;if(t2().stops.some(s=>s.id===k)){commit(()=>setStops(t2(),t2().stops.filter(x=>x.id!==k)),true);toast(PARKS[k].n+' removed.',true)}else if(view!=='plan'){commit(p=>{const x=mk(PARKS[k]),q=p.trips[0];insert(q,spot(q,x),x)});toast(`${PARKS[k].n} added to ${plan().name}.`,true)}else miss(k);return}
   if(D.air){setAir(D.air);return}if(D.rec){commit(()=>{const s=find(D.rec).s;s.d=recDays(s.id)});return}
   if(D.x){askDel(D.x);return}
-  if(D.rm){const n=find(D.rm).s.n;commit(()=>{const f=find(D.rm);drop(f.t,D.rm);if(sel===D.rm)sel=null});toast(n+' removed.',true);return}
+  if(D.rm){const n=find(D.rm).s.n;dropRow(D.rm);toast(n+' removed.',true);return}
   if(D.info){if(view==='home'&&b.closest('#pmap')&&hoverTap(b)){return}hidePop();if(view!=='parks'){info=D.info;filt='all';$('pq').value='';go('parks');$('more')?.scrollIntoView({block:'start'});return}const o=info===D.info;info=o?null:D.info;render();o?$('tile-'+D.info)?.focus({preventScroll:true}):$('more').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return}
   if(D.add){addOpen(PARKS[D.add]);return}
   if(D.o){cur=D.o;pop=null;tr=0;ord=null;sel=null;render(true)}
@@ -525,7 +527,7 @@ const GK='parks27key',GF='parks27google';let lib=null,over=[],ov=null,rb=false,r
 const gget=k=>{try{return localStorage.getItem(k)||''}catch{return ''}},gset=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
 function gopen(){
   const q=x=>x.lat+','+x.lon,out=[];
-  (tr<0?plan().trips:[plan().trips[tr]]).forEach(t=>{const l=ends(t);if(!t.stops.length)return;for(let i=0;i<l.length-1;i+=10){const s=l.slice(i,i+11);out.push(`<a class="buy" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${q(s[0])}&destination=${q(s.at(-1))}${s.length>2?'&waypoints='+s.slice(1,-1).map(q).join('%7C'):''}">${E(s[0].n)} to ${E(s.at(-1).n)}</a>`)}});
+  (tr<0?plan().trips:[plan().trips[tr]]).forEach(t=>{const l=pathOf(t);if(!t.stops.length)return;for(let i=0;i<l.length-1;i+=10){const s=l.slice(i,i+11);out.push(`<a class="buy" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${q(s[0])}&destination=${q(s.at(-1))}${s.length>2?'&waypoints='+s.slice(1,-1).map(q).join('%7C'):''}">${E(s[0].n)} to ${E(s.at(-1).n)}</a>`)}});
   $('glinks').innerHTML=out.join('')||'<p class="m">Add stops first.</p>';$('gset').hidden=HOSTED;$('gno').hidden=!HOSTED;$('gref').textContent=location.origin+'/*';$('gkey').value=gget(GK);$('goff').hidden=!gm;$('gdel').hidden=!gget(GK);$('gdlg').showModal();
 }
 window.gm_authFailure=()=>{gstop(false);if(!SP.bad){SP.bad='google';SP.key='';SP.busy=false;stayDraw()}toast('Google rejected the key. Check its restrictions, billing and enabled APIs.')};

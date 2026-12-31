@@ -413,3 +413,10 @@ mark{background:var(--jasmine);color:var(--ink);border-radius:3px;padding:0 1px}
 .rnd .phs{margin:10px 0}.rnd{border:0;padding:0;background:none;box-shadow:none}
 @media(max-width:520px){#sgd .two2{grid-template-columns:minmax(0,1fr)}}
 #hpt,#hpl{margin:8px 0 0}
+/* numbers on route maps stay plain white on their color */
+.dpin text,.dm .dpin text,.umap .dpin text,.glayer .dpin text{fill:#fff;stroke:none;paint-order:normal;font:800 13px Jost,Futura,sans-serif;text-anchor:middle}
+/* Places: small cards with the picture on top */
+#sgl{grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:14px}.sgc{display:flex;flex-direction:column;min-height:0;border-radius:6px}.sgp{height:112px;flex:none}.sgb{flex:1;display:flex;flex-direction:column;gap:2px;padding:10px 12px 8px;font-size:14px}.sgb h3{font-size:17px}.sgk{flex-wrap:wrap;gap:2px 6px}.sgk span{margin-left:0}.sgt p{font-size:14px}.sgt .sgn{-webkit-line-clamp:3}.sgr{margin-top:auto;padding-top:4px;gap:0 12px;font-size:14px}.sgr>*{padding:5px 0;font-size:14px}
+@media(min-width:821px){#sgtop{align-items:flex-start}#sgch{flex-wrap:wrap;overflow:visible}}
+@media(max-width:640px){#sgl{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sgp{height:96px}.sgb{padding:8px 10px 6px}.sgb h3{font-size:16px;overflow-wrap:anywhere}}
+.glayer text.no,.glayer text[fill="#fff"]{fill:#fff;stroke:none}

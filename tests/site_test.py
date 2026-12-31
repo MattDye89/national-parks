@@ -672,6 +672,74 @@ def past_trip_follows_roads(b):
     p.c.close()
 
 
+@check
+def one_missing_road_keeps_the_rest(b):
+    """A place with no road to it doesn't cost the other drives their Google miles, and no pop-up appears."""
+    p = Person(b)
+    setup = """()=>{const x=blank();x.name='Isles';x.at=1;addPlan(x);commit(p=>putSeq(p.trips[0],[PARKS.cuva,PARKS.drto,PARKS.ever].map(q=>({s:stopFrom(q)}))));go('plan');window.calls=0;window.mode='island';
+      const isle=q=>Math.abs(q.lat-PARKS.drto.lat)<.001;lib={Route:{computeRoutes:async o=>{calls++;if(mode==='denied'){const e=Error('denied');e.code='PERMISSION_DENIED';throw e}const P=[o.origin,...o.intermediates.map(i=>i.location),o.destination];
+      return P.some(isle)?{routes:[]}:{routes:[{legs:P.slice(1).map(()=>({distanceMeters:160934,durationMillis:7200000,path:null}))}]}}}};ROADS.on=true;ROADS.leg={};$('toast').hidden=true;render()}"""
+    p.js(setup)
+    p.wait(1200)
+    eq(p.js("segs(t2()).filter(x=>!x.air).map(x=>{const g=ROADS.leg[rk(x.a,x.b)];return g.mi>=0?g.mi:g.none?'none':'down'})"), [100, 'none', 'none', 100])
+    assert p.js("$('toast').hidden"), p.g.inner_text('#toast')
+    eq(p.g.inner_text('#list').count('Google has no road here'), 2)
+    n = p.js('calls')
+    p.go('home')
+    p.wait(700)
+    eq(p.js('calls'), n, 'the same drives are not asked for twice')
+    p.js("()=>{go('plan');mode='denied';calls=0;ROADS.leg={};render()}")
+    p.wait(1000)
+    eq(p.js('calls'), 1, 'a refused key stops at once')
+    assert 'Routes API' in p.g.inner_text('#foot') and p.js("$('toast').hidden")
+    p.c.close()
+
+
+@check
+def photos_page_stays_still(b):
+    """Deleting or adding photos leaves the others untouched, and a late list from the server can't bring one back."""
+    p = Person(b, 'a@x.com')
+    p.js(SEED)
+    p.js(PICS, [JPG, 12])
+    p.sign_in()
+    p.wait(3500)
+    p.go('photos')
+    p.wait(800)
+    watch = """()=>{window.seen={blank:0,back:0,low:99};window.nodes=new Map([...document.querySelectorAll('#gal .gp')].map(b=>[b.dataset.mk,b]));window.gone=new Set();
+      new MutationObserver(()=>{const T=[...document.querySelectorAll('#gal .gp')];seen.low=Math.min(seen.low,T.length);for(const b of T){if(gone.has(b.dataset.mk))seen.back++;if(nodes.has(b.dataset.mk)&&(nodes.get(b.dataset.mk)!==b||!b.firstElementChild.src))seen.blank++}}).observe($('gal'),{childList:true,subtree:true})}"""
+    p.js(watch)
+    p.g.click('#gsel')
+    for i in range(6):
+        p.g.click(f'[data-gpk=q{i}]')
+    p.js("for(let i=0;i<6;i++)gone.add('p q'+i)")
+    p.js("window.before=COLL.map(c=>[c,Object.values(HB).length&&{docs:Object.keys(HB).filter(k=>k.startsWith(c+'/')).map(k=>{const v=cl(HB[k]);return {id:k.split('/')[1],data:()=>v}}),metadata:{fromCache:false}}])")
+    p.js('offs.splice(0).forEach(f=>f())')
+    p.g.click('#gsd')
+    p.g.click('#qyes')
+    p.wait(1500)
+    eq(p.js('[hdirty.size,allPics().length]'), [0, 7])
+    p.js("before.forEach(([c,s])=>hubTake(c,s))")
+    p.wait(300)
+    eq(p.js('[allPics().length,binned().length]'), [7, 6], 'an older list changes nothing')
+    p.js('hubListen()')
+    p.wait(500)
+    eq(p.js('[allPics().length,binned().length]'), [7, 6], 'and the latest list agrees')
+    p.js("""async()=>{for(let i=20;i<26;i++){await idb.put('img','thumbs/q'+i,{d:imgMem.get('thumbs/q8'),up:true});await hubSet('pics','p'+i,{...cl(HUB.pics.p8),id:'p'+i,photos:[{id:'q'+i,cap:'New '+i}]})}}""")
+    p.wait(1500)
+    eq(p.js('allPics().length'), 13)
+    eq(p.js('[seen.blank,seen.back,seen.low]'), [0, 0, 7], 'photos blanked, came back, or dropped out')
+    assert p.g.is_visible('#gal .blk')
+    p.go('trips')
+    eq(p.js("document.querySelectorAll('#v-trips [data-stab=bin]').length"), 0, 'only on the Photos page')
+    p.go('photos')
+    p.js("$('gmode').click()")
+    p.wait(300)
+    p.js("window.f0=document.querySelector('.fp');hubSet('pics','p8',{...HUB.pics.p8,photos:[{id:'q8',cap:'Changed'}]})")
+    p.wait(300)
+    eq(p.js("[f0.isConnected,document.querySelector('[data-mk=\"f q8\"] p').textContent]"), [True, 'A Changed'])
+    p.c.close()
+
+
 def main():
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), Server)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

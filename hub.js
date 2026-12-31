@@ -40,13 +40,21 @@ function hubSet(c,id,v){const k=c+'/'+id;if(v){v.at=Date.now();HUB[c][id]=tidyHu
 /* ---------- sharing ---------- */
 let hbusy=false;const soon=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Error('offline')),ms))]);
 let dbusy=false;
+// The shared copy can still send a list from just before our own change, more so when many change at once.
+// That older version is passed over until the list catches up, or a deleted photo would come back for a moment.
+const pushed=new Map(),lastSnap={};
+function oldNews(c,k,v){
+  const q=pushed.get(k);if(!q)return false;const now=v?!!q.v&&same(v,q.v):!q.v,left=15000-(Date.now()-q.t);
+  if(now||left<=0||!q.was.some(x=>v?!!x&&same(x,v):!x)){pushed.delete(k);return false}
+  clearTimeout(oldNews[c]);oldNews[c]=setTimeout(()=>{if(live&&lastSnap[c])hubTake(c,lastSnap[c])},left+200);return true;
+}
 async function pushDocs(){
   if(dbusy)return false;dbusy=true;let bad=false,ch=false;
-  await pool([...hdirty],6,async k=>{if(pushDocs.stop)return;const [c,id]=k.split('/'),mine=HUB[c][id]?cl(HUB[c][id]):null,b=HB[k];hdirty.delete(k);hpush.add(k);
+  await pool([...hdirty],6,async k=>{if(pushDocs.stop)return;const [c,id]=k.split('/'),mine=HUB[c][id]?cl(HUB[c][id]):null,b=HB[k];let was=[b||null];hdirty.delete(k);hpush.add(k);
     try{let out=mine;
-      if(db.update)out=await soon(db.update(k,raw=>{const t=raw&&tidyHub(c,id,raw);if(!mine)return null;if(!t||b&&same(t,b))return mine;return tidyHub(c,id,joinHub(c,b,mine,t))||mine}),15000);
+      if(db.update)out=await soon(db.update(k,raw=>{const t=raw&&tidyHub(c,id,raw);was=[b||null,t||null];if(!mine)return null;if(!t||b&&same(t,b))return mine;return tidyHub(c,id,joinHub(c,b,mine,t))||mine}),15000);
       else if(mine)await db.doc(k).set(mine);else await db.doc(k).delete();
-      const now=HUB[c][id];if(out){HB[k]=cl(out);if(now&&!same(now,out)){HUB[c][id]=same(now,mine)?cl(out):tidyHub(c,id,joinHub(c,mine,now,out));ch=true}}else delete HB[k]}
+      const now=HUB[c][id];if(out){HB[k]=cl(out);if(now&&!same(now,out)){HUB[c][id]=same(now,mine)?cl(out):tidyHub(c,id,joinHub(c,mine,now,out));ch=true}}else delete HB[k];pushed.set(k,{v:out||null,was,t:Date.now()})}
     catch(e){bad=true;hdirty.add(k);if(e?.code==='permission-denied'&&!pushDocs.stop){pushDocs.stop=true;toast('That could not be shared. Check that your Firestore rules cover the whole database.')}}
     hpush.delete(k);keepDoc(k)});
   pushDocs.stop=false;dbusy=false;if(ch&&!dg)render();return bad;
@@ -71,14 +79,15 @@ const joinHub=(c,b,m,t)=>{const o=merge(b,m,t),f=(k,g)=>{if(m[k]!==undefined||t[
   for(const k of ['text','note'])f(k,mergeText);f('photos',(b,m,t)=>mergeList(b,m,t,x=>x.id));f('places',(b,m,t)=>mergeList(b,m,t,x=>x.n));f('parks',(b,m,t)=>mergeList(b,m,t,x=>x));if(m.no||t.no)o.no=[...new Set([...(t.no||[]),...(m.no||[])])];return o};
 // A form can sit open while the other person saves. b is what the form opened with, v is what's in it now.
 const rebase=(c,b,v)=>{const t=HUB[c][v.id];if(!t||!b)return v;b=tidyHub(c,v.id,b);return same({...t,at:0},{...b,at:0})?v:joinHub(c,b,tidyHub(c,v.id,v),t)};
-function hubListen(){later=false;car.bad.clear();setTimeout(()=>{document.querySelectorAll('.ph.none').forEach(x=>x.classList.remove('none'));hydrate();carLoad()},50);for(const c of COLL)offs.push(db.collection(c).onSnapshot(s=>{
-  if(s.metadata?.fromCache&&CLOUD)return;const seen=new Set();let ch=false;
-  for(const d of s.docs){const k=c+'/'+d.id,v=tidyHub(c,d.id,d.data());seen.add(k);if(!v)continue;const b=HB[k],mine=HUB[c][d.id];
+function hubListen(){later=false;pushed.clear();for(const c of COLL)delete lastSnap[c];car.bad.clear();setTimeout(()=>{document.querySelectorAll('.ph.none').forEach(x=>x.classList.remove('none'));hydrate();carLoad()},50);for(const c of COLL)offs.push(db.collection(c).onSnapshot(s=>hubTake(c,s),()=>{}))}
+function hubTake(c,s){
+  if(s.metadata?.fromCache&&CLOUD)return;lastSnap[c]=s;const seen=new Set();let ch=false;
+  for(const d of s.docs){const k=c+'/'+d.id,v=tidyHub(c,d.id,d.data());seen.add(k);if(!v||oldNews(c,k,v))continue;const b=HB[k],mine=HUB[c][d.id];
     if(hdirty.has(k)||hpush.has(k)){if(mine){const n=tidyHub(c,d.id,joinHub(c,b,mine,v));if(!same(n,mine)){HUB[c][d.id]=n;ch=true}}}else if(!same(mine,v)){HUB[c][d.id]=v;ch=true}
     HB[k]=v;keepDoc(k)}
-  for(const k of Object.keys(HB))if(k.startsWith(c+'/')&&!seen.has(k)&&!hdirty.has(k)&&!hpush.has(k)){const id=k.split('/')[1],old=HUB[c][id];delete HB[k];delete HUB[c][id];if(c==='bin')for(const p of old?.v.photos||[])if(!picUsed(p.id)&&!UP.has('photos/'+p.id)&&!UP.has('thumbs/'+p.id))dropImg(p.id,true);keepDoc(k);ch=true}
+  for(const k of Object.keys(HB))if(k.startsWith(c+'/')&&!seen.has(k)&&!hdirty.has(k)&&!hpush.has(k)&&!oldNews(c,k,null)){const id=k.split('/')[1],old=HUB[c][id];delete HB[k];delete HUB[c][id];if(c==='bin')for(const p of old?.v.photos||[])if(!picUsed(p.id)&&!UP.has('photos/'+p.id)&&!UP.has('thumbs/'+p.id))dropImg(p.id,true);keepDoc(k);ch=true}
   if(ch&&!dg)render();if(c==='bin')binSweep();if(hdirty.size||UP.size)hubPush();
-},()=>{}))}
+}
 
 /* ---------- photos ---------- */
 const JPG=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/,imgMem=new Map();let assets=null;
@@ -97,7 +106,8 @@ async function pull(el){
   if(inCar){car.bad.add(el.dataset.img.split('/')[1]);clearTimeout(car.t);car.t=setTimeout(carousel,120)}else el.closest('.ph')?.classList.add('none');
 }
 const lazy=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){lazy.unobserve(e.target);pull(e.target)}}),{rootMargin:'200px'});
-const hydrate=()=>document.querySelectorAll('img[data-img]:not([src])').forEach(i=>i.closest('#cars')||lazy.observe(i));
+// A picture already in memory goes straight in, so redrawing a page doesn't blank it first
+const hydrate=()=>document.querySelectorAll('img[data-img]:not([src])').forEach(i=>{if(i.closest('#cars'))return;const s=!i.dataset.full&&imgMem.get(i.dataset.img);if(s)i.src=s;else lazy.observe(i)});
 const thumb=(e,i)=>`<button class="ph" data-photo="${e.id}:${i}" aria-label="Open photo${e.photos[i].cap?': '+E(e.photos[i].cap):' '+(i+1)}"><img data-img="thumbs/${e.photos[i].id}" alt="${E(e.photos[i].cap)}"></button>`;
 // Reads the date and place a camera stored in a JPEG, when it kept them.
 async function exif(file){
@@ -281,7 +291,7 @@ function trips(){
   const PL=plans().filter(p=>p.status==='done'),have=new Set([...Object.values(HUB.past).flatMap(t=>t.parks),...PL.flatMap(planParks)]),un=Object.values(PARKS).filter(p=>isSeen(p.id)&&!have.has(p.id));for(const k of loose)if(!un.some(p=>p.id===k))loose.delete(k);
   $('tripl').innerHTML=(T.length?`<div id="lland">${T.map(id=>{const t=tripOf(id),d=new Set(L.filter(e=>ofTrip(e,id)).map(e=>e.date)).size;return `<button class="lbd" data-trip="${id}">${pie([...new Set([...t.parks,...L.filter(e=>ofTrip(e,id)).flatMap(e=>e.parks)])])}<b>${E(t.name)}</b><span>${dates(t.a,t.b)}</span><span>${d?nE(d):t.plan&&t.b>=tday()?t.a>tday()?'Coming up':'Under way':'Nothing filled in yet'}</span></button>`}).join('')}</div>`:'<div class="empty"><h3>No trips yet</h3><p>Add a past trip, then write about each day of it. Older trips count too.</p></div>')
   +(lost.length?`<div class="un"><h3>${pl(lost.length,'entry').replace('entrys','entries')} not on a trip</h3><p class="m">Every entry belongs to a trip. Choose one for each.</p>${lost.map(e=>`<div class="pr"><div><b>${E(e.title||e.place||'Log entry')}</b><p class="m">${E(longDate(toD(e.date)))}</p></div><p class="row"><select data-orph="${e.id}" aria-label="Trip for ${E(e.title||'this entry')}">${logTrips('')}</select><button class="b sm" data-entry="${e.id}">Open</button></p></div>`).join('')}</div>`:'')
-  +binLink()+(un.length?`<div class="un"><h3>${pl(un.length,'visited park')} without a past trip</h3><p class="m">Pick the parks you saw together, then save them as one trip.</p><p class="row">${un.map(p=>`<button class="chip${loose.has(p.id)?' on':''}" data-loose="${p.id}" aria-pressed="${loose.has(p.id)}">${E(p.n)}</button>`).join('')}</p><p style="margin-top:12px"><button class="b go" id="mkpast"${loose.size?'':' disabled'}>Save as a past trip</button></p></div>`:'');
+  +(un.length?`<div class="un"><h3>${pl(un.length,'visited park')} without a past trip</h3><p class="m">Pick the parks you saw together, then save them as one trip.</p><p class="row">${un.map(p=>`<button class="chip${loose.has(p.id)?' on':''}" data-loose="${p.id}" aria-pressed="${loose.has(p.id)}">${E(p.n)}</button>`).join('')}</p><p style="margin-top:12px"><button class="b go" id="mkpast"${loose.size?'':' disabled'}>Save as a past trip</button></p></div>`:'');
 }
 // A plan either of you has touched, or a part of one, is a draft. The rest are starter ideas that came with the site.
 // The examples the site came with aren't yours until you change one. A trip split from an older plan counts only if its stops were changed.

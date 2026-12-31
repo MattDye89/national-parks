@@ -18,7 +18,7 @@ const binSweep=()=>{const L=binned().filter(x=>x.when&&Date.now()-x.when>BIND*86
 const binName=x=>{const v=x.v;return x.c==='log'?v.title||v.place||'Log entry':x.c==='pics'?v.photos[0].cap||'Photo':x.c==='hikes'?v.n:v.name};
 const binDay=v=>v.date||v.start||v.trips?.[0]?.start||'';
 const binPlan=id=>{const p=P[id];if(p&&!p.gone)hubSet('bin','plans-'+id,{id:'plans-'+id,c:'plans',when:Date.now(),by:who(),v:cl(p)})};
-const binLink=()=>{const n=binned().length;return n?`<p class="m blk"><a href="#settings" data-stab="bin">Recently deleted (${n})</a></p>`:''};
+const binLink=()=>{const n=binned().length;return n?`<p class="m blk" data-mk="bin"><a href="#settings" data-stab="bin">Recently deleted (${n})</a></p>`:''};
 function binDraw(){
   const L=binned();$('binl').innerHTML=L.length?L.map(x=>{const p=x.v.photos||[],left=Math.max(0,Math.ceil(BIND-(Date.now()-x.when)/864e5)),d=binDay(x.v);return `<div class="pr br1">${p.length?`<span class="ph"><img data-img="thumbs/${p[0].id}" alt=""></span>`:''}<div><b>${E(binName(x))}</b><p class="m">${BINC[x.c]}${d?', '+E(longDate(toD(d))):''}${x.c==='log'&&p.length?', '+pl(p.length,'photo'):''}</p><p class="m">Deleted ${ago(x.when)}${x.by?' by '+E(x.by):''}. ${left?pl(left,'day')+' left':'Going today'}.</p></div><p class="row"><button class="b sm" data-back="${x.id}">Put it back</button><button class="rm" data-purge="${x.id}" aria-label="Delete ${E(binName(x))} for good">Delete for good</button></p></div>`}).join(''):'<p>Nothing here.</p>';
   hydrate();

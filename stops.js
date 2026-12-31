@@ -61,7 +61,7 @@ function stopList(t,c,hopRow){
   const j=A.length,B=c.back,home=B.air?hopRow(B,'back',prev,endPt(t),c.end):B.parts?driveTxt(B.parts.at(-1),prev,endPt(t))+` (${N(B.mi)} miles, ${B.hr} hrs from ${E(t.stops.at(-1).n)})`+(B.hr>=5?' <button class="lk" data-air="back">Fly instead</button>':''):hopRow(B,'back',prev,endPt(t),c.end);
   return `<ol class="dl" data-list="0">${h}</ol>${insAt===null||insAt===j?addBox(t,true):''}<p class="dr${B.air?' air':''}">${home}${insAt!==null&&insAt!==j?plus(j):''}</p>`;
 }
-const driveTxt=(p,a,b)=>`${N(p.mi)} miles, ${p.hr<.25?'a few minutes':p.hr===1?'1 hr':p.hr+' hrs'} <a href="${maps(a,b)}" target="_blank" rel="noopener">Directions</a>`;
+const driveTxt=(p,a,b)=>`${N(p.mi)} miles, ${p.hr<.25?'a few minutes':p.hr===1?'1 hr':p.hr+' hrs'}${noRoad(a,b)} <a href="${maps(a,b)}" target="_blank" rel="noopener">Directions</a>`;
 const grab0=(k,n)=>`<button class="grip" id="g-${k}" aria-label="Move ${E(n)}. Use the arrow keys."></button>`;
 function viaRow(v,more){return `<li class="st via" data-k="${v.i}">${more?grab0(v.i,v.n):'<span></span>'}<span class="itn" style="background:${KIND[v.c][2]}" aria-hidden="true"></span><span class="nm"><b>${E(v.n)}</b><span>${E(KIND[v.c][1])}, quick stop${hasPin(v)?'':'. No location yet, so its miles aren\'t counted'}</span></span><span class="tags">${hasPin(v)?`<button class="lk" data-swap="${v.i}">Stay the night</button>`:''}<button class="rm" id="x-${v.i}" data-rmv="${v.i}" aria-label="Remove ${E(v.n)}">Remove</button></span></li>`}
 function stopRow(t,r){

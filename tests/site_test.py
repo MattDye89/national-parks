@@ -415,6 +415,8 @@ def offline_maps(b):
         asked.append(r.request.url)
         r.fulfill(body=__import__('base64').b64decode(JPG.split(',')[1]), content_type='image/jpeg', headers={'access-control-allow-origin': '*'})
     p.c.route('https://basemap.nationalmap.gov/**', tile)
+    official = []
+    p.c.route('https://www.nps.gov/npgallery/**', lambda r: (official.append(1), r.fulfill(body=b'\xff\xd8' + b'0' * 3000, content_type='image/jpeg', headers={'access-control-allow-origin': '*'}))[1])
     _, pid = p.js(TRIP)
     p.go('guide')
     p.g.locator('[data-pk]').first.click()
@@ -423,6 +425,7 @@ def offline_maps(b):
     assert 100 < n < 4000, f'{n} maps for two parks'
     eq(len(set(asked)), n, 'each map once')
     assert 'Ready for no signal' in p.g.inner_text('#v-guide')
+    eq(p.js('[bmHave.size,bmTrip(plan()).flatMap(bmOf).every(m=>bmHave.has(m.id))]'), [len(official), True], "the parks' official maps come along")
     p.c.set_offline(True)
     p.js(f"OM.open(P['{pid}'])")
     p.wait(1200)
@@ -435,7 +438,7 @@ def offline_maps(b):
     p.c.set_offline(False)
     p.js(f"packDrop('{pid}')")
     p.wait(900)
-    eq(p.js('[tileHave.size,Object.keys(PKS).length]'), [0, 0], 'removed')
+    eq(p.js('[tileHave.size,Object.keys(PKS).length,bmHave.size]'), [0, 0, 0], 'removed')
     p.c.close()
 
 
@@ -766,6 +769,7 @@ def outside(p, roads=True):
     cors = {'access-control-allow-origin': '*'}
     p.c.route('https://maps.googleapis.com/**', lambda r: r.fulfill(body=GOOGLE, content_type='text/javascript'))
     p.osrm, p.wiki = [], []
+    p.c.route('https://www.nps.gov/npgallery/**', lambda r: r.fulfill(body=b'\xff\xd8' + b'0' * 3000, content_type='image/jpeg', headers=cors))
 
     def road(r):
         p.osrm.append(r.request.url)
@@ -1716,6 +1720,52 @@ def printed_trip_book(b):
         assert raw[int(m):].startswith(b'%d 0 obj' % i), i
     if os.environ.get('KEEP_BOOK'):
         open(os.environ['KEEP_BOOK'], 'wb').write(raw)
+    p.c.close()
+
+
+@check
+def official_park_maps(b):
+    """Every park has the Park Service's own map. Opening one keeps it, and it opens again with no signal."""
+    import base64
+    p = Person(b, phone=True)
+    outside(p)
+    geocoder(p)
+    asked = []
+    jpg = base64.b64decode(p.js("()=>{const c=document.createElement('canvas');c.width=1200;c.height=900;const g=c.getContext('2d');for(let i=0;i<40;i++){g.fillStyle=`hsl(${i*9} 50% 50%)`;g.fillRect(i*30,0,30,900)}return c.toDataURL('image/jpeg').split(',')[1]}"))
+    p.c.route('https://www.nps.gov/npgallery/**', lambda r: (asked.append(r.request.url), r.fulfill(body=jpg, content_type='image/jpeg', headers={'access-control-allow-origin': '*'}))[1])
+    eq(p.js("[Object.keys(PARKS).filter(k=>!bmOf(k).length),BMALL.every(m=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(m.id)&&m.w>300&&m.h>300),new Set(BMALL.map(m=>m.id)).size===BMALL.length,Object.keys(PMAPS).length]"), [[], True, True, 63])
+    p.js("openPark('mora')")
+    p.g.wait_for_function("bmHave.size===1&&document.querySelector('.bmp img').naturalWidth>0", timeout=15000)
+    eq(p.g.inner_text('#bm-s'), '1 of 3 saved on this device')
+    p.g.click('.bmp')
+    p.g.wait_for_function("!$('bm-i').hidden", timeout=8000)
+    a = p.js("[BMV.s,BMV.min()]")
+    assert abs(a[0] - a[1]) < 1e-9, a
+    # Zooming holds the spot under the finger, and the map can't be pushed off the screen
+    d = p.js("()=>{BMV.zoom(4,150,300);const a=[(150-BMV.x)/BMV.s,(300-BMV.y)/BMV.s];BMV.zoom(1.5,150,300);const b=[(150-BMV.x)/BMV.s,(300-BMV.y)/BMV.s];BMV.x=1e6;BMV.y=-1e6;BMV.draw();return [Math.hypot(a[0]-b[0],a[1]-b[1]),BMV.x<=0.01&&BMV.y+BMV.h*BMV.s>=BMV.size()[1]-1]}")
+    assert d[0] < 2 and d[1], d
+    p.g.click('#bm-x')
+    # Saving a park for offline brings the rest of its official maps
+    p.js("()=>{window.parkTiles=()=>[]}")
+    p.js("bmKeep(bmOf('mora'))")
+    eq(p.js("bmOf('mora').every(m=>bmHave.has(m.id))"), True)
+    eq(len(asked), 3)
+    # With no signal: a saved map opens, one never opened says so
+    p.c.set_offline(True)
+    p.js("()=>{for(const u of bmBlob.values())URL.revokeObjectURL(u);bmBlob.clear();$('pkd').close();openPark('mora')}")
+    p.g.wait_for_function("document.querySelector('.bmp img').naturalWidth>0", timeout=8000)
+    p.js("BMV.show('zion',0)")
+    p.wait(400)
+    assert "isn't saved on this device" in p.g.inner_text('#bm-n')
+    p.g.click('#bm-x')
+    p.c.set_offline(False)
+    eq(len(asked), 3)
+    # A committed trip about to start gets its parks' maps by itself
+    p.js("()=>{$('pkd').close();const q=plans()[0];q.status='next';q.trips[0].start=iso(tday()+3);q.trips[0].stops=q.trips[0].stops.slice(0,2);save(q.id);window.want=bmTrip(q).flatMap(bmOf).map(m=>m.id)}")
+    p.js("bmSoon()")
+    eq(p.js("want.length>1&&want.every(i=>bmHave.has(i))"), True)
+    p.js("bmDrop(BMALL)")
+    eq(p.js("(async()=>[bmHave.size,(await (await caches.open('parks27-maps')).keys()).length])()"), [0, 0])
     p.c.close()
 
 

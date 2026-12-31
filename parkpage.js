@@ -43,7 +43,8 @@ function parkHtml(k){
   const box=(t,h,x='')=>`<section class="pkx${x}"><h3>${t}</h3>${h}</section>`,tz=code(k)==='seki'?'':'';
   return `<header>${ART(k,'hero')}<div><p class="m">${E(p.st)}${cm?`. On ${E(cm.p.name)}, ${span(cm.r.a,cm.r.b)}`:on?`. On ${E(pn.name)}`:''}</p><p>${E(PINFO[k].a)}</p><div class="row"><button class="b go" data-newpark="${k}">Write an entry</button>${on?`<button class="b" data-sel="${on.s.k}">Show on route</button>`:`<button class="b" data-ptog="${k}">Add to ${E(pn.name)}</button>`}<label class="vis"><input type="checkbox" id="seen-${k}" data-seen="${k}"${sn?' checked':''}${EV.has(k)?' disabled':''}>Visited${EV.has(k)?', from your Trip Log':''}</label></div></div></header>
   ${parkFacts(k,cm)}
-  <div class="pktop">${parkGal(k)}<div class="pkmw"><div id="pkmap"></div><div class="row pkmb"><button class="b sm" data-kfull="${k}">Full screen</button>${parkPack(k)}<a class="lk" href="https://www.nps.gov/${code(k)}/planyourvisit/maps.htm" target="_blank" rel="noopener">Official maps</a></div></div></div>
+  <div class="pktop">${parkGal(k)}<div class="pkmw"><div id="pkmap"></div><div class="row pkmb"><button class="b sm" data-kfull="${k}">Full screen</button>${parkPack(k)}</div></div></div>
+  ${bmBox(k)}
   <div class="pkc">
   ${box('What to see',moreOf(S.see,11,'see',see))}
   ${box('Things to do',moreOf(todo,9,'todo',x=>`<li><div><b>${E(x.n)}</b>${x.d||x.hr||x.rs?`<span>${E([x.d,x.hr?`About ${dtxt(x.hr)}.`:'',x.rs?'Needs a reservation.':''].filter(Boolean).join(' '))}${src(x)}</span>`:''}</div></li>`))}
@@ -74,7 +75,7 @@ function openPark(k){
 // Redraws in place. Words you're typing, your spot on the page and open lists all stay.
 function parkDraw(first){
   const d=$('pkd'),el=$('more');if(!info||!d.open)return;const a=document.activeElement;if(!first&&el.contains(a)&&typed0(a))return;
-  const y=d.scrollTop,open=new Set([...el.querySelectorAll('details[open]')].map(x=>x.dataset.d)),id=el.contains(a)&&a.id;$('pkt').textContent=PARKS[info].n;el.innerHTML=parkHtml(info);el.querySelectorAll('details').forEach(x=>{if(x.dataset.d&&open.has(x.dataset.d))x.open=true});d.scrollTop=y;if(id)$(id)?.focus({preventScroll:true});pkCols();galMount(info);KM.mount(info);hydrate();
+  const y=d.scrollTop,open=new Set([...el.querySelectorAll('details[open]')].map(x=>x.dataset.d)),id=el.contains(a)&&a.id;$('pkt').textContent=PARKS[info].n;el.innerHTML=parkHtml(info);el.querySelectorAll('details').forEach(x=>{if(x.dataset.d&&open.has(x.dataset.d))x.open=true});d.scrollTop=y;if(id)$(id)?.focus({preventScroll:true});pkCols();galMount(info);KM.mount(info);bmMount(info);hydrate();
 }
 // Each box goes in whichever column is shortest so far, so none of them ends early
 function pkCols(){
@@ -82,7 +83,7 @@ function pkCols(){
   const C=Array.from({length:n},()=>{const d=document.createElement('div');return d});c.replaceChildren(...C);c.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;for(const x of S)C.reduce((a,b)=>b.offsetHeight<a.offsetHeight-8?b:a).append(x);
 }
 addEventListener('resize',()=>{clearTimeout(pkCols.t);pkCols.t=setTimeout(()=>{if(info){pkCols();KM.draw()}},160)});
-function parkClick(D){
+function parkClick(D){if(bmClick(D))return true;
   if(D.been){const i=D.been.indexOf('|'),k=D.been.slice(0,i),n=D.been.slice(i+1),x=parkSee(k).see.find(x=>x.n===n),id='s'+uid()+uid();hubSet('sights',id,{id,n,c:'poi',lat:x?.lat??null,lon:x?.lon??null,park:k,date:'',note:'',own:1,by:who()});toast(`${n} is on your ${SGNAME} list.`,()=>hubSet('sights',id,null));return true}
   if(D.kfull){OM.openPark(D.kfull);return true}if(D.kmz){if(+D.kmz)KM.zoom(+D.kmz);else{KM.fit();KM.draw()}return true}return false;
 }
@@ -124,5 +125,5 @@ function parkTiles(k){
 function parkPack(k){
   if(HOSTED||!window.caches)return '';const id='park:'+k,v=PKS[id],J=packing?.id===id?packing:null;
   if(J)return `<span class="pkp"><span class="prog" id="pk-bar"><i style="width:${J.n/J.all*100}%"></i></span><span class="m" id="pk-n">Saving map ${N(J.n)} of ${N(J.all)}. Keep this page open.</span></span><button class="b sm" data-pk="stop">Stop</button>`;
-  return v?`<span class="tg">Works offline</span><button class="lk" data-pkx="${id}">Remove</button>${v.bad?`<button class="b sm" data-pk="${id}">Get missing pieces</button>`:''}`:`<button class="b sm go" data-pk="${id}">Save for offline, about ${mb(parkTiles(k).size*19e3)}</button>`;
+  return v?`<span class="tg">Works offline</span><button class="lk" data-pkx="${id}">Remove</button>${v.bad?`<button class="b sm" data-pk="${id}">Get missing pieces</button>`:''}`:`<button class="b sm go" data-pk="${id}">Save for offline, about ${mb(parkTiles(k).size*19e3+bmOf(k).reduce((n,m)=>n+m.kb*1024,0))}</button>`;
 }

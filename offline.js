@@ -25,23 +25,24 @@ const mb=n=>n<1e6?'less than 1 MB':Math.round(n/1e6)+' MB';
 /* ---------- saving and removing ---------- */
 async function packSave(id){
   const pk=id.startsWith('park:')&&id.slice(5),p=pk?{id,name:PARKS[pk]?.n}:P[id];if(!p?.name||packing||HOSTED)return;if(!navigator.onLine){toast('You need a signal to save the maps. Try again when you have one.');return}
-  if(pk){toast('Getting the park\'s details first.');await parkLive(pk,true);if(packing)return}const K=[...pk?parkTiles(pk):packTiles(p)],J=packing={id,n:0,all:K.length,bytes:0,bad:0,stop:false};render();keepData(true);let c,full=false;
+  if(pk){toast('Getting the park\'s details first.');await parkLive(pk,true);if(packing)return}const K=[...pk?parkTiles(pk):packTiles(p)],B=[...new Set(bmParks(id).flatMap(bmOf))],J=packing={id,n:0,all:K.length+B.length,bytes:0,bad:0,stop:false};render();keepData(true);let c,full=false;
   try{c=await caches.open(MAPC)}catch{packing=null;render();toast('This browser can\'t keep maps offline.');return}
   await pool(K,6,async k=>{
     if(J.stop||full)return;try{const u=topoUrl(k),had=tileHave.has(k)&&await c.match(u);if(had)J.bytes+=(await had.clone().blob()).size;else{let r;for(let i=0;i<2&&!r?.ok;i++){try{const a=new AbortController(),t=setTimeout(()=>a.abort(),15000);try{r=await fetch(u,{signal:a.signal})}finally{clearTimeout(t)}}catch{r=null}if(r?.status===404)break}
       if(r?.ok){const b=await r.blob();await c.put(u,new Response(b,{headers:{'content-type':b.type||'image/jpeg'}}));tileHave.add(k);J.bytes+=b.size}else if(r?.status!==404)J.bad++}}catch(e){if(e?.name==='QuotaExceededError')full=true;else J.bad++}
     J.n++;if(J.n%10===0||J.n===J.all)packSay()});
+  await bmReady();await pool(B,2,async m=>{if(J.stop||full)return;if(!bmHave.has(m.id)&&!await bmGet(m))J.bad++;if(bmHave.has(m.id))J.bytes+=m.kb*1024;J.n++;packSay()});
   if(!pk)await weatherKeep(p).catch(()=>{});alerts(true);facts(true);packing=null;
   if(J.stop||full){render();toast(full?'This device ran out of space. Free some up, then try again.':'Stopped. What was saved so far is kept for next time.');return}
   PKS[id]={at:Date.now(),n:K.length,bytes:J.bytes,bad:J.bad,...(pk?{}:{sig:packSig(p)})};packKeep();render();toast(J.bad>K.length*.1?'Saved, but some maps didn\'t arrive. Press Update to get the rest.':`${p.name} is ready to use with no signal.`);
 }
 const packSay=()=>{const J=packing,b=$('pk-bar');if(!J||!b)return;b.firstElementChild.style.width=J.n/J.all*100+'%';$('pk-n').textContent=`Saving map ${N(J.n)} of ${N(J.all)}, ${mb(J.bytes)} so far. Keep this page open.`};
-async function packDrop(id){delete PKS[id];packKeep();const need=new Set();for(const k of Object.keys(PKS)){if(k.startsWith('park:')){const q=k.slice(5);await pkGet(q);if(PARKS[q])parkTiles(q).forEach(t=>need.add(t))}else if(P[k])packTiles(P[k]).forEach(t=>need.add(t))}try{const c=await caches.open(MAPC);for(const k of [...tileHave])if(!need.has(k)){await c.delete(topoUrl(k));tileHave.delete(k)}}catch{}render();toast('Offline maps removed from this device.')}
+async function packDrop(id){const off=bmParks(id).flatMap(bmOf);delete PKS[id];packKeep();const keep=new Set(Object.keys(PKS).flatMap(bmParks).flatMap(bmOf));await bmDrop(off.filter(m=>!keep.has(m)));const need=new Set();for(const k of Object.keys(PKS)){if(k.startsWith('park:')){const q=k.slice(5);await pkGet(q);if(PARKS[q])parkTiles(q).forEach(t=>need.add(t))}else if(P[k])packTiles(P[k]).forEach(t=>need.add(t))}try{const c=await caches.open(MAPC);for(const k of [...tileHave])if(!need.has(k)){await c.delete(topoUrl(k));tileHave.delete(k)}}catch{}render();toast('Offline maps removed from this device.')}
 // The box on the trip guide and Today
 function packBox(p){
   if(HOSTED||!window.caches||!p.trips[0].stops.length||isH(p))return '';const k=PKS[p.id],J=packing?.id===p.id?packing:null;
   if(J)return `<div class="cbox np pkb"><div><h3>Saving for offline</h3><div class="prog" id="pk-bar"><i style="width:${J.n/J.all*100}%"></i></div><p id="pk-n">Saving map ${N(J.n)} of ${N(J.all)}. Keep this page open.</p></div><button class="b" data-pk="stop">Stop</button></div>`;
-  if(!k)return `<div class="cbox np pkb"><div><h3>Take this trip offline</h3><p>Saves topographic maps of every park and stop to this device, with the forecast and alerts. Your plan and confirmation numbers are already here. About ${mb(packTiles(p).size*19e3)}, so use Wi-Fi.</p></div><button class="b go" data-pk="${p.id}">Save for offline</button></div>`;
+  if(!k)return `<div class="cbox np pkb"><div><h3>Take this trip offline</h3><p>Saves the official park maps and topographic maps of every stop to this device, with the forecast and alerts. Your plan and confirmation numbers are already here. About ${mb(packTiles(p).size*19e3+bmTrip(p).flatMap(bmOf).reduce((n,m)=>n+m.kb*1024,0))}, so use Wi-Fi.</p></div><button class="b go" data-pk="${p.id}">Save for offline</button></div>`;
   const old=k.sig!==packSig(p);return `<div class="cbox np pkb${old||k.bad?'':' on'}"><div><h3>${old?'Your plan changed since you saved it':k.bad?'A few maps are missing':'Ready for no signal'}</h3><p>${old?'Update to get maps for the new stops.':'Maps, plan and confirmation numbers all open without a signal on this device.'} Saved ${ago(k.at)}, ${mb(k.bytes)}.</p></div><p class="row">${old||k.bad?`<button class="b go" data-pk="${p.id}">Update</button>`:''}<button class="b" data-topo="${p.id}">Open the map</button><button class="b sm" data-pkx="${p.id}">Remove</button></p></div>`;
 }
 

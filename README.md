@@ -17,7 +17,7 @@ On a free GitHub plan, Pages needs a public repository, and the site itself is o
 ## The sections
 
 - **Home** opens with how many parks you have completed and a map. Point at a park for a quick card. Below are the next trip, photos, dates to book, park alerts and the latest log entry. During a trip, Home becomes that day instead: its plan, what's booked, tonight's stay with its confirmation number, and a button to write about it.
-- **Parks** has all 64 parks, with your visits, notes and photos. A park counts as visited once it's in the log, a past trip or a finished plan. You can also mark one by hand.
+- **Parks** has all 64 parks, with your visits, notes and photos. A park counts as visited once it's in the log, a past trip or a finished plan. You can also mark one by hand. Each park's page has the official Park Service map, which stays on your device once you open it. **Settings > Phone app** saves them all, about 140 MB.
 - **Places** lists every state park, historic site, beach, trail and point of interest in your log, with a photo, location, dates and a link.
 - **Trip Log** has a badge for every trip you've taken or committed to. Inside each one are its miles, everything you saw, its hikes and photos, and a map and story for every day. Every log entry belongs to a trip. A trip you've already taken is filled in day by day, all in the Trip Log: add stops in order, say where you slept, or write what you remember and have the day built from it. Each day starts where you slept. A log entry takes over its day. Write it like a journal, and the site picks out the places, hikes and parks for you to check.
 - **Print a book**, on a trip's page, turns the trip into a book with a cover, a route map, every day and its photos. Choose the size, the photos and the cover, then save it as a PDF for your printer or a print shop. The pages are made on your device.
@@ -110,6 +110,7 @@ The key is saved in your shared Firebase settings, which only your two accounts 
 | `tests/`, `.github/workflows/` | Checks that run in a real browser on GitHub for every pull request |
 | `fixpin.js` | The window for changing a place, moving it to another day or adding one from the map |
 | `print.js` | The printed trip book: page layout, preview and PDF |
+| `maps.js` | The Park Service's official park maps: the list, the viewer and offline copies |
 | `papers.js` | The inbox: documents, what they say, and the trips, reservations and permits they go with |
 | `pdf/` | Mozilla's PDF reader, unchanged, under the Apache 2.0 license |
 | `sights.js` | Places: everything you've seen or hiked, inside parks and out, with photos and notes you can change |
@@ -145,4 +146,4 @@ Every pull request runs `tests/site_test.py` on GitHub: it opens every page at p
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-50`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-51`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

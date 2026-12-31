@@ -1482,13 +1482,23 @@ def photos_are_edited_from_the_pencil(b):
 
 @check
 def home_quick_starts(b):
-    """Home has a button to resume the draft changed last, and one to add photos."""
+    """Four quick starts as wide as the box below: write, plan, add photos, and research a park."""
     for phone in (False, True):
         p = Person(b, phone=phone)
         outside(p)
         geocoder(p)
         p.go('home')
         p.wait(300)
+        eq(p.js("[...document.querySelectorAll('#qrow .qt')].map(x=>x.textContent)"), ['Plan your next adventure', 'Organize your photos', 'Research a park'])
+        eq(p.g.inner_text('#qdraft button'), 'New Trip')
+        for w in ((390,) if phone else (1800, 1400, 1100, 800)):
+            p.g.set_viewport_size({'width': w, 'height': 850})
+            p.wait(200)
+            eq(p.js("""(()=>{const M=$('progress').getBoundingClientRect(),R={};for(const c of $('qrow').children){const r=c.getBoundingClientRect();(R[Math.round(r.top)]??=[]).push(r)}return Object.values(R).every(L=>Math.abs(L[0].left-M.left)<2&&Math.abs(L.at(-1).right-M.right)<2)&&[...$('qrow').children].every(c=>c.scrollWidth<=c.clientWidth+1)})()"""), True, f'the chips line up with the map box at {w}')
+        p.g.select_option('#q-park', 'zion')
+        p.wait(400)
+        eq(p.js("[$('pkd').open,$('pkt').textContent,$('q-park').value,view]"), [True, 'Zion', '', 'home'])
+        p.g.click('#pk-x')
         ids = p.js("()=>{const D=plans().slice(0,2);D.forEach((q,i)=>{q.status='idea';q.name='Draft '+i;q.at=Date.now()+i*1000;save(q.id)});home();return D.map(q=>q.id)}")
         assert 'Draft 1' in p.g.inner_text('#qdraft')
         eq(p.js('document.documentElement.scrollWidth-innerWidth'), 0)

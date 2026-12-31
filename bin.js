@@ -1,5 +1,5 @@
 // Recently deleted: what either of you deletes waits here for 30 days, photos and all, and can be put back.
-const BINC={log:'Roadbook entry',pics:'Photo',hikes:'Hike',stays:'Reservation',sights:'Place',past:'Past trip',plans:'Trip'},BIND=30,BINT='You can get it back for 30 days under Settings, Recently deleted.';
+const BINC={log:'Trip Log entry',pics:'Photo',hikes:'Hike',stays:'Reservation',sights:'Place',past:'Past trip',plans:'Trip'},BIND=30,BINT='You can get it back for 30 days under Settings, Recently deleted.';
 const binned=()=>Object.values(HUB.bin).sort((a,b)=>b.when-a.when);
 // Is this picture still part of anything, deleted or not?
 const picUsed=id=>[...Object.values(HUB.log),...Object.values(HUB.pics),...Object.values(HUB.bin).map(x=>x.v)].some(e=>e.photos?.some(p=>p.id===id));

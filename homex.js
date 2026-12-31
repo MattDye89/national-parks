@@ -1,4 +1,4 @@
-// The home screen's own pieces: your trips drawn on the map, totals of everything you've seen, and a random day from the Roadbook.
+// The home screen's own pieces: your trips drawn on the map, totals of everything you've seen, and a random day from the Trip Log.
 const TCOL=['#b9472f','#2f6f86','#7b4a9c','#c07d12','#3f7d3c','#a03a6b','#54606b','#8a4433'];
 const routesOn=()=>gget('parks27tr')!=='0';
 // Every trip you've taken that has places filled in, newest first
@@ -26,7 +26,7 @@ let rnd='';
 const dayPics=e=>[...e.photos.map((_,i)=>thumb(e,i)),...Object.values(HUB.pics).filter(x=>x.date===e.date&&(!x.trip||!e.trip||x.trip===e.trip)).map(x=>thumb(x,0))];
 function rndPick(){const A=entries().filter(e=>e.date<=today()&&filled(e)),B=A.filter(e=>e.text||e.out||e.places.length>1||dayPics(e).length),L=B.length?B:A,M=L.length>1?L.filter(e=>e.id!==rnd&&e.id!==rndPick.last):L;rnd=(M.length?M:L)[Math.floor(Math.random()*(M.length||L.length))]?.id||'';if(rnd)rndPick.last=rnd}
 function rndCard(){
-  if(!HUB.log[rnd])rndPick();const e=HUB.log[rnd];$('rndb').hidden=entries().length<2;if(!e){$('last').innerHTML='<p>Your Roadbook is empty. Write about a day, even from a trip you already took.</p><p style="margin-top:10px"><button class="b go" data-newlog="">New entry</button></p>';return}
+  if(!HUB.log[rnd])rndPick();const e=HUB.log[rnd];$('rndb').hidden=entries().length<2;if(!e){$('last').innerHTML='<p>Your Trip Log is empty. Write about a day, even from a trip you already took.</p><p style="margin-top:10px"><button class="b go" data-newlog="">New entry</button></p>';return}
   const h=homeOf(e),t=h&&tripOf(h),P=dayPics(e),n=t?toD(e.date)-t.a+1:0;
   $('last').innerHTML=`<article class="lc rnd" id="le-${e.id}"><header><div><p class="ld">${E([t?t.name+(n>0&&n<=t.b-t.a+1?`, day ${n}`:''):'',longDate(toD(e.date))].filter(Boolean).join(' · '))}</p><h3>${E(e.title||autoTitle(e)||e.place||'A day on the road')}</h3></div><p class="row">${h?`<button class="b sm" data-day="${e.id}">See the trip</button>`:''}<button class="b sm" data-entry="${e.id}">Edit</button></p></header>${P.length?`<div class="phs">${P.slice(0,8).join('')}</div>`:''}${outList(e)}${longText(e)}${tags(e)}${trekBlock(dayTreks(e.date))}</article>`;hydrate();
 }

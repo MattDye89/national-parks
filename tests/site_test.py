@@ -485,7 +485,7 @@ OLD = """async()=>{const p=blank();p.id='dv';p.name='Death Valley';p.status='don
 
 @check
 def past_trip_day_by_day(b):
-    """A past trip is filled in inside the Roadbook: small towns are found, and each day starts where you slept."""
+    """A past trip is filled in inside the Trip Log: small towns are found, and each day starts where you slept."""
     p = Person(b, phone=True)
     geocoder(p)
     p.js(OLD)
@@ -727,7 +727,7 @@ def photos_page_stays_still(b):
     p.js("""async()=>{for(let i=20;i<26;i++){await idb.put('img','thumbs/q'+i,{d:imgMem.get('thumbs/q8'),up:true});await hubSet('pics','p'+i,{...cl(HUB.pics.p8),id:'p'+i,photos:[{id:'q'+i,cap:'New '+i}]})}}""")
     p.wait(1500)
     eq(p.js('allPics().length'), 13)
-    eq(p.js('[seen.blank,seen.back,seen.low]'), [0, 0, 7], 'photos blanked, came back, or dropped out')
+    eq(p.js('[seen.blank,seen.back,seen.low]'), [0, 0, 6], 'photos blanked, came back, or dropped out (one of the seven is the cover)')
     assert p.g.is_visible('#gal .blk')
     p.go('trips')
     eq(p.js("document.querySelectorAll('#v-trips [data-stab=bin]').length"), 0, 'only on the Photos page')
@@ -1190,7 +1190,7 @@ def been_there_is_a_living_list(b):
     eq(p.js("sgL.map(s=>s.n).sort()"), ['Alabama Hills', 'Badwater Basin', 'Dantes View', 'Golden Canyon', 'Mosaic Canyon'])
     assert not p.g.locator('#v-sights .phead').count(), 'the heading is gone'
     eq(p.js("Math.round($('sgtop').getBoundingClientRect().top-document.querySelector('header').getBoundingClientRect().bottom)"), 0, 'filters sit at the top edge')
-    # Renaming changes the Roadbook too, and the words you wrote still link
+    # Renaming changes the Trip Log too, and the words you wrote still link
     p.g.click('.sgb h3 button:text("Mosaic Canyon")')
     p.g.fill('#e-n', 'Mosaic Canyon Trail')
     p.g.select_option('#e-k', 'hike')
@@ -1257,7 +1257,7 @@ def home_shows_routes_totals_and_a_random_day(b):
     p.g.click('#hstat [data-sgk=poi]')
     p.wait(300)
     eq(p.js("[view,sgf.k]"), ['sights', 'poi'])
-    eq(p.js("[...document.querySelectorAll('#nav a')].map(a=>a.textContent)"), ['Home', 'Parks', 'Roadbook', 'Planner', 'Photos', 'Places', 'Settings'])
+    eq(p.js("[...document.querySelectorAll('#nav a')].map(a=>a.textContent)"), ['Home', 'Parks', 'Trip Log', 'Planner', 'Photos', 'Places', 'Settings'])
     p.c.close()
 
 
@@ -1288,6 +1288,101 @@ def small_fixes_hold(b):
         p.wait(150)
         eq(p.js("(t=>[...document.querySelectorAll('#sgch .chip')].filter(c=>{const a=c.getBoundingClientRect();return a.right>t.left+1&&a.bottom>t.top+1&&a.top<t.bottom-1}).length+(document.documentElement.scrollWidth>innerWidth))(document.querySelector('.sgtl').getBoundingClientRect())"), 0, f'filters overlap at {w}')
     eq(p.js("(c=>c.querySelector('.sgp').getBoundingClientRect().bottom<=c.querySelector('.sgb').getBoundingClientRect().top+1&&c.offsetWidth<330)(document.querySelector('.sgc'))"), True)
+    p.c.close()
+
+
+@check
+def phone_tabs_all_fit(b):
+    """Places is a tab along the bottom of a phone, and all the labels fit on small screens."""
+    p = Person(b, phone=True)
+    eq(p.js("[...document.querySelectorAll('#tabbar>*')].map(x=>x.textContent.trim())"), ['Home', 'Parks', 'Trip Log', 'Planner', 'Photos', 'Places', 'More'])
+    eq(p.js("[document.title,document.querySelector('h1').textContent]"), ['Trip Hub', 'Trip Hub'])
+    p.g.click('#tabbar [data-tab=sights]')
+    p.wait(200)
+    eq(p.js("[view,document.querySelector('#tabbar [aria-current]').textContent.trim()]"), ['sights', 'Places'])
+    for w in (430, 393, 375, 320):
+        p.g.set_viewport_size({'width': w, 'height': 700})
+        p.wait(150)
+        eq(p.js("(L=>L.every((r,i)=>r.left>=0&&r.right<=innerWidth&&(!i||r.left>=L[i-1].right+2)))([...document.querySelectorAll('#tabbar>*')].map(x=>{const g=document.createRange();g.selectNodeContents(x.lastChild);return g.getBoundingClientRect()}))"), True, f'labels touch at {w}')
+    p.g.click('#moreb')
+    eq(p.js("[...document.querySelectorAll('#moremenu a')].map(a=>a.textContent)"), ['Settings'])
+    p.c.close()
+
+
+ALBUM = """async()=>{const c=document.createElement('canvas');c.width=60;c.height=40;c.getContext('2d').fillRect(0,0,60,40);const d=c.toDataURL('image/jpeg'),out=[];let n=0;
+  for(const [s,lat,lon,park,date,k,trip] of [['Rialto Beach',47.921,-124.638,'olym','2024-10-24',6,'t9'],['Hoh Rain Forest',47.861,-123.935,'olym','2024-10-24',21,'t9'],['Mosaic Canyon',36.571,-117.144,'deva','2023-03-05',7,'dv'],['',null,null,'','2024-10-27',3,'t9']])
+    for(let i=0;i<k;i++){const id='z'+(++n);for(const x of ['photos/','thumbs/'])await idb.put('img',x+id,{d,up:true});out.push(['pics','p'+n,{id:'p'+n,date,title:'',text:'',parks:park?[park]:[],place:s,places:s?[{n:s,c:'poi',lat,lon}]:[],lat,lon,geo:1,...(s?{}:{nl:1}),trip,by:'A',photos:[{id,cap:''}]}])}
+  await hubSet('past','t9',{id:'t9',name:'Olympic',start:'2024-10-20',end:'2024-10-30',parks:['olym'],url:'',note:''});hubMany(out)}"""
+
+
+@check
+def photos_by_place(b):
+    """Photos sit in chapters by place, beside a map whose stacks lead to them and which follows as you scroll."""
+    for phone in (False, True):
+        for google in (True, False):
+            p = Person(b, phone=phone)
+            outside(p)
+            geocoder(p)
+            p.c.route('https://basemap.nationalmap.gov/**', lambda r: r.abort())
+            p.js(DV)
+            p.js(ALBUM)
+            if google:
+                p.js("()=>{gset(GK,'K');gAuto()}")
+            p.go('photos')
+            p.wait(1500)
+            eq(p.js("[...document.querySelectorAll('#gal .gch h3')].map(x=>x.textContent)"), ['Olympic National Park', 'Death Valley National Park', 'No place yet'])
+            eq(p.js("[PM.mode,document.documentElement.scrollWidth-innerWidth,[...document.querySelectorAll('.pmb:not([hidden]) b')].reduce((n,x)=>n+ +x.textContent,0)]"), ['g' if google else 'o', 0, 34])
+            assert '2 places' in p.g.inner_text('#gwhere')
+            # Long sections open on request
+            n = p.g.locator('#gal .gp').count()
+            p.js("document.querySelector('[data-abmore]').click()")
+            p.wait(300)
+            assert p.g.locator('#gal .gp').count() > n
+            # A stack leads to its photos, and the map moves in on that place
+            p.js("[...document.querySelectorAll('.pmb')].find(x=>/Mosaic/.test(x.dataset.pm)).click()" if google else "PM.pick({target:[...document.querySelectorAll('.pmb')].find(x=>/Mosaic/.test(x.dataset.pm))})")
+            p.wait(3200)
+            eq(p.js("PM.on"), 'Death Valley National Park|Mosaic Canyon')
+            assert 'Mosaic Canyon' in p.g.inner_text('#gwhere') and 'Death Valley' in p.g.inner_text('#gwhere')
+            eq(p.js("(h=>{const t=h.getBoundingClientRect().top-abTop();return t>=-2&&t<40})([...document.querySelectorAll('.gch')][1])"), True, 'its heading lands just below the parts that stay put')
+            # Back at the top, the whole map
+            p.js("scrollTo(0,0)")
+            p.wait(900)
+            eq(p.js("[PM.on,[...document.querySelectorAll('.pmb:not([hidden])')].length>1]"), ['', True])
+            # Swiping follows the page
+            eq(p.js("galSeq().length"), 37)
+            p.js("$('gmhide').click()")
+            p.wait(200)
+            eq(p.js("[$('gmapw').hidden,$('gmshow').hidden]"), [True, False])
+            p.js("$('gmshow').click()")
+            p.js("document.querySelector('[data-abby=m]').click()")
+            p.wait(200)
+            eq(p.js("[...document.querySelectorAll('#gal .sh')].map(x=>x.textContent).concat($('gmapw').hidden)"), ['October 2024', 'March 2023', True])
+            p.c.close()
+
+
+@check
+def photos_can_be_given_a_place(b):
+    """Photos with no location are chosen together and given one, which moves them to its chapter. Undo puts them back."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js(ALBUM)
+    p.js("()=>{gset(GK,'K');gAuto()}")
+    p.go('photos')
+    p.wait(1200)
+    p.js("document.querySelector('[data-abadd]').click()")
+    p.wait(200)
+    eq(p.js("$('gsl').disabled"), True)
+    p.js("for(const b of [...document.querySelectorAll('[data-gpk]')].slice(-3))b.click()")
+    p.js("$('gsl').click()")
+    p.wait(300)
+    p.js("FX.put({n:'Zabriskie Point',c:'poi',lat:36.42,lon:-116.8112});$('xdlg').close()")
+    p.wait(500)
+    eq(p.js("AB.C.map(c=>c.n+' '+c.ps.length)"), ['Death Valley National Park 10', 'Olympic National Park 27'])
+    p.js("$('undo').click()")
+    p.wait(400)
+    eq(p.js("AB.C.map(c=>c.n+' '+c.ps.length)"), ['Olympic National Park 27', 'Death Valley National Park 7', 'No place yet 3'])
     p.c.close()
 
 

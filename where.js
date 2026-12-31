@@ -103,5 +103,5 @@ function picWhere(e,p){
   const one=e.places.filter(x=>x.lat!=null),pt=p.la!=null?{lat:p.la,lon:p.lo}:e.lat!=null?{lat:e.lat,lon:e.lon}:HUB.pics[e.id]||one.length&&one.every(x=>crow(x,one[0])<12)?one[0]:null;
   const u=p.la!=null?unitAt(p.la,p.lo):null,ks=u?.park?[u.park]:e.parks.length===1||HUB.pics[e.id]?e.parks:[],own=e.places.find(x=>x.c==='state'||/\b(National|State) (Park|Monument|Historic|Seashore|Recreation|Beach|Memorial|Preserve)/i.test(x.n)),parks=ks.length?ks.map(PARKN):u?.n?[u.n]:own&&(HUB.pics[e.id]||one.length===1)?[own.n]:[];
   const town=townOf(pt),spot=HUB.pics[e.id]?(e.place&&!/^Near /.test(e.place)?e.place.split(', ')[0]:e.places[0]?.n||''):one.length===1?one[0].n:'';
-  return {spot:parks.includes(spot)?'':spot,town,line:[town,...parks].filter(Boolean).join(' · ')};
+  return {spot:parks.includes(spot)?'':spot,town,line:[town,...parks].filter(Boolean).join(' · '),pt,parks};
 }

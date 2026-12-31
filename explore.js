@@ -98,7 +98,7 @@ addEventListener('pointerup',pullEnd(true));addEventListener('pointercancel',pul
 // A landmark named on Google's own map can be added too. Its pin is the spot you pressed.
 async function gPoi(id,p){
   const x={id:'g'+flat(id).slice(0,30),n:'Selected place',c:'poi',lat:p.lat,lon:p.lon,d:'',s:90,g:id};if(gUsed()>=SG.cap){toast('This device reached its monthly limit for Google places.');return}gUsed(1);
-  try{const {Place}=await google.maps.importLibrary('places'),q=new Place({id});await q.fetchFields({fields:['displayName','types','rating','userRatingCount','websiteURI']});x.n=str(q.displayName,80)||x.n;x.rate=q.rating||0;x.rn=q.userRatingCount||0;x.w=web(str(q.websiteURI,500).replace(/^http:/,'https:'));const T=q.types||[];x.c=T.includes('locality')?'town':T.some(v=>/state_park/.test(v))?'state':T.some(v=>/museum|histor|monument/.test(v))?'hist':T.some(v=>/hiking/.test(v))?'hike':T.some(v=>/campground|rv_park/.test(v))?'camp':T.some(v=>/lodging|hotel/.test(v))?'hotel':T.some(v=>/restaurant|cafe|food/.test(v))?'food':'poi';WY.extra=x;WY.v++;wayPick(x.id)}
+  try{const {Place}=await google.maps.importLibrary('places'),q=new Place({id});await q.fetchFields({fields:['displayName','types','rating','userRatingCount','websiteURI']});x.n=str(q.displayName,80)||x.n;x.rate=q.rating||0;x.rn=q.userRatingCount||0;x.w=web(str(q.websiteURI,500).replace(/^http:/,'https:'));x.c=kindG(q.types||[],x.n)||'poi';WY.extra=x;WY.v++;wayPick(x.id)}
   catch{toast('Google didn\'t return that place. Check that Places API (New) is on for your key.')}
 }
 

@@ -18,14 +18,14 @@ function putSeq(t,arr){
   for(const [s,L,home] of G){if(!L.length)continue;const r=c.rows.find(r=>r.s===s),l=home?c.back:r.l,n=home?c.ret:r.t+1,P=l.parts||[],all=P.reduce((q,p)=>q+p.hr,0)||1;let h=0,k=0,lo=0;
     for(const a of L){if(hasPin(a.v)&&P[k])h+=P[k++].hr;let d=Math.min(n-1,Math.floor(h/all*n));const kept=a.own===(home?'home':s.k)&&Number.isInteger(a.v.w)?(home?a.v.w-1:a.v.w+r.t):null;if(kept!==null&&kept>=lo&&kept<n)d=kept;d=Math.max(0,lo,d);lo=d;a.w=home?d+1:d-r.t}put(s,L,home)}
 }
-const stopFrom=o=>{const {k,id,...r}=mk({id:PARKS[o.id]?o.id:'',n:str(o.n,60),lat:o.lat,lon:o.lon}),s={k,id,...r};if(PARKS[o.id])return s;s.d=1;if(KP[o.c])s.c=o.c;if(o.note)s.note=str(o.note,500);if(o.c==='hotel'||o.c==='camp')s.x={[newId()]:{n:s.n,c:o.c,lat:o.lat,lon:o.lon}};return s};
+const stopFrom=o=>{const {k,id,...r}=mk({id:PARKS[o.id]?o.id:'',n:str(o.n,60),lat:o.lat,lon:o.lon}),s={k,id,...r};if(PARKS[o.id])return s;s.d=1;if(KP[o.c])s.c=o.c;Object.assign(s,gid(o));if(o.note)s.note=str(o.note,500);if(o.c==='hotel'||o.c==='camp')s.x={[newId()]:{n:s.n,c:o.c,lat:o.lat,lon:o.lon,...gid(o)}};return s};
 const endIdx=t=>insAt===null?seqOf(t).length:Math.min(insAt,seqOf(t).length);
 // Puts a place where the add box is open. Parks, towns, hotels and campgrounds start as a night. Anything else starts as a quick stop.
 function addHere(o){
   const t=t2();if(!hasPin(o)&&!PARKS[o.id]){const q=flat(o.n),p=POOL.find(p=>flat(p.n)===q)||POOL.find(p=>flat(p.n.split(',')[0])===q);if(p)o=PARKS[p.id]||{...p,c:'town'};else if(!t.stops.length){toast(`${o.n} isn't in the built-in list. Try a town nearby, or choose a point on the map.`);return}}
   const j=endIdx(t),stay=hasPin(o)&&(nights(o)||!t.stops.length),was=stats(plan()).mi;
-  commit(p=>{const q=p.trips[0],A=seqOf(q);A.splice(j,0,stay?{s:stopFrom(o)}:{v:{i:newId(),n:str(o.n,80),c:KIND[o.c]&&!/^(hotel|camp)$/.test(o.c)?o.c:'poi',lat:o.lat??null,lon:o.lon??null}});putSeq(q,A);if(insAt!==null){insAt=j+1;delete q.auto}else autoSort(q)},true);
-  const mi=stats(plan()).mi-was;toast(`${o.n} added${stay?'':' as a quick stop'}${mi>0?`, about ${N(mi)} more miles`:''}.`,true);if(!TOUCH)$('pl-n')?.focus({preventScroll:true});
+  commit(p=>{const q=p.trips[0],A=seqOf(q);A.splice(j,0,stay?{s:stopFrom(o)}:{v:{i:newId(),n:str(o.n,80),c:KIND[o.c]&&!/^(hotel|camp)$/.test(o.c)?o.c:'poi',lat:o.lat??null,lon:o.lon??null,...gid(o)}});putSeq(q,A);if(insAt!==null){insAt=j+1;delete q.auto}else autoSort(q)},true);
+  const mi=stats(plan()).mi-was;toast(`${o.n} added${stay?'':' as a quick stop'}${mi>0?`, about ${N(mi)} more miles`:''}.`,true);if(!TOUCH.matches)$('pl-n')?.focus({preventScroll:true});
 }
 const stepPt=()=>{const t=t2(),A=seqOf(t).slice(0,endIdx(t)).map(a=>a.s||a.v).filter(hasPin);return A.at(-1)||startPt(t)};
 FINDIN['pl-n']={near:()=>{const p=stepPt();return {lat:p.lat,lon:p.lon,n:p.n}},day:()=>{const t=t2(),A=seqOf(t),j=endIdx(t);return [A[j-1],A[j]].filter(Boolean).map(a=>a.s||a.v).filter(hasPin)},kind:()=>'',put:o=>addHere(o),park:k=>addHere(PARKS[k])};
@@ -39,7 +39,7 @@ const dropRow=k=>commit(p=>{const t=p.trips[0];putSeq(t,seqOf(t).filter(a=>rowKe
 function swapRow(k){
   let n='';commit(p=>{const t=p.trips[0],A=seqOf(t),j=A.findIndex(a=>rowKey(a)===k),a=A[j];if(!a)return;
     if(a.v){n=a.v.n;A[j]={s:stopFrom(a.v)}}else{const s=a.s;n=s.n;const own=Object.entries(s.x||{}).filter(([,x])=>!bed(x)&&x.w!==undefined&&!(x.rt||x.w<0)).sort((p,q)=>p[1].w-q[1].w||(p[1].o??0)-(q[1].o??0)).map(([i,x])=>{const {rt,w,o,...v}=x;return {v:{i,...v}}});
-      A.splice(j,1,{v:{i:newId(),n:s.n,c:s.c&&!/^(hotel|camp)$/.test(s.c)?s.c:'town',lat:s.lat,lon:s.lon,...(s.note?{note:s.note}:{})}},...own);if(sel===k)sel=null}
+      A.splice(j,1,{v:{i:newId(),n:s.n,c:s.c&&!/^(hotel|camp)$/.test(s.c)?s.c:'town',lat:s.lat,lon:s.lon,...gid(s),...(s.note?{note:s.note}:{})}},...own);if(sel===k)sel=null}
     putSeq(t,A)});toast(`${n} is now ${seqOf(t2()).some(a=>a.s?.n===n)?'an overnight stop':'a quick stop'}. Dates updated.`,true);
 }
 
@@ -70,7 +70,7 @@ function stopRow(t,r){
 }
 function stopClick(b,D){
   if(b.id==='pl-go'){sgGo('pl-n');return true}
-  if(D.insat){insAt=D.insat==='x'?null:+D.insat;sgShut();render();if(insAt!==null){if(!TOUCH)$('pl-n')?.focus({preventScroll:true});$('pl-n')?.scrollIntoView({block:'nearest'})}return true}
+  if(D.insat){insAt=D.insat==='x'?null:+D.insat;sgShut();render();if(insAt!==null){if(!TOUCH.matches)$('pl-n')?.focus({preventScroll:true});$('pl-n')?.scrollIntoView({block:'nearest'})}return true}
   if(D.swap){swapRow(D.swap);return true}
   if(D.rmv){const n=seqOf(t2()).find(a=>a.v?.i===D.rmv)?.v.n;dropRow(D.rmv);if(n)toast(n+' removed.',true);return true}
   return false;

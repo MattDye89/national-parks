@@ -1425,7 +1425,7 @@ def each_trip_has_its_own_book(b):
     a.js("openTrip('dv')")
     a.wait(500)
     a.g.click('.tbb')
-    eq(a.g.locator('.bko').count(), 3)
+    eq(a.g.locator('.bko').count(), 4)
     a.g.click('[data-bks=c]')
     a.g.click('[data-bkc="4"]')
     eq(a.js("[HUB.past.dv.book,document.querySelector('.bko.on').dataset.bks,document.querySelectorAll('#v-trip .tbb .wide').length]"), ['c4', 'c', 1])
@@ -1833,6 +1833,48 @@ def slideshow_plays_itself(b):
 
 
 @check
+def book_mixes_photos_into_the_story(b):
+    """A photo sits on the page that talks about its place, pieces land on the page, a print opens larger, and a page can be dragged."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js("""async()=>{const mk=c=>{const v=document.createElement('canvas');v.width=600;v.height=400;const g=v.getContext('2d');g.fillStyle=c;g.fillRect(0,0,600,400);return v.toDataURL('image/jpeg',.8)};
+      for(let i=0;i<4;i++){const d=mk(`hsl(${i*80} 50% 50%)`);for(const k of ['photos/','thumbs/'])await idb.put('img',k+'sx'+i,{d,up:true})}
+      const e=Object.values(HUB.log).find(e=>ofTrip(e,'dv')&&e.places.some(p=>p.n==='Badwater Basin')),n='Badwater Basin';
+      await hubSet('log',e.id,{...e,text:'We were up early and packed the car in the dark. '.repeat(9)+'Then we walked out on the salt at '+n+' and it was the best hour of the day. '+'The road back was quiet. '.repeat(6),photos:[0,1,2,3].map(i=>({id:'sx'+i,cap:'',...(i===3?{pn:n}:{})}))})}""")
+    p.js("openTrip('dv')")
+    p.js("pbSave({de:'For Mom and Dad'})")
+    p.g.click('[data-tbook]')
+    p.g.wait_for_selector('.bs.in .bs-pg canvas', timeout=20000)
+    p.js("()=>{clearTimeout(TBK.S.t);TBK.S.setPlay(false)}")
+    assert 'A note from us' in p.js("TBK.B.pages.map(p=>p.l)")
+    i = p.js("TBK.B.pages.findIndex(p=>p.k==='day'&&p.ph.some(x=>x.id==='sx3'))")
+    assert i > 0, 'the tagged photo is on a story page'
+    words = p.js("""async i=>{let s='';const o=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){s+=t+' ';return o.call(this,t,...a)};await pbDraw(document.createElement('canvas'),TBK.B,i,1,0);CanvasRenderingContext2D.prototype.fillText=o;return s}""", i)
+    assert 'salt at' in words, 'beside the words about it'
+    p.js("i=>TBK.S.jump(i)", i)
+    p.wait(3000)
+    assert p.g.locator('.bs-pop').count() and not p.g.locator('.bs-pop.off').count()
+    p.g.locator('.bs-pop[data-ph]').first.click()
+    p.g.wait_for_selector('.bs-big figure')
+    p.g.keyboard.press('Escape')
+    p.wait(200)
+    eq(p.js("[$('bkd2').open,TBK.S.big.hidden]"), [True, True], 'Escape closes the photo, not the book')
+    at, (w, h) = p.js('TBK.S.p'), p.js('[innerWidth,innerHeight]')
+    for far, moved in ((.1, False), (.55, True)):
+        p.g.mouse.move(w * .8, h * .6)
+        p.g.mouse.down()
+        p.g.mouse.move(w * (.8 - far / 2), h * .6, steps=4)
+        p.g.mouse.move(w * (.8 - far), h * .6, steps=4)
+        p.wait(900)
+        p.g.mouse.up()
+        p.wait(2500)
+        eq(p.js('[TBK.S.p!==' + str(at) + ',TBK.S.busy]'), [moved, False])
+    p.c.close()
+
+
+@check
 def shared_book_opens_for_anyone(b):
     """A shared book opens with no account, holds only its pages, needs the owner's rule first, and stops when it's turned off."""
     a = Person(b, 'a@x.com')
@@ -1885,6 +1927,7 @@ def shared_book_opens_for_anyone(b):
     g.wait_for_selector('.bs.in .bs-pg img', timeout=20000)
     eq(g.title(), 'Death Valley')
     g.wait_for_selector('.bs-rt', timeout=9000)
+    g.wait_for_selector('.bs-pop:not(.off) img', state='attached', timeout=30000)   # the loose pieces came along
     eq(g.locator('#bs-sh,#bs-pr').count(), 0)
     eq(bad, [])
     # Turned off, the link stops and the pages are gone

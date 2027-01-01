@@ -1,17 +1,17 @@
 // Your trip as a book, on screen: opens the slideshow, and shares it with people who don't have an account here.
 const SHPX=1080,SHC='23456789abcdefghjkmnpqrstuvwxyz';
 // How long each page stays up, in milliseconds. Words get time to be read.
-const bkTime=p=>({cover:2600,title:4600,map:8200,photos:4300+(p.ph?.length||1)*650,list:6500,back:3600,blank:400,parks:6000})[p.k]??Math.min(26000,4200+(p.w||0)*250+(p.ph?.length||0)*500);
+const bkTime=p=>({cover:2600,title:7500,map:8600,glance:6500,toc:6500,park:9000,fav:8000,end:4200,photos:4300+(p.ph?.length||1)*650,list:6500,back:3600,blank:400})[p.k]??Math.min(26000,4200+(p.w||0)*250+(p.ph?.length||0)*500);
 const TBK={
   id:'',S:null,run:0,old:false,
   async open(at=0){
     const id=tv,d=$('bkd2');this.shut();this.id=id;const run=++this.run;d.innerHTML='<div class="bs in"><p class="bs-load" role="status" id="bs-ld">Gathering your photos</p><div class="bs-top bs-ui"><b></b><button type="button" class="bs-w" id="bs-x">Close</button></div></div>';if(!d.open)d.showModal();const ok=()=>run===this.run&&d.open;
-    await Promise.all([PBF.t(20),PBF.b(12,400),PBF.b(12,500),PBF.b(12,600),PBF.b(12,700),PBF.b(12,800)].map(f=>document.fonts?.load(f).catch(()=>{})));
+    await Promise.all([PBF.t(20),PBF.h(20,700),PBF.b(12,400),PBF.b(12,500),PBF.b(12,600),PBF.b(12,700),PBF.b(12,800)].map(f=>document.fonts?.load(f).catch(()=>{})));
     const D=pbDays(id);await pbSizes(D.flatMap(d=>d.ph.map(p=>p.id)),(a,b)=>{const l=$('bs-ld');if(ok()&&l)l.textContent=`Gathering your photos, ${a} of ${b}`});if(!ok())return;wantRoads(D.flatMap(d=>d.runs));
     const B=pbPages(id,true);this.B=B;this.sig=pbSig();this.old=false;
-    this.S=new BookShow(d,{W:B.W,H:B.H,title:B.name,at,pages:B.pages.map(p=>({l:p.l,t:bkTime(p),geo:()=>p.geo})),close:()=>d.close(),get:async(i,w)=>{const c=document.createElement('canvas');await pbDraw(c,B,i,w/B.W,0,null,true);return c},
+    this.S=new BookShow(d,{W:B.W,H:B.H,title:B.name,at,pages:B.pages.map(p=>({l:p.l,t:bkTime(p),geo:()=>p.geo,pops:()=>p.pops})),close:()=>d.close(),get:async(i,w)=>{const c=document.createElement('canvas');await pbDraw(c,B,i,w/B.W,0,null,true);return c},
       buttons:`${HOSTED?'':'<button type="button" class="bs-w" id="bs-sh">Share</button>'}<button type="button" class="bs-w" id="bs-pr">Print it</button>`});
-    this.S.hold=()=>$('pbx').open||$('shd').open||$('pbd').open||$('bookd').open;await this.S.open(!at);
+    this.S.photo=k=>pbPic(k,true);this.S.hold=()=>$('pbx').open||$('shd').open||$('pbd').open||$('bookd').open;await this.S.open(!at);
   },
   shut(){this.S?.end();this.S=null},
   stale(){this.old=!!this.S},
@@ -40,7 +40,9 @@ async function shMake(){
     // A one-line test page first, so nothing else goes up until people could actually see it
     await shPut(id+'_t',{ok:1});const r=await fetch(shRest(id+'_t'),{cache:'no-store'});Promise.resolve(db.update('shared/'+id+'_t',()=>null)).catch(()=>{});if(!ok())return;if(r.status===403||r.status===401){shSay='';shDraw('rule');return}if(!r.ok)throw Error('rest '+r.status);
     const B=TBK.id===id0&&TBK.B&&TBK.sig===pbSig()?TBK.B:(await pbSizes(pbDays(id0).flatMap(d=>d.ph.map(p=>p.id)),()=>{}),pbPages(id0,true)),n=B.pages.length,c=document.createElement('canvas'),M=[],r1=a=>Math.round(a*10)/10;
-    for(let i=0;i<n;i++){if(!ok())return;say(`Sending page ${i+1} of ${n}. Keep this open.`,i/n);await pbDraw(c,B,i,SHPX/B.W,0,null,true);let d='';for(const q of [.84,.74,.62,.5]){d=c.toDataURL('image/jpeg',q).split(',')[1];if(d.length<9e5)break}await shPut(id+'_'+i,{d});
+    for(let i=0;i<n;i++){if(!ok())return;say(`Sending page ${i+1} of ${n}. Keep this open.`,i/n);await pbDraw(c,B,i,SHPX/B.W,0,null,true);// The loose pieces go up beside the page, so they can still land one by one. If that's too much for one record, they're drawn onto the page.
+      let rec=null;for(const q of [.84,.7,.55]){const d=c.toDataURL('image/jpeg',q).split(',')[1],p=JSON.stringify((B.pages[i].pops||[]).map(o=>({b:o.b.map(r1),r:+o.r.toFixed(3),k:(o.ink?1:0)+(o.near?2:0)+(o.thud?4:0),ph:o.ph?1:0,d:o.el.toDataURL(o.ink?'image/png':'image/jpeg',q)})));if(d.length+p.length<9.4e5){rec={d,p};break}}
+      if(!rec){await pbDraw(c,B,i,SHPX/B.W,0,null,false);for(const q of [.8,.66,.5]){rec={d:c.toDataURL('image/jpeg',q).split(',')[1]};if(rec.d.length<9e5)break}}await shPut(id+'_'+i,rec);
       const p=B.pages[i],g=p.geo&&{b:p.geo.b.map(r1),pins:p.geo.pins.map(a=>a.map(r1)),paths:p.geo.paths.map(q=>{const s=Math.max(1,Math.ceil(q.p.length/220));return {k:q.k,p:q.p.filter((_,j)=>j%s===0||j===q.p.length-1).map(a=>a.map(r1))}})};M.push({l:p.l,t:bkTime(p),...(g?{g}:{})})}
     c.width=c.height=0;let j=JSON.stringify(M);if(j.length>8e5)j=JSON.stringify(M.map(({l,t})=>({l,t})));await shPut(id,{title:B.name,when:B.when,w:B.W,h:B.H,n,at:Date.now(),pages:j});if(was&&was.n>n)await shDel(id,n,was.n);if(tv!==id0)return;
     shSay='';pbSave({sh:`${id}:${n}:${Date.now()}`});if($('shd').open)shDraw();toast(was?'The shared book is up to date.':'Your book has a link.');

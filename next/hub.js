@@ -278,7 +278,7 @@ const PRE0=new Map(PRE.flatMap(p=>p.trips.map(t=>[p.id+'_'+t.k,t]))),ours=p=>!!(
 function plansView(){
   const PL=plans(),card=p=>{const [a,b]=planSpan(p),s=stats(p),k=planParks(p),A=planDays(p).filter(D=>D.kind==='stop'),h=A.filter(D=>dayItems(D).some(x=>!bed(x))).length,n=entries().filter(e=>ofTrip(e,p.id)).length,on=p.status==='next';return `<article class="tc tap">${strip(k)}<div><h3><button class="hit" data-open="${p.id}">${E(p.name)}</button></h3><p>${s.days?dates(a,b):'No parks yet'}</p>${s.days?`<p class="m">${pl(k.length,'park')}, ${pl(s.days,'day')}, ${N(s.mi)} miles${s.flights?', '+pl(s.flights,'flight'):''}</p>`:''}${A.length&&!on?`<div class="prog" role="img" aria-label="${h} of ${A.length} days planned"><i style="width:${h/A.length*100}%"></i></div><p class="m">${h} of ${A.length} days planned</p>`:''}${p.par?`<p class="m">From ${E(P[p.par]?.name||'an earlier plan')}</p>`:''}<div class="row"><button class="b sm" data-details="${p.id}">Bookings and details</button>${n?`<button class="b sm" data-trip="${p.id}">Trip Log</button>`:''}${PL.length>1?`<button class="rm" data-x="${p.id}" aria-label="Delete ${E(p.name)}">Delete</button>`:''}</div></div></article>`},D0=PL.filter(p=>!p.status||p.status==='idea'),mine=D0.filter(ours),on=PL.filter(p=>p.status==='next');
   if(!$('wzia').firstChild)$('wzia').innerHTML=['arch','glac','olym','acad'].map(k=>ART(k)).join('');
-  {const n=HOSTED?0:paperBox().length;$('pl-in').hidden=HOSTED;$('pl-in').textContent=n?`Inbox (${n})`:'Inbox'}
+  {const n=HOSTED?0:paperBox().length;$('pl-in').hidden=HOSTED;$('pl-in').textContent=n?`Upload Trip Docs (${n})`:'Upload Trip Docs'}
   $('planl').innerHTML=nxPlans(on,mine,card);
 }
 
@@ -389,6 +389,6 @@ function hubInit(){
   $('l-file').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)addShots(f)});
   $('ldlg').addEventListener('input',e=>{if(e.target.dataset.cap!==undefined)form.photos[+e.target.dataset.cap].cap=e.target.value;keepDraft()});
   for(const d of ['ldlg','tdlg','sdlg'])$(d).addEventListener('cancel',e=>{if(e.target!==$(d))return;e.preventDefault();$(d[0]+'-err').textContent='Save or cancel this first.'});
-  if(HOSTED)claude.use('assets').then(a=>{assets=a;if(view==='photos')photosView()}).catch(()=>{});new ResizeObserver(()=>{if(view==='home')home();}).observe($('pmap').parentElement);
+  if(HOSTED)claude.use('assets').then(a=>{assets=a;if(view==='photos')photosView()}).catch(()=>{});new ResizeObserver(()=>{if(view==='parks')prgMap()}).observe($('pmap').parentElement);
   phoneInit();hubLoad();
 }

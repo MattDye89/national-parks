@@ -214,7 +214,7 @@ function settings(){
   if(document.activeElement!==$('npskey'))$('npskey').value=SET.nps||'';if(document.activeElement!==$('set-rk'))$('set-rk').value=SET.rk||'';$('set-gem').checked=!!SET.gem;$('aihost').textContent=HOSTED?'mattdye89.github.io':location.hostname;phoneSet();$('npsm').textContent=HOSTED?'Alerts work on your own site, not inside Claude. A key saved here is not used.':[CLOUD?user?SET.nps?'Saved to your shared account. It works in every browser where either of you signs in.':'':'Sign in first, so the key saves to your shared account and works in every browser.':'',alErr||(AL.at?'Last checked '+ago(AL.at)+'.':'')].filter(Boolean).join(' ');$('hostb').hidden=!HOSTED;
   $('setsum').innerHTML=`<p><b>About ${Math.round(cap()*4)/4} hours of driving fit in a day</b>, between ${clock(SET.go)} and ${SET.arr===24?'midnight':clock(SET.arr)} with breaks.</p>${plans().filter(p=>ours(p)||p.status==='next').map(p=>{const s=stats(p);return `<p>${E(p.name)}: ${pl(s.days,'day')}, ${pl(s.wk,'weekday')}, ${N(s.hr)} hours driving, about $${N(Math.round(s.cost/100)*100)}</p>`}).join('')}`;
 }
-const VIEWS={home,parks,sights,trips,trip:tripView,build:buildView,plans:plansView,tour:tourView,wiz:wizView,days:daysView,guide:guideView,way:wayView,photos:photosView,settings,plan:()=>{planView();parkView()},bookings};
+const VIEWS={home,parks:parksView,sights,trips,trip:tripView,build:buildView,plans:plansView,tour:tourView,wiz:wizView,days:daysView,guide:guideView,way:wayView,photos:photosView,settings,plan:()=>{planView();parkView()},bookings};
 // Fields whose half-typed text must survive an update from the other person
 const TYPES='main input:not([type=checkbox]):not([type=date]):not([type=search]),main textarea,.ie';let drawing=false;
 // On narrow screens the rows of buttons scroll, so bring the chosen one into view
@@ -388,7 +388,7 @@ addEventListener('pointerup',e=>{if(dg&&e.pointerId===dg.id)dragEnd(true)});addE
 document.addEventListener('click',e=>{if(supp){e.stopPropagation();e.preventDefault();supp=false}},true);
 document.addEventListener('keydown',e=>{
   const kk=e.target.closest?.('.dpin,[data-cday]');if(kk&&(e.key==='Enter'||e.key===' ')){e.preventDefault();kk.dispatchEvent(new MouseEvent('click',{bubbles:true}));return}
-  const dk=e.target.closest?.('.dot');if(dk&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(dk.dataset.info&&view==='home'){hoverOpen(dk,true);return}if(dk.dataset.info||dk.dataset.day||dk.dataset.pin){dk.dispatchEvent(new MouseEvent('click',{bubbles:true}));return}const id=dk.dataset.p;dk.dataset.miss?miss(id):dot(dk.dataset.go);(pop?$('popd'):document.querySelector(`.dot[data-p="${id}"]`))?.focus();return}
+  const dk=e.target.closest?.('.dot');if(dk&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(dk.dataset.info&&view==='parks'&&dk.closest('#pmap')){hoverOpen(dk,true);return}if(dk.dataset.info||dk.dataset.day||dk.dataset.pin){dk.dispatchEvent(new MouseEvent('click',{bubbles:true}));return}const id=dk.dataset.p;dk.dataset.miss?miss(id):dot(dk.dataset.go);(pop?$('popd'):document.querySelector(`.dot[data-p="${id}"]`))?.focus();return}
   if(e.target.matches?.('.ie')){if(e.key==='Enter')e.target.blur();else if(e.key==='Escape'){e.target.value=e.target.dataset.was??e.target.value;e.target.blur()}return}
   if(e.key==='Escape'&&pop){pop=null;placePop();return}
   if(e.target.id==='nname'&&e.key==='Enter'){e.preventDefault();saveName();return}
@@ -413,7 +413,7 @@ document.addEventListener('click',e=>{
   if(D.air){setAir(D.air);return}if(D.rec){commit(()=>{const s=find(D.rec).s;s.d=recDays(s.id)});return}
   if(D.x){askDel(D.x);return}
   if(D.rm){const n=find(D.rm).s.n;dropRow(D.rm);toast(n+' removed.',true);return}
-  if(D.info){if(view==='home'&&b.closest('#pmap')&&hoverTap(b)){return}hidePop();openPark(D.info);return}
+  if(D.info){if(view==='parks'&&b.closest('#pmap')&&hoverTap(b)){return}hidePop();openPark(D.info);return}
   if(D.add){addOpen(PARKS[D.add]);return}
   if(D.o){cur=D.o;pop=null;tr=0;ord=null;sel=null;render(true)}
   else if(D.go)dot(D.go);

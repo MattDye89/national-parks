@@ -400,7 +400,7 @@ def today_view(b):
     t = p.g.inner_text('#nhero') + p.g.inner_text('#today')
     for want in ('Zion, day 2 of 3', 'Canyon Overlook', 'Watchman Campground', 'WTC4471', 'Springdale', 'Site B12'):
         assert want in t, f'{want} is not on Today: {t[:400]}'
-    eq(p.js("$('nhero').getBoundingClientRect().bottom<=$('today').getBoundingClientRect().top&&$('today').getBoundingClientRect().bottom<=$('nmap').getBoundingClientRect().top"), True, 'the plan comes before the map')
+    eq(p.js("$('nhero').getBoundingClientRect().bottom<=$('today').getBoundingClientRect().top&&$('today').getBoundingClientRect().bottom<=$('nsofar').getBoundingClientRect().top"), True, 'the plan comes before the rest')
     # A quick moment goes straight onto today, and can be taken back
     p.g.click('#nhero [data-pls]')
     p.g.fill('#pls-m', 'A bear by the creek')
@@ -1226,7 +1226,7 @@ def been_there_is_a_living_list(b):
     p.js("gset('parks27sgv','l')")
     p.go('sights')
     eq(p.js("sgL.map(s=>s.n).sort()"), ['Alabama Hills', 'Badwater Basin', 'Dantes View', 'Golden Canyon', 'Mosaic Canyon'])
-    eq(p.js("[...document.querySelectorAll('#sgtop0 .seg a')].map(a=>a.textContent+!!a.getAttribute('aria-current'))"), ['Photosfalse', 'Placestrue'])
+    eq(p.js("[...document.querySelectorAll('#sgtop .seg a')].map(a=>a.textContent+!!a.getAttribute('aria-current'))"), ['Photosfalse', 'Placestrue'])
     # Renaming changes the Trip Log too, and the words you wrote still link
     p.g.click('.sgb h3 button:text("Mosaic Canyon")')
     p.g.click('#pst [data-sgopen]')
@@ -1269,23 +1269,43 @@ def been_there_is_a_living_list(b):
 
 @check
 def home_shows_routes_totals_and_a_random_day(b):
-    """The home map draws your trips, totals cover everything seen, and a random day changes."""
+    """The Parks map draws your trips and folds away, Home adds up everything seen, and a random day changes."""
     p = Person(b)
     outside(p)
     geocoder(p)
     p.js(DV)
     p.js("()=>{gset(GK,'K');gAuto()}")
-    p.go('home')
-    p.wait(4500)
-    eq(p.js("[document.querySelectorAll('#hroutes button').length,document.querySelectorAll('#pmap path[stroke=\"#b9472f\"]').length>0,(window.gasks||[]).filter(o=>/36\\.(571|2206|2461|606)/.test(JSON.stringify(o))).length]"), [1, True, 0], 'the home map never uses up Google routes')
-    n = len(p.osrm)
     p.go('parks')
+    p.wait(4500)
+    eq(p.js("[document.querySelectorAll('#hroutes button').length,document.querySelectorAll('#pmap path[stroke=\"#b9472f\"]').length>0,(window.gasks||[]).filter(o=>/36\\.(571|2206|2461|606)/.test(JSON.stringify(o))).length]"), [1, True, 0], 'the progress map never uses up Google routes')
+    n = len(p.osrm)
     p.go('home')
+    p.go('parks')
     p.wait(1500)
     eq(len(p.osrm), n, 'each road is looked up once')
     p.g.click('#hpt')
     p.wait(200)
     eq(p.js("[document.querySelectorAll('#hroutes button').length,$('hpt').textContent]"), [0, 'Trips'])
+    # The map closes to leave only the parks, and stays that way
+    wide = p.js("$('grid').offsetWidth")
+    p.g.click('#pmtog')
+    eq(p.js("[$('nmap').hidden,$('pmtog').textContent,$('grid').offsetWidth>arguments[0]]".replace('arguments[0]', str(wide + 200))), [True, 'Open map', True])
+    p.go('home')
+    eq(p.g.locator('#v-home #pmap').count(), 0)
+    p.go('parks')
+    eq(p.js("$('nmap').hidden"), True)
+    p.g.click('#pmtog')
+    eq(p.js("[$('nmap').hidden,document.querySelectorAll('#pmap .dot').length>=64]"), [False, True])
+    p.go('home')
+    eq(p.js("[document.querySelector('.sfr b').textContent===String(ids.filter(isSeen).length),[...document.querySelectorAll('.sfn a')].find(a=>/place/.test(a.textContent)).querySelector('b').textContent===String(sightList().length)]"), [True, True])
+    one = p.g.inner_text('#npod h3')
+    eq(p.js("isSeen(document.querySelector('#npod [data-info]').dataset.info)"), False, 'the park of the day is one still to see')
+    p.g.click('#npod [data-pod]')
+    assert p.g.inner_text('#npod h3') != one
+    p.g.click('#npod [data-info]')
+    p.wait(300)
+    eq(p.js("$('pkd').open"), True)
+    p.g.click('#pk-x')
     seen = set()
     for _ in range(4):
         seen.add(p.js('rnd'))
@@ -1437,7 +1457,7 @@ def title_bar_stays_and_every_map_zooms(b):
         p.g.mouse.wheel(0, -200)
         p.wait(500)
         assert p.js(size) < a, (sel, a, p.js(size))
-    p.go('home')
+    p.go('parks')
     wheel('#pmap', "MV.pmap[2]")
     p.js("()=>{const x=blank();x.name='Z';x.at=1;x.trips[0].stops=[mk(PARKS.zion)];addPlan(x);go('plan')}")
     wheel('#map', "vb[2]")
@@ -1603,6 +1623,22 @@ def tablets_get_their_own_tabs(b):
 
 
 @check
+def memories_bar_is_one_line(b):
+    """On a computer the heading, the toggle, the filters and the buttons share one line, with the toggle by the heading."""
+    p = Person(b)
+    p.js(DV)
+    p.js(ALBUM)
+    for w in (1100, 1400, 1900):
+        p.g.set_viewport_size({'width': w, 'height': 800})
+        for v, box in (('photos', '#gtop'), ('sights', '#sgtop')):
+            p.go(v)
+            p.wait(300)
+            right = '#padd' if v == 'photos' else '#sg-add'
+            eq(p.js("""([box,right])=>{const q=s=>document.querySelector(box+' '+s).getBoundingClientRect(),h=q('h2'),t=q('.seg'),r=q(right),mid=x=>(x.top+x.bottom)/2,W=document.querySelector(box).getBoundingClientRect();return [Math.abs(mid(h)-mid(t))<8,Math.abs(mid(h)-mid(r))<8,t.left-h.right<30&&t.left>h.right,W.right-r.right<20]}""", [box, right]), [True, True, True, True], f'{v} at {w}')
+    p.c.close()
+
+
+@check
 def one_page_for_each_trip(b):
     """A planned trip has one page with its plan, bookings and journal. Trips sort themselves into upcoming, past and ideas."""
     for phone in (False, True):
@@ -1632,6 +1668,7 @@ def one_page_for_each_trip(b):
         p.g.click('#allt')
         p.wait(700)
         eq(p.js("[view,[...document.querySelectorAll('.cov h3')].map(x=>x.textContent)]"), ['plans', ['Desert week']])
+        eq(p.js("[...document.querySelectorAll('#v-plans .seg>*')].map(x=>x.textContent)"), ['Upcoming', 'Ideas', 'Completed'])
         p.g.click('#v-plans .seg [data-pt=idea]')
         p.wait(700)
         eq(p.js("[...document.querySelectorAll('#planl .tc h3')].map(x=>x.textContent)"), ['Someday'])

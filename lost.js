@@ -3,7 +3,7 @@ const lostL=()=>sightList().filter(s=>s.lat===null);
 const lostLink=()=>{const n=lostL().length;return n?`<button class="lk" type="button" data-lost="1">${pl(n,'place')} ${n===1?'has':'have'} no spot on the map</button>`:''};
 function lostDraw(){
   const d=$('lod'),L=lostL();if(!d.open)return;if(!L.length){d.close();toast('Every place is on the map now.');return}
-  $('lod-t').textContent=`${pl(L.length,'place')} with no spot on the map`;$('lod-b').innerHTML=L.map(s=>`<li><span class="plk st" style="--kc:${KIND[s.c][2]}">${pkIcon(s.c)}</span><div><b>${E(s.n)}</b><small>${E([s.park?PARKS[s.park].n+' National Park':'',s.seen[0]?longDate(toD(s.seen[0].d)):'No date'].filter(Boolean).join('. '))}</small></div><p class="row"><button class="b sm go" type="button" data-lostfind="${E(s.key)}">Find it</button><button class="lk" type="button" data-sgopen="${E(s.key)}">Edit</button></p></li>`).join('');
+  $('lod-t').textContent=`${pl(L.length,'place')} with no spot on the map`;$('lod-b').innerHTML=L.map(s=>`<li><span class="pks">${pkBadge(s)}</span><div><b>${E(s.n)}</b><small>${E([s.park?PARKS[s.park].n+' National Park':'',s.seen[0]?longDate(toD(s.seen[0].d)):'No date'].filter(Boolean).join('. '))}</small></div><p class="row"><button class="b sm go" type="button" data-lostfind="${E(s.key)}">Find it</button><button class="lk" type="button" data-sgopen="${E(s.key)}">Edit</button></p></li>`).join('');
 }
 function lostFind(s){
   // Start from another stop that day, then the park, then home

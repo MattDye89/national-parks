@@ -1,5 +1,6 @@
 // Photos by place: a chapter for each park or town, a section for each spot in it, and one map that follows along as you scroll.
-const byPlace=()=>gget('parks27gby')!=='m',mapOn=()=>gget('parks27gmap')!=='0',abOpen=new Set(),abCover=new Map(),ABCAP=12;
+// With the map open, photos are grouped by place. With it closed, they run by month.
+const byPlace=()=>mapOn(),mapOn=()=>gget('parks27gmap')!=='0',abOpen=new Set(),abCover=new Map(),ABCAP=12;
 let AB={C:[],S:new Map()};
 // Which chapter and section a photo belongs in, and its point on the map
 function abWhere({e,p}){
@@ -110,8 +111,7 @@ function tripLines(ids){
 const abRoads=L=>tripLines(new Set(L.map(x=>x.e.trip)));
 function abMap(L){
   const on=byPlace()&&!!L.length;PM.S=on?[...AB.S.values()].filter(s=>s.pt):[];const map=on&&mapOn()&&PM.S.length>0;
-  $('gview').hidden=!allPics().length;for(const b of $('gview').querySelectorAll('[data-abby]')){const x=(b.dataset.abby==='p')===byPlace();b.classList.toggle('on',x);b.setAttribute('aria-pressed',x)}
-  $('gmshow').hidden=!(on&&!mapOn()&&PM.S.length);$('gmapw').hidden=!map;$('gwrap').classList.toggle('two',map);if(!map)return;PM.R=abRoads(L);
+  $('gview').hidden=mapOn()||!L.some(x=>picWhere(x.e,x.p).pt);$('gmapw').hidden=!map;$('gwrap').classList.toggle('two',map);if(!map)return;PM.R=abRoads(L);
   const t=$('gtop');$('gwrap').style.setProperty('--gt',Math.round((parseFloat(getComputedStyle(t).top)||0)+t.offsetHeight)+'px');abTall();PM.mount($('gpm'),PM.S);
 }
 // What's at the top of the page right now, below the parts that stay put
@@ -146,8 +146,7 @@ function abPlace(){
   }});
 }
 function abClick(D){
-  if(D.abby){gset('parks27gby',D.abby==='m'?'m':'');gf.n=60;scrollTo(0,0);photosView();return true}
   if(D.abmore){abOpen.add(D.abmore);photosView();return true}if(D.abadd){pickd=new Set();photosView();toast('Press the photos taken in one place, then Set the place.');return true}
   if(D.pm){abJump(D.pm);return true}return inkClick(D);
 }
-const ABACT={gmhide:()=>{gset('parks27gmap','0');photosView()},gmshow:()=>{gset('parks27gmap','');photosView()},gsl:()=>abPlace()};
+const abTurn=v=>{gset('parks27gmap',v);gf.n=60;scrollTo(0,0);photosView()},ABACT={gmhide:()=>abTurn('0'),gmshow:()=>abTurn(''),gsl:()=>abPlace()};

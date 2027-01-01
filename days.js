@@ -45,21 +45,37 @@ const mxy=p=>{const s=Math.sin(rad(p.lat));return [(p.lon+180)/360,.5-Math.log((
 const pins=d=>[...(d.start?[{...d.start,no:'S',st:true}]:[]),...d.S,...d.pk.map(p=>({...p,no:'★',pk:true}))];
 function drawDay(el){const c=el.querySelector('.dcap'),t=c&&!c.hidden?c.dataset.n||'':'';drawDay1(el);const n=t&&el.querySelector('.dcap');if(n){pinCap(n,t,el);n.hidden=false}}   // a label that was open stays open
 function drawDay1(el){
-  const d=dayMap.D[el.dataset.dm],W=el.clientWidth,H=el.clientHeight;if(!d||!W)return;if(dayMaps.lazy&&!el._w)wantRoads(d.runs);el._w=W;if(gDay(el,d))return;const off=!navigator.onLine||el._off;if(HOSTED||el._plain||off&&!tileHave.size){plainDay(el,d);return}
+  const d=dayMap.D[el.dataset.dm],W=el.clientWidth,H=el.clientHeight;if(!d||!W)return;if(dayMaps.lazy&&!el._w)wantRoads(d.runs);el._w=W;roamDay(el);if(gDay(el,d)){el._k='g';return}const off=!navigator.onLine||el._off;if(HOSTED||el._plain||off&&!tileHave.size){plainDay(el,d);return}
   const L=d.runs.map(r=>runLine(r).map(mxy)),Q=pins(d).map(p=>({p,m:mxy(p)})),A=[...L.flat(),...Q.map(q=>q.m)],x=A.map(a=>a[0]),y=A.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),pad=36;
-  const k=Math.min((W-2*pad)/Math.max(x1-x0,1e-9),(H-2*pad)/Math.max(y1-y0,1e-9),256*2**(d.pk.length&&!d.S.length&&d.runs.length<1?8:13)),ox=(x0+x1)/2*k-W/2,oy=(y0+y1)/2*k-H/2;let z=Math.max(2,Math.min(16,Math.ceil(Math.log2(k/256)-.3))),t='';
+  const kf=Math.min((W-2*pad)/Math.max(x1-x0,1e-9),(H-2*pad)/Math.max(y1-y0,1e-9),256*2**(d.pk.length&&!d.S.length&&d.runs.length<1?8:13)),Z=el._z,k=Z?Z.k:kf,ox=(Z?Z.x:(x0+x1)/2)*k-W/2,oy=(Z?Z.y:(y0+y1)/2)*k-H/2;el._k='t';el._v={k,x:(ox+W/2)/k,y:(oy+H/2)/k,f:kf};let z=Math.max(2,Math.min(16,Math.ceil(Math.log2(k/256)-.3))),t='';
   if(off){z=topoLevel(z,q=>{const n=2**q,s=k/n,o=[];for(let i=Math.floor(ox/s);i*s<ox+W;i++)for(let j=Math.max(0,Math.floor(oy/s));j*s<oy+H&&j<n;j++)o.push(q+'/'+(i%n+n)%n+'/'+j);return o});if(!z){plainDay(el,d);return}}const n=2**z,s=k/n;
   for(let i=Math.floor(ox/s);i*s<ox+W;i++)for(let j=Math.max(0,Math.floor(oy/s));j*s<oy+H&&j<n;j++){const a=Math.round(i*s-ox),b=Math.round(j*s-oy);t+=`<img alt="" draggable="false" ${off?`data-tk="${z}/${(i%n+n)%n}/${j}"`:`src="${TILE}${z}/${(i%n+n)%n}/${j}.png"`} style="left:${a}px;top:${b}px;width:${Math.round((i+1)*s-ox)-a}px;height:${Math.round((j+1)*s-oy)-b}px">`}
-  const at=m=>[m[0]*k-ox,m[1]*k-oy],pos=Q.map(q=>at(q.m));spread(pos,23);for(const p of pos){p[0]=Math.max(13,Math.min(W-13,p[0]));p[1]=Math.max(13,Math.min(H-22,p[1]))}
+  const at=m=>[m[0]*k-ox,m[1]*k-oy],pos=Q.map(q=>at(q.m));spread(pos,23);if(!Z)for(const p of pos){p[0]=Math.max(13,Math.min(W-13,p[0]));p[1]=Math.max(13,Math.min(H-22,p[1]))}
   const path=L.map(l=>'M'+l.map(m=>at(m).map(v=>v.toFixed(1)).join()).join('L')).join('');
   el.innerHTML=`<div class="dt0">${t}</div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${path}" stroke="#fffdf6" stroke-width="7"/><path d="${path}" stroke="#b9472f" stroke-width="3.6"/></g>${Q.map((q,i)=>pinSvg(q.p,pos[i])).reverse().join('')}</svg><span class="dcap" role="status" hidden></span>${off?OM.credit:SM.credit}`;if(off){topoFill(el);return}
   let bad=0;const I=el.querySelectorAll('.dt0 img');I.forEach(m=>m.addEventListener('error',()=>{if(++bad===I.length){if(tileHave.size&&!el._off){el._off=true;drawDay1(el);return}el._plain=true;plainDay(el,d)}}));
 }
+// The wheel zooms a day's map, and dragging moves it. Google's own map does this itself.
+// Where you left it, so a page that redraws around the map keeps your view
+const ROAM={},roamSig=el=>pins(dayMap.D[el.dataset.dm]||{S:[],pk:[]}).map(p=>p.lat+','+p.lon).join();
+function roamDay(el){
+  if(el._roam)return;el._roam=true;{const o=ROAM[el.dataset.dm];if(o&&o.s===roamSig(el)){el._z=o.z;el._p=o.p}}const P=new Map(),at=e=>{const r=el.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};let raf=0,moved=false,g=null;
+  const again=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(el._k==='p'){const s=el.querySelector('svg.umap');if(s?._m){MV[s.id]=el._p;usMap(s,...s._m)}}else drawDay(el)})};
+  // f over 1 goes closer. x and y stay put, and dx, dy slide it.
+  const go=(f,x,y,dx=0,dy=0)=>{const W=el.clientWidth,H=el.clientHeight;
+    if(el._k==='t'){const v=el._z||el._v,k=Math.max(256*2**3,Math.min(256*2**17,v.k*f)),px=x-W/2,py=y-H/2;el._z={k,x:v.x+px/v.k-px/k-dx/k,y:v.y+py/v.k-py/k-dy/k}}
+    else if(el._k==='p'){const v=el._p||el._p0,w=Math.max(3,Math.min(975,v[2]/f)),h=w*VH/975,u=Math.max(v[2]/W,v[3]/H),cx=v[0]+v[2]/2,cy=v[1]+v[3]/2,n=u*w/v[2],X=cx+(x-W/2)*(u-n)-dx*n,Y=cy+(y-H/2)*(u-n)-dy*n;el._p=[X-w/2,Y-h/2,w,h]}else return;ROAM[el.dataset.dm]={s:roamSig(el),z:el._z,p:el._p};again()};
+  el.addEventListener('wheel',e=>{if(el._k==='g')return;e.preventDefault();go(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.007),...at(e))},{passive:false});
+  el.addEventListener('pointerdown',e=>{if(el._k==='g'||e.button)return;P.set(e.pointerId,at(e));if(P.size===1)moved=false;g=null});
+  el.addEventListener('pointermove',e=>{const o=P.get(e.pointerId);if(!o)return;const n=at(e);if(P.size===2){P.set(e.pointerId,n);const [a,b]=[...P.values()],q={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,c:[(a[0]+b[0])/2,(a[1]+b[1])/2]};if(g)go(q.d/g.d,...q.c,q.c[0]-g.c[0],q.c[1]-g.c[1]);g=q;moved=true;return}
+    if(e.pointerType==='touch'||!moved&&Math.hypot(n[0]-o[0],n[1]-o[1])<5)return;if(!moved)try{el.setPointerCapture(e.pointerId)}catch{}moved=true;P.set(e.pointerId,n);go(1,...n,n[0]-o[0],n[1]-o[1])});
+  const up=e=>{if(P.delete(e.pointerId)&&moved&&!P.size){supp=true;setTimeout(()=>supp=false,90)}g=null};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+}
 const pinSvg=(p,[x,y])=>`<g class="dpin" data-pin="${E(p.n)}" tabindex="0" role="button" aria-label="${E((p.st?'Start: ':'Stop '+p.no+': ')+p.n)}"><circle cx="${x}" cy="${y}" r="17" fill="transparent"/><circle cx="${x}" cy="${y}" r="11.5" fill="${p.st?'#1f2a24':p.pk?'#355a40':KIND[p.c][2]}" stroke="#fffdf6" stroke-width="2.4"/><text x="${x}" y="${y+4.6}">${p.no}</text>${p.bed?`<text class="pmn" x="${x+10}" y="${y-7}">☾</text>`:''}</g>`;
 // With no signal, or inside Claude, the day is drawn on the site's own map
-function plainDay(el,d){if(!el.isConnected)return;
+function plainDay(el,d){if(!el.isConnected)return;el._k='p';
   const id='pm-'+el.dataset.dm;el.innerHTML=`<svg id="${id}" class="umap" viewBox="0 0 975 730"></svg><span class="dcap" role="status" hidden></span>`;const s=$(id),ln=d.runs.map(r=>runLine(r).map(mproj)),M=pins(d),A=[...ln.flat(),...M.map(mproj)],x=A.map(a=>a[0]),y=A.map(a=>a[1]),w=Math.max(d.pk.length?60:9,(Math.max(...x)-Math.min(...x))*1.3,(Math.max(...y)-Math.min(...y))*1.3*975/VH),h=w*VH/975;
-  MV[id]=[(Math.max(...x)+Math.min(...x)-w)/2,(Math.max(...y)+Math.min(...y)-h)/2,w,h];
+  const V0=[(Math.max(...x)+Math.min(...x)-w)/2,(Math.max(...y)+Math.min(...y)-h)/2,w,h];MV[id]=el._p||V0;el._p0=V0;
   s._gap=21;s._line=u=>`<path d="${ln.map(l=>'M'+l.map(p=>p.map(v=>v.toFixed(2)).join()).join('L')).join('')}" fill="none" stroke="var(--clay)" stroke-width="${3*u}" stroke-linejoin="round" stroke-linecap="round"/>`;
   usMap(s,M.map(p=>({lat:p.lat,lon:p.lon,n:p.n,k:E(p.n),r:10.5,f:p.st?'var(--card)':'var(--jasmine)',s:p.c?KIND[p.c][2]:'var(--green)',t:p.no,lab:0,al:(p.st?'Start: ':'')+p.n})),'data-pin');
 }

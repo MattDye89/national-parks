@@ -50,9 +50,9 @@ function sights(){
 }
 function sgDraw(){
   const el=$('sgl');if($('lod').open)lostDraw();if(!el)return;const q=plainTxt(sgf.q.trim()),L0=sgL.map((s,i)=>[s,i]).filter(([s])=>(!sgf.k||sgf.k==='!'||s.c===sgf.k)&&(!sgf.p||(sgf.p==='-'?!s.park:s.park===sgf.p))&&(!q||plainTxt([s.n,sightAt(s),s.doc?.note,KIND[s.c][1]].join(' ')).includes(q)));
-  const mp=$('sgm'),M=L0.map(x=>x[0]).filter(s=>s.lat!==null),can=M.length>0&&sgf.k!=='!',on=sgMapOn()&&can;if(!on||!L0.some(([s])=>sgf.g?.k.has(s.key)))sgf.g=null;const L=sgf.g?L0.filter(([s])=>sgf.g.k.has(s.key)):L0;
-  mp.hidden=!on;$('sgw').classList.toggle('two',on);$('sgsay').innerHTML=`<p><b>${E(sgf.g?sgf.g.n||L[0][0].n:pl(L.length,'place'))}</b></p>${sgf.g?'<button class="b sm" type="button" data-sgall="1">Show all places</button>':''}${on?'':lostLink()}${can&&!on?'<button class="b sm" type="button" data-sgview="m">Open map</button>':''}`;
-  el.innerHTML=L.length?L.map(([s,i])=>sgCard(s,i)).join(''):'<p class="m">No places match.</p>';sgFit();
+  const mp=$('sgm'),M=L0.map(x=>x[0]).filter(s=>s.lat!==null),can=M.length>0&&sgf.k!=='!',on=sgMapOn()&&can;if(!on)sgf.g=null;const L=sgf.g?L0.filter(([s])=>sgf.g.k.has(s.key)):L0;if(sgf.g&&sgPin)L.sort((a,b)=>(b[0].key===sgPin)-(a[0].key===sgPin));
+  mp.hidden=!on;$('sgw').classList.toggle('two',on);$('sgsay').innerHTML=`<p><b>${E(sgf.g?(L.length?pl(L.length,'place')+' on this part of the map':'No places on this part of the map'):pl(L.length,'place'))}</b></p>${sgf.g?'<button class="b sm" type="button" data-sgall="1">Show all places</button>':''}${on?'':lostLink()}${can&&!on?'<button class="b sm" type="button" data-sgview="m">Open map</button>':''}`;
+  el.innerHTML=L.length?L.map(([s,i])=>sgCard(s,i)).join(''):sgf.g?'':'<p class="m">No places match.</p>';sgFit();
   if(on){let f=mp.querySelector('.plu');if(!f){f=document.createElement('p');f.className='plu';mp.append(f)}f.innerHTML=lostLink();f.hidden=!f.innerHTML;PMX.R=tripLines();PMX.mount(mp,M);sgSync()}hydrate();
   sgO?.disconnect();sgO=new IntersectionObserver(a=>{for(const x of a)if(x.isIntersecting){sgO.unobserve(x.target);const s=sgL[+x.target.dataset.sg];if(s&&!SGI[s.key])sightInfo(s).then(w=>{if(!w||!x.target.isConnected)return;x.target.querySelector('.sgp').innerHTML=sgPhoto(s);x.target.querySelector('.sgt').innerHTML=sgText(s);hydrate()}).catch(()=>{})}},{rootMargin:'300px'});el.querySelectorAll('.sgc').forEach(x=>sgO.observe(x));
 }

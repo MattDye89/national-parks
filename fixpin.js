@@ -58,18 +58,18 @@ async function fixSave(){
   if(F.src==='form'){form.places[F.i]=mk1(form.places[F.i],$('l-text').value);formDirty();spotRows();fixClose();return}
   const e=HUB.log[F.src],j=e?e.places.findIndex(q=>q.n===old.n):-1;if(j<0){fixClose();toast('That place is no longer on this day.');return}
   const near=(a,b)=>a===b||a.length>4&&b.length>4&&(a.includes(b)||b.includes(a)),same1=near(flat(n),flat(old.n)),all=F.twin.length&&$('fx-twc').checked&&(same1||$('fx-twc').dataset.own)?F.twin.filter(id=>HUB.log[id]):[],back=undoDays([e.id,...all]),P=[...e.places];P[j]=mk1(P[j],e.text);fixClose();
-  await hubMany([['log',e.id,{...e,places:P,parks:withPark(e.parks,o)}],...all.map(id=>{const x=HUB.log[id];return ['log',id,{...x,places:x.places.map(q=>flat(q.n)===flat(old.n)?mk1(q,x.text):q)}]})]);
+  await hubMany([['log',e.id,{...e,places:P,...(isBed(e,old)?{bed:{...o,c:bedKind(o)}}:{}),parks:withPark(e.parks,o)}],...all.map(id=>{const x=HUB.log[id];return ['log',id,{...x,places:x.places.map(q=>flat(q.n)===flat(old.n)?mk1(q,x.text):q)}]})]);
   render();toast(`${same1?n+' is updated':old.n+' changed to '+n}${all.length?`, on ${all.length+1} days`:''}.`,back);
 }
 // Moves a stop to another day of the trip, marks it as where you slept, or takes it off
 const dayNew=(date,trip)=>({id:'e'+uid()+uid(),date,title:'',text:'',parks:[],place:'',places:[],lat:null,lon:null,trip,by:who(),photos:[]});
 async function fixDay(to){
   const F=FX,e=HUB.log[F?.src],j=e?e.places.findIndex(q=>q.n===F.p.n):-1;if(j<0)return;const id=homeOf(e),p=e.places[j],was=cl(e),had=to&&dayDoc(to,id),t=to?cl(had||dayNew(to,id)):null;
-  if(t?.places.some(q=>q.n===p.n)){$('fx-err').textContent=p.n+' is already on that day.';$('fx-day').value=e.date;return}fixClose();const v={...e,places:e.places.filter((_,k)=>k!==j)};if(t){t.places=[...t.places,p];t.parks=withPark(t.parks,p)}
+  if(t?.places.some(q=>q.n===p.n)){$('fx-err').textContent=p.n+' is already on that day.';$('fx-day').value=e.date;return}fixClose();const v={...e,places:e.places.filter((_,k)=>k!==j),...(isBed(e,p)?{bed:null}:{})};if(t){t.places=[...t.places,p];t.parks=withPark(t.parks,p)}
   await hubMany([['log',e.id,filled(v)?v:null],...(t?[['log',t.id,t]]:[])]);render();toast(to?`${p.n} moved to ${md(toD(to))}.`:p.n+' removed.',async()=>{await hubMany([['log',was.id,was],...(t?[['log',t.id,had?{...cl(HUB.log[t.id]||t),places:cl(HUB.log[t.id]||t).places.filter(q=>q.n!==p.n)}:null]]:[])]);render()});
 }
 async function fixBed(){
-  const F=FX,e=HUB.log[F?.src],p=e?.places.find(q=>q.n===F.p.n);if(!p)return;const back=undoDays([e.id]);fixClose();const {q,...b}=p;await hubSet('log',e.id,{...e,places:e.places.filter(x=>x!==p),bed:{...b,c:bedKind(b)}});render();toast(`You slept at ${p.n}.`,back);
+  const F=FX,e=HUB.log[F?.src],p=e?.places.find(q=>q.n===F.p.n);if(!p)return;const back=undoDays([e.id]);fixClose();const {q,...b}=p;await hubSet('log',e.id,{...e,bed:{...b,c:bedKind(b)}});render();toast(`You slept at ${p.n}.`,back);
 }
 const fixClose=()=>{FX=null;clearTimeout(fxT);$('xdlg').close()};
 function fixClick(b,D){

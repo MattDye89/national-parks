@@ -498,10 +498,14 @@ def past_trip_day_by_day(b):
     eq(p.js("[view,bt,P.dv===undefined,HUB.past.dv.start,HUB.past.dv.end,HUB.past.dv.parks]"), ['build', 'dv', True, '2023-03-04', '2023-03-09', ['deva', 'jotr']], 'stays in the Trip Log')
     eq(p.js("(e=>[e.title,e.text,e.places.map(p=>p.n)])(dayDoc('2023-03-04'))"), ['Arrival', 'Landed at noon', ['Los Angeles, CA', 'Santa Monica Pier']], 'what was filled in before is kept')
     p.g.click('[data-bday="2023-03-04"]')
-    p.g.locator('#b-b').press_sequentially('Lone Pine', delay=30)
+    assert 'Were you here' not in p.g.inner_text('.bday') and 'nearby' not in p.g.inner_text('.bday'), 'nothing is suggested'
+    p.g.locator('#b-n').press_sequentially('Lone Pine', delay=30)
     p.g.click('#sgl0 [data-fni]')
     p.wait()
-    eq(p.js("dayDoc('2023-03-04').bed.n"), 'Lone Pine')
+    p.g.click('[data-bzz="2"]')
+    p.wait()
+    eq(p.js("(e=>[e.bed.n,e.places.map(p=>p.n)])(dayDoc('2023-03-04'))"), ['Lone Pine', ['Los Angeles, CA', 'Santa Monica Pier', 'Lone Pine']], 'where you slept stays in the list')
+    eq(p.js("[document.querySelectorAll('.bst').length,document.querySelector('.bmn[aria-pressed=true]').dataset.bzz]"), [3, '2'])
     p.g.locator('.hfoot [data-bday]').click()
     p.wait()
     assert 'Woke up in Lone Pine' in p.g.inner_text('.bday'), p.g.inner_text('.bday')[:300]
@@ -515,7 +519,6 @@ def past_trip_day_by_day(b):
     p.g.keyboard.press('ArrowDown')
     p.wait()
     eq(p.js("dayDoc('2023-03-05').places.map(p=>p.n)"), ['Mosaic Canyon', 'Alabama Hills'])
-    p.g.click('[data-bhow=words]')
     p.g.fill('#b-x', 'Windy and warm')
     p.g.click('[data-bday="2023-03-06"]')
     p.wait()
@@ -544,7 +547,7 @@ def past_trip_from_words(b):
     eq(p.js("[/overnight/.test(asked.system),$('j-o').value.split('\\n').length]"), [True, 2])
     p.g.click('#j-keep')
     p.wait(600)
-    eq(p.js("(e=>[e.title,e.places.map(p=>p.n),e.bed.n,e.out,e.parks])(dayDoc('2023-03-05'))"), ['Lone Pine to Mosaic Canyon', ['Alabama Hills', 'Mosaic Canyon'], 'Stovepipe Wells Hotel', 'Sunrise at the Alabama Hills\nWalked Mosaic Canyon', ['deva']])
+    eq(p.js("(e=>[e.title,e.places.map(p=>p.n),e.bed.n,e.out,e.parks])(dayDoc('2023-03-05'))"), ['Lone Pine to Mosaic Canyon', ['Alabama Hills', 'Mosaic Canyon', 'Stovepipe Wells Hotel'], 'Stovepipe Wells Hotel', 'Sunrise at the Alabama Hills\nWalked Mosaic Canyon', ['deva']])
     p.g.click('#b-allo')
     p.g.fill('#b-all', 'Day 1: Flew in and drove to Lone Pine.\n\nDay 3: Zabriskie Point, then home.')
     p.g.click('#b-allgo')
@@ -1013,7 +1016,7 @@ def route_bubbles_can_be_changed(b):
     p.g.click('#day-e2 [data-spot="Golden Canyon"]')
     p.g.click('#fx-bed')
     p.wait(300)
-    eq(p.js("[HUB.log.e2.bed.n,HUB.log.e2.places.length]"), ['Golden Canyon', 2])
+    eq(p.js("[HUB.log.e2.bed.n,HUB.log.e2.places.length]"), ['Golden Canyon', 3])
     p.c.close()
 
 
@@ -1035,7 +1038,7 @@ def places_are_added_without_a_window(b):
         assert 'Google Maps' in p.g.locator('#sgl0').inner_text(), 'Google is credited'
         p.g.click('#sgl0 [data-fni]')
         p.wait(300)
-    eq(p.js("[HUB.log.e1.places.map(p=>p.n),HUB.log.e1.parks,!!$('ta-n'),$('xdlg').open]"), [['Alabama Hills', 'Zabriskie Point', 'Golden Canyon'], ['deva'], True, False])
+    eq(p.js("[HUB.log.e1.places.map(p=>p.n),HUB.log.e1.parks,!!$('ta-n'),$('xdlg').open]"), [['Alabama Hills', 'Zabriskie Point', 'Golden Canyon', 'Lone Pine'], ['deva'], True, False])
     p.g.click('[data-tbed="e2"]')
     p.g.locator('#fx-q').press_sequentially('inn at', delay=30)
     p.g.click('.xr')
@@ -1051,8 +1054,45 @@ def places_are_added_without_a_window(b):
 
 
 @check
+def notes_find_the_right_spots(b):
+    """Places read from your notes land where they belong: official names, misspellings, names shared by many towns, and pins that were wrong before."""
+    p = Person(b)
+    outside(p)
+    def f(n, la, lo, st, k='tourism', v='attraction', city=''):
+        return {'geometry': {'coordinates': [lo, la]}, 'properties': {'name': n, 'osm_key': k, 'osm_value': v, 'city': city, 'state': st, 'countrycode': 'US'}}
+    KNOWN = [(('rushmore',), [f('Mount Rushmore National Memorial', 43.879, -103.459, 'South Dakota')]),
+             (('wall drug',), [f('Wall', 43.99, -102.24, 'South Dakota', 'place', 'town'), f('Wall Drug Store', 43.993, -102.241, 'South Dakota', 'shop', 'yes', 'Wall')]),
+             (('hoh',), [f('Hoh Rainforest', 47.861, -123.935, 'Washington')]),
+             (('rubby', 'ruby beach'), [f('Ruby Beach', 27.9, -82.8, 'Florida', 'natural', 'beach'), f('Ruby Beach', 47.711, -124.414, 'Washington', 'natural', 'beach')]),
+             (("sully's",), [f("Sully's Drive-In", 33.1, -96.1, 'Texas', 'amenity', 'fast_food'), f("Sully's Drive-In", 47.95, -124.39, 'Washington', 'amenity', 'fast_food', 'Forks')]),
+             (('creekside',), [f('Creekside Restaurant', 40.0, -105.2, 'Colorado', 'amenity', 'restaurant'), f('Creekside Restaurant', 47.612, -124.374, 'Washington', 'amenity', 'restaurant')])]
+
+    def answer(r):
+        q = parse_qs(urlparse(r.request.url).query).get('q', [''])[0].lower()
+        r.fulfill(body=json.dumps({'features': next((v for k, v in KNOWN if any(x in q for x in k)), [])}), content_type='application/json', headers={'access-control-allow-origin': '*'})
+    p.c.route('https://photon.komoot.io/**', answer)
+    p.js("hubSet('past','wa',{id:'wa',name:'Coast',start:'2026-10-20',end:'2026-10-26',parks:['olym'],url:'',note:''})")
+    r = p.js("""async()=>{const K={...dayKnown('wa','2026-10-21'),wake:null},x=(n,c,near,gp)=>({n,c,near,gp,lat:null,lon:null,w:n}),L=[x('Mount Rushmore','hist','Keystone, South Dakota'),x('Wall Drug','shop','Wall, South Dakota'),x('Hoh Rain Forest','poi','Forks, Washington'),x('Rubby Beach','beach','Forks, Washington',{lat:47.7,lon:-124.4}),x("Sully's Drive In",'food','Forks, WA'),x('Creekside Restaurant','food',''),x('Tiny Secret Cove','poi','',{lat:47.68,lon:-124.38})];await pinDay(L,K);return L.map(x=>[+x.lat.toFixed(1),+x.lon.toFixed(1),!!x.ap])}""")
+    eq(r, [[43.9, -103.5, False], [44, -102.2, False], [47.9, -123.9, False], [47.7, -124.4, False], [48, -124.4, False], [47.6, -124.4, False], [47.7, -124.4, True]])
+    assert p.js("pnScore('Mount Rushmore','Mount Rushmore National Memorial')>.8&&pnScore('Kalaloch Lodge','Kalaloch Campground')<.72&&pnScore('Wall Drug','Wall')<.8")
+    # A pin that was put in the wrong part of the country is offered its right spot
+    p.sign_in()
+    p.js("""()=>{SET.gem=true;SET.rk='k';fb.ask=async q=>{window.asked=q;return JSON.stringify({title:'The coast',overnight:'',outline:[],starts:[],items:[{name:'Ruby Beach',quote:'Ruby Beach',kind:'beach',status:'visited',near:'Forks, Washington',find:'Ruby Beach, WA',lat:47.71,lng:-124.41,hike:false,miles:0}]})}}""")
+    p.js("hubSet('log','w1',{id:'w1',date:'2026-10-21',title:'x',text:'Walked Ruby Beach.',parks:[],place:'',places:[{n:'Ruby Beach',c:'beach',lat:27.9,lon:-82.8}],lat:null,lon:null,trip:'wa',by:'A',photos:[]})")
+    p.js("openBuild('wa','2026-10-21')")
+    p.g.click('#b-read')
+    p.g.wait_for_function("JR.R&&!document.querySelector('#j-keep').disabled", timeout=20000)
+    assert 'moves its pin' in p.g.inner_text('#j-out'), p.g.inner_text('#j-out')
+    p.g.click('#j-keep')
+    p.wait(500)
+    eq(p.js("(e=>[e.places.length,e.places[0].lat])(dayDoc('2026-10-21'))"), [1, 47.711])
+    assert p.js("/lat and lng/.test(asked.system)&&/Trip dates/.test(asked.text)")
+    p.c.close()
+
+
+@check
 def day_builder_works_like_the_planner(b):
-    """Filling in a day: add between stops, miles between them, the shortest order, and ideas nearby."""
+    """Filling in a day: add between stops, miles between them, and the shortest order."""
     p = Person(b)
     outside(p)
     geocoder(p)
@@ -1077,6 +1117,7 @@ def day_builder_works_like_the_planner(b):
     eq(p.js("dayDoc(bd).places.map(p=>p.n)"), ['Mosaic Canyon', 'Zabriskie Point', 'Golden Canyon', 'Badwater Basin'])
     p.js("putDay({places:[3,0,2,1].map(i=>dayDoc(bd).places[i])})")
     p.wait(300)
+    p.g.click('#b-mr summary')
     p.g.click('[data-bshort]')
     p.wait(300)
     eq(p.js("dayDoc(bd).places[0].n"), 'Mosaic Canyon')
@@ -1089,11 +1130,6 @@ def day_builder_works_like_the_planner(b):
     p.g.click('.xr')
     p.wait(300)
     eq(p.js("[bd,HUB.log.e1.bed.n]"), ['2023-03-05', 'The Inn at Death Valley'], 'last night changes without leaving the day')
-    p.js("()=>{BCELL.clear();idb.put('img','way/'+cellOf(dayDoc(bd).places[0]),{t:Date.now(),L:[{n:'Artists Palette',c:'poi',lat:36.363,lon:-116.803,s:60,d:'Colored hills'}]}).then(()=>render())}")
-    p.wait(1200)
-    p.g.click('[data-bide]')
-    p.wait(300)
-    eq(p.js("dayDoc(bd).places.at(-1).n"), 'Artists Palette')
     p.c.close()
 
 

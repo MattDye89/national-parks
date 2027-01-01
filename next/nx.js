@@ -5,10 +5,11 @@ const NIC={pen:'M4 20l1-4L16.500 4.500l3 3L8 19zM14 7l3 3',cam:'M3.500 7.500h4L9
 /* ---------- sections ---------- */
 let PT='';   // which trips are showing: the ones coming up, or ideas
 const ptNow=()=>PT||(plans().some(p=>p.status==='next')?'up':'idea'),segB=(a,on)=>a.map(([at,t,k])=>`<${at[0]==='#'?`a href="${at}"`:`button type="button" ${at}`}${k===on?' aria-current="true"':''}>${t}</${at[0]==='#'?'a':'button'}>`).join('');
+const memSeg=()=>segB([['#photos','Photos','photos'],['#sights','Places','sights']],view);
 function nxHeader(){
   const inTrip=view==='tour'||STEPV.includes(view)||view==='trip',T=inTrip?tripOf(view==='trip'?tv:cur):null,pl1=!!T?.plan&&!isH(T.plan),on=!!T,step=pl1&&['plan','way','days','guide'].includes(view),p=plan();
-  document.documentElement.dataset.v=view;$('tbar').hidden=!on;$('sgtop0').hidden=view!=='sights';
-  for(const s of document.querySelectorAll('[data-segw]'))s.innerHTML=s.dataset.segw==='mem'?segB([['#photos','Photos','photos'],['#sights','Places','sights']],view):segB([['data-pt="up"','Upcoming','up'],['#trips','Past','past'],['data-pt="idea"','Ideas','idea']],view==='trips'?'past':ptNow());
+  document.documentElement.dataset.v=view;$('tbar').hidden=!on;
+  for(const s of document.querySelectorAll('[data-segw]'))s.innerHTML=s.dataset.segw==='mem'?memSeg():segB([['data-pt="up"','Upcoming','up'],['data-pt="idea"','Ideas','idea'],['#trips','Completed','past']],view==='trips'?'past':ptNow());
   if(!on)return;$('allt').hash=pl1?'#plans':'#trips';
   $('tseg').innerHTML=segB([...(pl1?[['data-tgo="plan"','Plan','plan']]:[]),['data-tgo="book"','Bookings','book'],['data-tgo="log"','Journal','log']],view==='trip'?'log':view==='bookings'?'book':'plan');
   $('tacts').hidden=!pl1||view==='trip';$('tsteps').hidden=!step;
@@ -53,17 +54,16 @@ function jday(s){const [id,d]=s.split('|'),e=tripDay(id,d);if(e)openEntry(e);els
 /* ---------- home ---------- */
 const nrow=(ic,a,b,at,hot,tag='button')=>`<${tag} class="nrow${hot?' urg':''}"${tag==='button'?' type="button"':''} ${at}>${NI(NIC[ic])}<span><b>${E(a)}</b><small>${E(b)}</small></span>${NI(NIC.go)}</${tag}>`;
 function home(){
-  const nx=nextUp(),d=tday(),TD=todayDay(),on2=!!TD&&!TD.soon,n=ids.filter(isSeen).length;hidePop();
+  const nx=nextUp(),d=tday(),TD=todayDay(),on2=!!TD&&!TD.soon;
   $('today').hidden=!TD;$('today').innerHTML=TD?todayBox(TD):'';if(TD)weather([TD.D]);
-  const E0=ended();$('wh').innerHTML=draftBox()+(n=>n?`<div class="cbox on wh"><div><h3>${pl(n,'document')} to sort</h3><p>Turn ${n===1?'it into a reservation':'them into reservations'} or put ${n===1?'it':'them'} with a trip.</p></div><button class="b go" data-inbox="">Open the inbox</button></div>`:'')(HOSTED?0:paperBox().length)+E0.map(p=>`<div class="cbox on wh"><div><h3>Welcome home from ${E(p.name)}</h3><p>${planParks(p).length?`Did you go? Yes counts ${planParks(p).length===1?E(PARKS[planParks(p)[0]].n):'its '+pl(planParks(p).length,'park')} as visited and moves the trip to Past.`:'Did you go? Yes moves it to Past.'} It ended ${md(planSpan(p)[1])}.</p></div><p class="row"><button class="b go" data-took="${p.id}">Yes, we went</button><button class="b" data-nogo="${p.id}">We didn't go</button></p></div>`).join('');
+  const E0=ended();$('wh').innerHTML=draftBox()+(n=>n?`<div class="cbox on wh"><div><h3>${pl(n,'document')} to sort</h3><p>Turn ${n===1?'it into a reservation':'them into reservations'} or put ${n===1?'it':'them'} with a trip.</p></div><button class="b go" data-inbox="">Sort them</button></div>`:'')(HOSTED?0:paperBox().length)+E0.map(p=>`<div class="cbox on wh"><div><h3>Welcome home from ${E(p.name)}</h3><p>${planParks(p).length?`Did you go? Yes counts ${planParks(p).length===1?E(PARKS[planParks(p)[0]].n):'its '+pl(planParks(p).length,'park')} as visited and moves the trip to Completed.`:'Did you go? Yes moves it to Completed.'} It ended ${md(planSpan(p)[1])}.</p></div><p class="row"><button class="b go" data-took="${p.id}">Yes, we went</button><button class="b" data-nogo="${p.id}">We didn't go</button></p></div>`).join('');
   const D1=plans().filter(p=>(!p.status||p.status==='idea')&&ours(p)).sort((a,b)=>(b.at||0)-(a.at||0));let H;
   if(on2){const {p,A,D}=TD,c0=cur;cur=p.id;const now=new Date().getHours()+new Date().getMinutes()/60,z=daySched(D).L.find(z=>z.x&&z.a>now),B=bedOf(D,p),dir=dirs(planMap(D)),k=PARKS[D.r.s.id]?D.r.s.id:planParks(p)[0]||'road';cur=c0;
     H=[k,`Day ${D.n} of ${A.length}`,dayName(D),z?`Next: ${z.x.n}, about ${clock(z.a%24)}`:B?B.home?'Home tonight':`Tonight: ${B.n}`:longDate(D.d),`<button class="b go" type="button" data-pls="1">Log this moment</button>${dir?`<a class="b" href="${E(dir)}" target="_blank" rel="noopener">Directions</a>`:''}`]}
   else if(nx){const go1=nx.c.start-d,k=nx.c.rows.find(r=>PARKS[r.s.id])?.s.id||'road';H=[k,`<b class="cdn">${go1}</b> ${go1===1?'day':'days'} to go`,nx.p.name,dates(nx.c.start,nx.c.end),`<button class="b go" type="button" data-open="${nx.p.id}">Open trip</button>`]}
   else H=['yell','No trip on the calendar','Where to next?',D1.length?`Commit one of your ${D1.length===1?'ideas':D1.length+' ideas'} and its countdown shows here.`:'Answer eight quick questions and get a full outline.',`<button class="b go" type="button" data-wizgo="1">Plan a trip</button>${D1.length?'<button class="b" type="button" data-pt="idea">See your ideas</button>':''}`];
-  $('nhero').innerHTML=`<div class="nhero sk-${sky()}">${ART(H[0],'hero')}<div><p>${H[1]}</p><h3>${E(H[2])}</h3><p>${E(H[3])}</p><p class="row">${H[4]}</p></div></div>`;
-  const R=15,len=2*Math.PI*R;$('nmh').innerHTML=`<a href="#parks" class="nrg" aria-label="${n} of 64 parks completed"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="${R}" fill="none" stroke="var(--sand)" stroke-width="4"/><circle cx="18" cy="18" r="${R}" fill="none" stroke="var(--green)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${n?Math.max(1,len*n/64):0} ${len}" transform="rotate(-90 18 18)"/></svg><span><b>${n}</b> of 64 parks</span></a><span class="nch"><button class="chip" type="button" id="hpt">Trips</button><button class="chip" type="button" id="hpl">Places</button></span>`;
-  homeMap();
+  const stp=(on2?TD.p:nx?.p)?planParks(on2?TD.p:nx.p).slice(0,7):[];
+  $('nhero').innerHTML=`<div class="nhero sk-${sky()}">${ART(H[0],'hero')}<div><p>${H[1]}</p><h3>${E(H[2])}</h3><p>${E(H[3])}</p><div class="nhf"><p class="row">${H[4]}</p>${stp.length>1?`<p class="nst">${stp.map(k=>`<button type="button" data-info="${k}" aria-label="${E(PARKS[k].n)}" title="${E(PARKS[k].n)}">${ART(k)}</button>`).join('')}</p>`:''}</div></div></div>`;
   const rows=[],P1=nx?.p||null;
   if(on2){const t=tripOf(TD.p.id),M=TD.A.filter(D=>D.d<d&&!tripDay(t.id,iso(D.d)));if(M[0])rows.push(trHas(iso(M[0].d))?nrow('route',`Fill in day ${M[0].n} from where you went`,dayName(M[0]),`data-trt="${t.id}|${iso(M[0].d)}"`):nrow('pen',`Day ${M[0].n} isn't written up`,dayName(M[0]),`data-jday="${t.id}|${iso(M[0].d)}"`));if(trHas(today()))rows.push(nrow('route','Fill in today from where you went','Stops and times are ready to check',`data-trt="${t.id}|${today()}"`))}
   const C=comingUp();for(const x of C.slice(0,3))rows.push(x.u?nrow('cal',x.n,`${x.w}. ${x.s}`,`href="${E(x.u)}" target="_blank" rel="noopener"`,x.hot,'a'):nrow('bed',x.n,`${x.w}. ${x.s}`,`data-stay="${x.stay}"`,x.hot));
@@ -71,9 +71,38 @@ function home(){
   if(P1&&!on2&&nx.c.start-d<=14&&!HOSTED&&!PKS[P1.id])rows.push(nrow('down','Save the trip for offline',P1.name,`data-guide="${P1.id}"`));
   const al=P1?planParks(P1).flatMap(k=>parkAlerts(k).filter(a=>rank(a.c)<2).map(a=>[a,k])):[];
   if(!on2)for(const p of D1.slice(0,P1?1:2))rows.push(nrow('route','Keep planning '+p.name,p.trips[0].stops.length?`${pl(planParks(p).length,'park')}, ${dates(...planSpan(p))}`:'No parks yet',`data-open="${p.id}"`));
+  // Nothing pressing? Then the loose ends from trips you've taken
+  if(!on2){for(const id of taken()){if(rows.length>=4)break;const t=tripOf(id);if(!t||t.plan||t.b>=d)continue;const B=bDays(t),L=B.filter(x=>!filled(tripDay(id,x)));if(L.length&&L.length<=B.length)rows.push(nrow('pen',L.length===B.length?`Fill in ${t.name}`:`${pl(L.length,'day')} left in ${t.name}`,L.length===B.length?'Go day by day, or just write what you remember':'Add where you went and what you remember',`data-tedit="${id}"`))}
+    const np=Object.values(HUB.pics).filter(x=>x.lat===null&&!x.places.length).length;if(np&&rows.length<5)rows.push(nrow('cam',`${pl(np,'photo')} with no place`,'Put them on the map','href="#photos"',false,'a'))}
   $('nnext').innerHTML=(rows.join('')||'<p class="m">Nothing needs you right now.</p>')+(al.length?`<details class="nal"><summary>${NI(NIC.bell)}<span><b>${pl(al.length,'park alert')}</b><small>Closures and dangers on your next trip</small></span></summary><ul class="al">${al.slice(0,8).map(([a,k])=>alertRow(a,k)).join('')}</ul></details>`:'');
-  nxMem();carousel();alerts();
+  nxMem();podDraw();soFar();bestNow();carousel();alerts();
 }
+// A park you haven't seen, one each day, leaning toward ones in season. "Another park" moves along.
+let podN=0;const inSeason=()=>{const m=mon(tday()),U=Object.values(PARKS).filter(p=>!isSeen(p.id));return {m,U,best:U.filter(p=>p.s[m]==='3')}};
+function podDraw(){
+  const {m,U,best}=inSeason(),L=best.length>2?best:U,el=$('npod');el.hidden=!L.length;if(!L.length)return;
+  const p=L[((tday()*7+podN)%L.length+L.length)%L.length],I=INFO[p.id],hi=I.hi.split(', ').slice(0,3),h=HIKES[p.id].find(x=>!hi.some(y=>flat(y).includes(flat(x.n))||flat(x.n).includes(flat(y))));
+  el.innerHTML=`<article class="pod">${ART(p.id,'hero')}<div><p>${podN?'A park to dream about':'Park of the day'}</p><h3>${E(p.n)}</h3><p class="pds">${E(p.st)}${p.s[m]==='3'?`. At its best in ${F(tday(),{month:'long'})}`:`. Best ${E(goodMonths(p.s))}`}</p><ul>${hi.map(x=>`<li>${E(cap1(x))}</li>`).join('')}${h?`<li>Hike ${E(h.n)}${h.m?`, ${h.m} miles`:''}</li>`:''}</ul><p class="row"><button class="b go" type="button" data-info="${p.id}">Explore the park</button><button class="b" type="button" data-pod="1">Another park</button></p></div></article>`;
+}
+// Everything so far, in numbers and park stamps
+function soFar(){
+  const S=ids.filter(isSeen),n=S.length,T=taken().filter(id=>tripOf(id)?.a<=tday()),dy=new Set(T.flatMap(id=>{const t=tripOf(id),o=[];for(let x=t.a;x<=Math.min(t.b,tday())&&o.length<200;x++)o.push(x);return o})).size,mi=miles(treks()),pc=allPics().length,sl=sightList().length,R=26,len=2*Math.PI*R;
+  const num=[['#trips',T.length,T.length===1?'trip':'trips'],['#trips',dy,dy===1?'day on the road':'days on the road'],['#sights',sl,sl===1?'place':'places'],...(mi?[['#sights',mi,mi===1?'trail mile':'trail miles']]:[]),['#photos',pc,pc===1?'photo':'photos']].filter(x=>x[1]);
+  $('nsofar').innerHTML=`<div class="sof"><a href="#parks" class="sfr"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${R}" fill="none" stroke="#ffffff2e" stroke-width="6"/><circle cx="32" cy="32" r="${R}" fill="none" stroke="var(--jasmine)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${n?Math.max(1,len*n/64):0} ${len}" transform="rotate(-90 32 32)"/></svg><span><b>${n}</b> of 64 parks<small>${n===64?'Every single one':`${64-n} still to see`}</small></span></a>${n?`<div class="sfs">${S.slice(0,n>12?11:12).map(k=>`<button type="button" data-info="${k}" aria-label="${E(PARKS[k].n)}" title="${E(PARKS[k].n)}">${ART(k)}</button>`).join('')}${n>12?`<a href="#parks" aria-label="See all ${n}">+${n-11}</a>`:''}</div>`:''}${num.length?`<div class="sfn">${num.map(x=>`<a href="${x[0]}"><b>${x[1]}</b><span>${x[2]}</span></a>`).join('')}</div>`:'<p>Add a trip you\'ve taken and your numbers start here.</p>'}</div>`;
+}
+function bestNow(){
+  const {best}=inSeason(),el=$('nbest');el.hidden=best.length<3;if(best.length<3)return;
+  el.innerHTML=`<div class="phead"><h3 class="nhd">At their best in ${F(tday(),{month:'long'})}</h3><a class="b sm" href="#parks">All parks</a></div><div class="nbs" tabindex="0" role="group" aria-label="Parks in season">${best.slice(0,14).map(p=>`<button type="button" data-info="${p.id}">${ART(p.id)}<b>${E(p.n)}</b><small>${E(p.st)}</small></button>`).join('')}</div>`;
+}
+/* ---------- parks ---------- */
+const pmOn=()=>gget('next27pm')!=='0';
+function prgMap(){
+  const on=pmOn(),n=ids.filter(isSeen).length,R=15,len=2*Math.PI*R;$('nmap').hidden=!on;$('pkw').classList.toggle('two',on);$('pmtog').textContent=on?'Close map':'Open map';$('pmtog').setAttribute('aria-expanded',on);
+  $('nmh').innerHTML=`<span class="nrg" role="img" aria-label="${n} of 64 parks completed"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="${R}" fill="none" stroke="var(--sand)" stroke-width="4"/><circle cx="18" cy="18" r="${R}" fill="none" stroke="var(--green)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${n?Math.max(1,len*n/64):0} ${len}" transform="rotate(-90 18 18)"/></svg><span><b>${n}</b> of 64</span></span>`;
+  if(on){hidePop();homeMap()}
+}
+function parksView(){parks();prgMap()}
+
 // A day to look back on: one from this week in another year, or any day from your trips
 function nxMem(shuffle){
   const el=$('nmem'),A=entries().filter(e=>e.date<=today()&&filled(e));if(!A.length){el.innerHTML=`<div class="nmc none"><div><p>Memories</p><h3>Your trips will show up here</h3><p>Add a trip you've already taken, and a day from it appears each time you open Trip Hub.</p><p class="row"><button class="b go" type="button" data-pastnew="1">Add a past trip</button></p></div></div>`;return}
@@ -107,10 +136,10 @@ function micGo(){
   spk.lang='en-US';spk.interimResults=true;spk.continuous=true;spk.onresult=e=>{box.value=base+[...e.results].map(r=>r[0].transcript).join('')};spk.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')toast('Use the microphone on your keyboard instead.')};spk.onend=()=>{spk=null;b.setAttribute('aria-pressed','false');b.lastChild.textContent='Talk'};
   try{spk.start();b.setAttribute('aria-pressed','true');b.lastChild.textContent='Stop'}catch{spk=null}
 }
-const NXACT={plusb:()=>plsOpen(),plusd:()=>plsOpen(),'pls-x':()=>$('plsd').close(),'pls-save':()=>plsSave(),'pls-mic':()=>micGo()};
+const NXACT={pmtog:()=>{gset('next27pm',pmOn()?'0':'');prgMap()},plusb:()=>plsOpen(),plusd:()=>plsOpen(),'pls-x':()=>$('plsd').close(),'pls-save':()=>plsSave(),'pls-mic':()=>micGo()};
 function nxClick(b,D){
   if($('plsd').open&&b.closest('#plsd')&&!b.id)$('plsd').close();
-  if(D.pls){plsOpen();return true}if(D.plw){openEntry(null,{});return true}if(D.plp!==undefined){plsPlace(D.plp);return true}
+  if(D.pod){podN++;podDraw();return true}if(D.pls){plsOpen();return true}if(D.plw){openEntry(null,{});return true}if(D.plp!==undefined){plsPlace(D.plp);return true}
   if(D.pt){PT=D.pt;view==='plans'?(render(),scrollTo(0,0)):go('plans');return true}if(D.tgo){tGo(D.tgo);return true}if(D.jday){jday(D.jday);return true}if(D.pastnew){openPast(null);return true}return false;
 }
 

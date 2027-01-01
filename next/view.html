@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#1b211c"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>A trip, as a book</title><meta property="og:title" content="A trip, as a book"><meta property="og:description" content="Open it and watch the pages turn."><meta property="og:image" content="icon-512.png">
+<link rel="icon" href="icon-192.png"><link rel="stylesheet" href="show.css">
+<style>@font-face{font-family:'Young Serif';src:url(fonts/young-serif-latin-400-normal.woff2) format('woff2');font-display:swap}@font-face{font-family:Jost;src:url(fonts/jost-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap}*{box-sizing:border-box}html,body{margin:0;height:100%;background:#1b211c;overflow:hidden}#show{position:fixed;inset:0}.msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;color:#fff8e6;font:20px/1.45 Jost,Futura,sans-serif;padding:24px}@font-face{font-family:Caveat;src:url(fonts/caveat-latin-wght-normal.woff2) format('woff2');font-weight:400 700;font-display:swap}</style>
+</head>
+<body><div id="show"><p class="msg" id="msg" role="status">Opening the book</p></div>
+<script src="../firebase-config.js"></script><script src="bend.js"></script><script src="show.js"></script>
+<script>
+// Shows one shared book. It reads only that book's pages, and needs no account.
+(async()=>{
+  const id=new URLSearchParams(location.search).get('b')||'',F=window.FIREBASE_CONFIG||{},say=t=>{document.getElementById('msg').textContent=t};
+  if(!/^[a-z0-9]{8,24}$/.test(id)||!F.projectId){say('This link isn\'t complete. Ask for it again.');return}
+  const get=async k=>{for(let i=0;;i++){try{const r=await fetch(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(F.projectId)}/databases/(default)/documents/shared/${k}?key=${encodeURIComponent(F.apiKey)}`);if(r.ok)return (await r.json()).fields;if(r.status<500&&r.status!==429)return null}catch{}if(i>2)throw Error('net');await new Promise(r=>setTimeout(r,900*(i+1)))}};
+  let m;try{m=await get(id)}catch{say('The book didn\'t load. Check your signal and refresh.');return}if(!m){say('This book is no longer being shared.');return}
+  const v=k=>m[k]?.stringValue??Number(m[k]?.integerValue??m[k]?.doubleValue),n=v('n');let P=[];try{P=JSON.parse(v('pages'))}catch{}const B=new Map(),X=new Map();document.title=v('title');
+  const page=i=>{if(!B.has(i))B.set(i,(async()=>{const f=await get(id+'_'+i),d=f?.d?.stringValue;if(!d||!/^[A-Za-z0-9+/=]+$/.test(d))throw Error('page');
+    // the loose pieces, checked before they're used
+    let L=[];try{L=JSON.parse(f.p?.stringValue||'[]')}catch{}const O=[];for(const o of Array.isArray(L)?L.slice(0,80):[]){if(!Array.isArray(o.b)||o.b.length!==4||!o.b.every(Number.isFinite)||!Number.isFinite(o.r)||!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(o.d))continue;const el=new Image();el.alt='';el.src=o.d;try{await el.decode()}catch{continue}O.push({b:o.b,r:o.r,ink:o.k&1,near:o.k&2,thud:o.k&4,ph:o.ph?'1':'',el})}X.set(i,O);return 'data:image/jpeg;base64,'+d})().catch(e=>{B.delete(i);throw e}));return B.get(i)};
+  const S=new BookShow(document.getElementById('show'),{W:v('w'),H:v('h'),title:v('title'),pages:Array.from({length:n},(_,i)=>({l:String(P[i]?.l||'Page '+i),t:+P[i]?.t||5000,pops:()=>X.get(i)||[],geo:()=>{const g=P[i]?.g,ok=a=>Array.isArray(a)&&a.every(x=>Number.isFinite(x));return g&&ok(g.b)&&g.pins?.every(ok)&&g.paths?.every(q=>q.p.length>1&&q.p.every(ok))?g:null}})),get:async i=>{const im=new Image();im.alt='';im.src=await page(i);await im.decode();return im}});
+  await S.open();
+})();
+</script></body></html>

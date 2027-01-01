@@ -1,12 +1,12 @@
 // Everything that makes the site behave like an app on a phone: the tab bar, updates, uploads that resume, and protected storage.
-const APPV='parks27-59';   // must match V in sw.js and the version line in index.html
+const APPV='parks27-60';   // must match V in sw.js and the version line in index.html
 const STAND=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 document.documentElement.classList.toggle('app',STAND);
 // iOS reads the status bar setting only when the icon is added. A tall top inset means this icon has the old setting.
 const topInset=()=>{const d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;height:env(safe-area-inset-top,0px)';document.body.append(d);const h=d.offsetHeight;d.remove();return h};let OLDBAR=false;
 
 /* ---------- tab bar ---------- */
-const TABS={home:'home',parks:'parks',sights:'sights',trips:'trips',trip:'trips',build:'trips',plans:'plans',plan:'plans',days:'plans',guide:'plans',photos:'photos',bookings:'plans',settings:'more'};
+const TABS={home:'home',parks:'parks',sights:'sights',trips:'trips',trip:'trips',build:'trips',plans:'plans',wiz:'plans',plan:'plans',days:'plans',guide:'plans',photos:'photos',bookings:'plans',settings:'more'};
 function tabUI(){for(const b of $('tabbar').querySelectorAll('[data-tab]'))b.dataset.tab===(STEPV.includes(view)&&isH(plan())?'trips':TABS[view])?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');$('msign').hidden=!CLOUD;$('msign').textContent=user?'Sign out':'Sign in with Google'}
 const moreMenu=o=>{$('moremenu').hidden=!o;$('moreb').setAttribute('aria-expanded',o)};
 
@@ -66,3 +66,12 @@ function phoneInit(){
   $('tabbar').addEventListener('click',e=>{if(e.target.closest('a[aria-current]')?.hash==='#'+view)scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
   document.addEventListener('click',e=>{if(!e.target.closest('#tabbar,#moremenu')||e.target.closest('#moremenu a'))moreMenu(false)});
 }
+
+/* ---------- maps and the wheel ---------- */
+// The wheel zooms any map under the cursor. When a page scroll carries a map under the cursor, the page keeps scrolling until you pause.
+let wOut=0;addEventListener('wheel',e=>{const t=Date.now(),on=e.target.closest?.('.pmx,.smp,.umap,.dm,.gbig,#map,#gmap,.bmp');if(on&&t-wOut>220)return;if(on)e.stopPropagation();wOut=t},{capture:true,passive:true});
+
+/* ---------- the title bar ---------- */
+// It stays at the top while you scroll, and everything else that sticks sits below it. Phones keep their tabs along the bottom instead.
+const hdBar=()=>{const h=document.querySelector('header:has(.bar1)'),on=innerWidth>820&&innerHeight>480&&!h.classList.contains('stepping');document.documentElement.classList.toggle('hdon',on);document.documentElement.style.setProperty('--hd',(on?h.offsetHeight:0)+'px')};
+new ResizeObserver(hdBar).observe(document.querySelector('header:has(.bar1)'));addEventListener('resize',hdBar);hdBar();

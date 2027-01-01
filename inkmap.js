@@ -21,6 +21,8 @@ class InkMap{
     const sig=L.map(s=>this.key(s)).join();requestAnimationFrame(()=>{if(!this.size())return;if(sig!==this.sig||!this.v){this.sig=sig;this.v=this.home()}this.full()});
   }
   regs(){const r=this.el.querySelector('.plr'),R=this.R0;r.hidden=R.length<2;r.innerHTML=R.length<2?'':R.map(k=>`<button class="chip${k===this.reg?' on':''}" type="button" data-ink="${this.id} r ${k||'us'}" aria-pressed="${k===this.reg}">${INKR[k]}</button>`).join('')}
+  // Everything inside the frame right now
+  get inView(){return this.L.filter(s=>{const p=this.at(s.u);return p[0]>=0&&p[1]>=0&&p[0]<=this.w&&p[1]<=this.h})}
   get L(){return (this.all||[]).filter(s=>s.f===this.reg)}
   home(){return this.fitOf(this.L)}
   setReg(k){if(k===this.reg)return false;this.halt();this.reg=k;this.snap=null;this.regs();return true}
@@ -34,22 +36,22 @@ class InkMap{
   // Roads that arrive after the map is drawn. They wait until it stops moving.
   lines(R){this.R=R;clearTimeout(this.lt);this.lt=setTimeout(()=>{if(this.el?.isConnected&&this.v&&!this.F.size&&this.size())this.full()},250)}
   quick(){const c=this.ctx();c.clearRect(0,0,this.w,this.h);if(this.snap){const s=this.snap,k=this.k(),z=k*s.v.w/this.w,x=(s.v.x-this.v.x)*k+this.w/2-this.w*z/2,y=(s.v.y-this.v.y)*k+this.h/2-this.h*z/2;if(z<.97||z>1.9||x>1||y>1||x+this.w*z<this.w-1||y+this.h*z<this.h-1)this.art(c,true);if(z>.3&&z<3.2){c.globalAlpha=z<.97||z>1.9?.65:1;c.drawImage(s.c,x,y,this.w*z,this.h*z);c.globalAlpha=1}}else this.art(c,true);this.place();clearTimeout(this.t);this.t=setTimeout(()=>this.full(),130)}
-  full(){if(!this.el||!this.size()||!this.v)return;this.group();const c=this.ctx();c.clearRect(0,0,this.w,this.h);this.art(c,false,this.keep());const s=document.createElement('canvas');s.width=this.cv.width;s.height=this.cv.height;s.getContext('2d').drawImage(this.cv,0,0);this.snap={c:s,v:{...this.v}};this.marks();this.place()}
+  full(){if(!this.el||!this.size()||!this.v)return;this.group();const c=this.ctx();c.clearRect(0,0,this.w,this.h);this.art(c,false,this.keep());const s=document.createElement('canvas');s.width=this.cv.width;s.height=this.cv.height;s.getContext('2d').drawImage(this.cv,0,0);this.snap={c:s,v:{...this.v}};this.marks();this.place();if(this.usr&&!this.F.size){this.usr=false;this.seen?.()}}
   // Markers that would overlap share one
   group(){const G=[],m=this.gap();for(const s of this.order(this.L)){const p=this.at(s.u);if(p[0]<-m||p[1]<-m||p[0]>this.w+m||p[1]>this.h+m)continue;const g=G.find(g=>Math.hypot(g.p[0]-p[0],g.p[1]-p[1])<m);if(g)g.L.push(s);else G.push({L:[s],p,u:s.u})}this.G=G}
   place(){for(const g of this.G)if(g.b){const p=this.at(g.u);g.b.style.transform=`translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,-50%)`}}
   halt(){cancelAnimationFrame(this.raf);clearTimeout(this.t)}
-  fly(v){v=this.cap(v);this.halt();if(!this.v||!this.w){this.v=v;this.full();return}const a={...this.v},t0=performance.now(),far=Math.hypot(v.x-a.x,v.y-a.y)/Math.max(a.w,v.w),up=far>.9?Math.min(3,far*.7):0;if(matchMedia('(prefers-reduced-motion:reduce)').matches){this.v=v;this.full();return}const ms=Math.min(1500,560+far*700);
-    const f=now=>{const t=Math.min(1,Math.max(0,(now-t0)/ms)),e=t<.5?4*t*t*t:1-(-2*t+2)**3/2;this.v={x:a.x+(v.x-a.x)*e,y:a.y+(v.y-a.y)*e,w:Math.exp(Math.log(a.w)+(Math.log(v.w)-Math.log(a.w))*e)*(1+up*Math.sin(Math.PI*e))};if(t<1){this.quick();this.raf=requestAnimationFrame(f)}else{this.v={...v};clearTimeout(this.t);this.full()}};this.raf=requestAnimationFrame(f)}
+  // own: you asked for this move, so the list follows once it lands
+  fly(v,own){v=this.cap(v);this.halt();const land=()=>{this.v={...v};if(own)this.usr=true;this.full()};if(!this.v||!this.w){land();return}const a={...this.v},t0=performance.now(),far=Math.hypot(v.x-a.x,v.y-a.y)/Math.max(a.w,v.w),up=far>.9?Math.min(3,far*.7):0;if(matchMedia('(prefers-reduced-motion:reduce)').matches){land();return}const ms=Math.min(1500,560+far*700);
+    const f=now=>{const t=Math.min(1,Math.max(0,(now-t0)/ms)),e=t<.5?4*t*t*t:1-(-2*t+2)**3/2;this.v={x:a.x+(v.x-a.x)*e,y:a.y+(v.y-a.y)*e,w:Math.exp(Math.log(a.w)+(Math.log(v.w)-Math.log(a.w))*e)*(1+up*Math.sin(Math.PI*e))};if(t<1){this.quick();this.raf=requestAnimationFrame(f)}else{clearTimeout(this.t);land()}};this.raf=requestAnimationFrame(f)}
   zoom(f,x=this.w/2,y=this.h/2){if(!this.v)return;const u=this.un(x,y),w=this.cap({w:this.v.w/f}).w,z=w/this.v.w;this.v={x:u[0]+(this.v.x-u[0])*z,y:u[1]+(this.v.y-u[1])*z,w};this.quick()}
   bind(){
-    const e=this.el,P=this.F,at=x=>{const r=e.getBoundingClientRect();return [x.clientX-r.left,x.clientY-r.top]};let g=null,moved=false,hot=false;
-    e.addEventListener('pointerdown',x=>{hot=true;if(x.button||x.target.closest('.mz,.plr'))return;this.halt();P.set(x.pointerId,at(x));if(P.size===1)moved=false;g=null});
-    addEventListener('pointermove',x=>{const o=P.get(x.pointerId);if(!o||!this.v)return;const n=at(x);if(!moved&&Math.hypot(n[0]-o[0],n[1]-o[1])<5&&P.size<2)return;moved=true;P.set(x.pointerId,n);if(P.size===2){const [a,b]=[...P.values()],q={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,c:[(a[0]+b[0])/2,(a[1]+b[1])/2]};if(g){const k=this.k();this.v.x-=(q.c[0]-g.c[0])/k;this.v.y-=(q.c[1]-g.c[1])/k;this.zoom(q.d/g.d,...q.c)}g=q}else if(P.size===1){const k=this.k();this.v.x-=(n[0]-o[0])/k;this.v.y-=(n[1]-o[1])/k;this.quick()}});
-    const up=x=>{if(P.delete(x.pointerId)){if(moved){supp=true;setTimeout(()=>supp=false,90)}else if(!P.size&&this.v)this.full()}g=null};addEventListener('pointerup',up);addEventListener('pointercancel',up);
-    // The wheel scrolls the page until you've pressed the map
-    e.addEventListener('wheel',x=>{if(!x.ctrlKey&&!x.metaKey&&!hot||!this.v)return;x.preventDefault();this.halt();this.zoom(Math.exp(-Math.max(-60,Math.min(60,x.deltaY))*.007),...at(x))},{passive:false});e.addEventListener('pointerleave',x=>{if(x.pointerType==='mouse')hot=false});
-    e.addEventListener('dblclick',x=>{if(!x.target.closest('button'))this.zoom(2.2,...at(x))});
+    const e=this.el,P=this.F,at=x=>{const r=e.getBoundingClientRect();return [x.clientX-r.left,x.clientY-r.top]};let g=null,moved=false;
+    e.addEventListener('pointerdown',x=>{if(x.button||x.target.closest('.mz,.plr'))return;this.halt();P.set(x.pointerId,at(x));if(P.size===1)moved=false;g=null});
+    addEventListener('pointermove',x=>{const o=P.get(x.pointerId);if(!o||!this.v)return;const n=at(x);if(!moved&&Math.hypot(n[0]-o[0],n[1]-o[1])<5&&P.size<2)return;moved=this.usr=true;P.set(x.pointerId,n);if(P.size===2){const [a,b]=[...P.values()],q={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,c:[(a[0]+b[0])/2,(a[1]+b[1])/2]};if(g){const k=this.k();this.v.x-=(q.c[0]-g.c[0])/k;this.v.y-=(q.c[1]-g.c[1])/k;this.zoom(q.d/g.d,...q.c)}g=q}else if(P.size===1){const k=this.k();this.v.x-=(n[0]-o[0])/k;this.v.y-=(n[1]-o[1])/k;this.quick()}});
+    const up=x=>{if(P.delete(x.pointerId)){if(moved){supp=true;setTimeout(()=>supp=false,90)}else if(!P.size&&this.v){clearTimeout(this.t);this.t=setTimeout(()=>this.full(),90)}}g=null};addEventListener('pointerup',up);addEventListener('pointercancel',up);
+    e.addEventListener('wheel',x=>{if(!this.v)return;x.preventDefault();this.halt();this.usr=true;this.zoom(Math.exp(-Math.max(-60,Math.min(60,x.deltaY))*.007),...at(x))},{passive:false});
+    e.addEventListener('dblclick',x=>{if(!x.target.closest('button'))this.usr=true,this.zoom(2.2,...at(x))});
   }
 }
-function inkClick(D){if(!D.ink)return false;const [id,a,v]=D.ink.split(' '),m=INK[id];if(a==='x')m.shut();else if(a==='z'){if(+v)m.zoom(+v);else m.whole()}else if(m.setReg(v==='us'?'':v)){m.v=m.home();m.full()}return true}
+function inkClick(D){if(!D.ink)return false;const [id,a,v]=D.ink.split(' '),m=INK[id];if(a==='x')m.shut();else if(a==='z'){if(+v){m.usr=true;m.zoom(+v)}else m.whole()}else if(m.setReg(v==='us'?'':v)){m.usr=true;m.v=m.home();m.full()}return true}

@@ -220,7 +220,7 @@ function mapInit(id){
     if(!g.on){if(!two&&(v[2]>=970||Math.hypot((q.c[0]-g.c[0])*el.clientWidth,(q.c[1]-g.c[1])*el.clientHeight)<6))return;g.on=true;hidePop()}
     const w=Math.min(975,Math.max(70,two?v[2]*g.d/q.d:v[2])),h=w*VH/975;MV[id]=mclamp([v[0]+v[2]*g.c[0]-w*q.c[0],v[1]+v[3]*g.c[1]-h*q.c[1],w,h]);el.setAttribute('viewBox',MV[id].join(' '))});
   const end=e=>{if(!P.delete(e.pointerId))return;const on=g?.on;if(on){supp=true;setTimeout(()=>supp=false,80);if(!P.size)mdraw(id)}begin();if(g)g.on=on};addEventListener('pointerup',end);addEventListener('pointercancel',end);
-  el.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();mzoom(id,Math.exp(Math.max(-40,Math.min(40,e.deltaY))*.012),...pos(e))},{passive:false});
+  el.addEventListener('wheel',e=>{e.preventDefault();mzoom(id,Math.exp(Math.max(-40,Math.min(40,e.deltaY))*.012),...pos(e))},{passive:false});
   el.addEventListener('dblclick',e=>{if(!e.target.closest('[data-info],[data-day]'))mzoom(id,.5,...pos(e))});
 }
 function usMap(el,marks,tag){
@@ -298,6 +298,7 @@ function trips(){
 const PRE0=new Map(PRE.flatMap(p=>p.trips.map(t=>[p.id+'_'+t.k,t]))),ours=p=>!!(p.at||P[p.par]?.at&&!(o=>o&&same(...[o,p.trips[0]].map(t=>t.stops.map(s=>[s.id,s.d,s.t,s.note||''])))&&o.start===p.trips[0].start)(PRE0.get(p.id)));
 function plansView(){
   const PL=plans(),card=p=>{const [a,b]=planSpan(p),s=stats(p),k=planParks(p),A=planDays(p).filter(D=>D.kind==='stop'),h=A.filter(D=>dayItems(D).some(x=>!bed(x))).length,n=entries().filter(e=>ofTrip(e,p.id)).length,on=p.status==='next';return `<article class="tc tap">${strip(k)}<div><h3><button class="hit" data-open="${p.id}">${E(p.name)}</button></h3><p>${s.days?dates(a,b):'No parks yet'}</p>${s.days?`<p class="m">${pl(k.length,'park')}, ${pl(s.days,'day')}, ${N(s.mi)} miles${s.flights?', '+pl(s.flights,'flight'):''}</p>`:''}${A.length&&!on?`<div class="prog" role="img" aria-label="${h} of ${A.length} days planned"><i style="width:${h/A.length*100}%"></i></div><p class="m">${h} of ${A.length} days planned</p>`:''}${p.par?`<p class="m">From ${E(P[p.par]?.name||'an earlier plan')}</p>`:''}<div class="row"><button class="b sm" data-details="${p.id}">Bookings and details</button>${n?`<button class="b sm" data-trip="${p.id}">Trip Log</button>`:''}${PL.length>1?`<button class="rm" data-x="${p.id}" aria-label="Delete ${E(p.name)}">Delete</button>`:''}</div></div></article>`},D0=PL.filter(p=>!p.status||p.status==='idea'),mine=D0.filter(ours),on=PL.filter(p=>p.status==='next');
+  if(!$('wzia').firstChild)$('wzia').innerHTML=['arch','glac','olym','acad'].map(k=>ART(k)).join('');
   {const n=HOSTED?0:paperBox().length;$('pl-in').hidden=HOSTED;$('pl-in').textContent=n?`Inbox (${n})`:'Inbox'}
   $('planl').innerHTML=sec('Committed',on.map(card),'None yet. Commit a trip from its trip guide when you\'re happy with it.')+sec('Drafts',mine.map(card),'No drafts yet. Start a new plan to make one.');
 }

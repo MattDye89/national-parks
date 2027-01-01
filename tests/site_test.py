@@ -1371,13 +1371,22 @@ def places_bubbles_filter_and_lost_spots_get_found(b):
     p.wait(700)
     assert p.js("PMX.R.length>0&&PMX.R.some(t=>t.runs.length)"), 'trips are drawn on the map'
     n = p.js("$('sgl').children.length")
-    want = p.js("()=>{PMX.fly({...PMX.v,w:900});return 0}")
+    p.js("()=>PMX.fly({...PMX.v,w:900})")
     p.wait(1500)
-    want = p.js("()=>{const b=document.querySelector('.plk.many');const g=PMX.G[+b.dataset.pmk.slice(1)];const k=g.L.map(s=>s.key).sort();b.click();return k}")
-    p.wait(900)
-    eq(p.js("[...$('sgl').children].map(c=>c.dataset.key).sort()"), want)
-    assert 0 < len(want) < n
-    p.g.click('[data-sgall]')
+    q = p.js("(r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector('.plk.many:not([hidden])').getBoundingClientRect())")
+    w0 = p.js("PMX.v.w")
+    p.g.mouse.click(*q)   # a real press, so the marker has to survive it
+    p.wait(1900)
+    eq(p.js("[...$('sgl').children].map(c=>c.dataset.key).sort()"), p.js("PMX.inView.map(s=>s.key).sort()"))
+    assert p.js("PMX.v.w") < w0 and 0 < p.js("$('sgl').children.length") < n
+    box = p.js("(r=>[r.x+r.width/2,r.y+r.height/2])($('sgm').getBoundingClientRect())")
+    p.g.mouse.move(*box)
+    w0 = p.js("PMX.v.w")
+    p.g.mouse.wheel(0, 200)
+    p.wait(700)
+    assert p.js("PMX.v.w") > w0 and p.js("scrollY") == 0, 'the wheel zooms the map, not the page'
+    eq(p.js("$('sgl').children.length"), p.js("PMX.inView.length===PMX.L.length?sgL.length:PMX.inView.length"))
+    p.js('PMX.whole()')
     eq(p.js("$('sgl').children.length"), n)
     eq(p.js("document.querySelectorAll('[data-sgu]').length"), 0)
     for left in (3, 2, 1):
@@ -1392,6 +1401,80 @@ def places_bubbles_filter_and_lost_spots_get_found(b):
     eq(p.js("sightList().filter(s=>/Lost|Ghost/.test(s.n)).map(s=>s.lat)"), [47.8] * 3)
     eq(p.js("HUB.log.l9.places[0].lat"), 47.8)
     p.c.close()
+
+
+@check
+def title_bar_stays_and_every_map_zooms(b):
+    """The title bar holds still while you scroll, and the wheel zooms the map under the cursor on each page."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js(ALBUM)
+    p.g.set_viewport_size({'width': 1300, 'height': 800})
+    for v, bar in (('photos', 'gtop'), ('sights', 'sgtop')):
+        p.go(v)
+        p.wait(700)
+        p.js("document.body.style.minHeight='4000px'")
+        p.js("scrollTo(0,600)")
+        p.wait(300)
+        r = p.js("b=>[document.querySelector('header').getBoundingClientRect().top,document.querySelector('header').getBoundingClientRect().bottom,$(b).getBoundingClientRect().top]", bar)
+        assert r[0] == 0 and abs(r[1] - r[2]) < 2, (v, r)
+        p.js("document.body.style.minHeight=''")
+
+    def wheel(sel, size):
+        p.js("s=>document.querySelector(s).scrollIntoView({block:'center'})", sel)
+        p.wait(400)
+        q = p.js("s=>(r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector(s).getBoundingClientRect())", sel)
+        a = p.js(size)
+        p.g.mouse.move(*q)
+        p.g.mouse.wheel(0, -200)
+        p.wait(500)
+        assert p.js(size) < a, (sel, a, p.js(size))
+    p.go('home')
+    wheel('#pmap', "MV.pmap[2]")
+    p.js("()=>{const x=blank();x.name='Z';x.at=1;x.trips[0].stops=[mk(PARKS.zion)];addPlan(x);go('plan')}")
+    wheel('#map', "vb[2]")
+    p.js("openBuild('dv')")
+    p.js("()=>{bd=bDays(tripOf(bt)).find(d=>dayDoc(d)?.places.length);render()}")
+    p.wait(500)
+    wheel('#b-map .dm', "(e=>e._k==='p'?(e._p||e._p0)[2]:1/(e._z||e._v).k)(document.querySelector('#b-map .dm'))")
+    p.c.close()
+
+
+@check
+def trip_wizard_makes_an_outline(b):
+    """Eight questions lead to outlines that fit the days, and the chosen one becomes a plan with something on every day."""
+    for phone in (False, True):
+        p = Person(b, phone=phone)
+        outside(p)
+        geocoder(p)
+        p.go('plans')
+        p.g.click('[data-wizgo]')
+        p.g.click('[data-wz="where sw"]')
+        p.g.click('[data-wz=next]')
+        p.g.click('[data-wz="must bibe"]')
+        p.g.click('[data-wz=next]')
+        p.g.click('[data-wz="when 10"]')
+        p.g.click('[data-wz=next]')
+        p.g.click('[data-wz="day 1"]')
+        for _ in range(3):
+            p.g.click('[data-wz=next]')
+        p.g.click('[data-wz="like h"]')
+        p.g.click('[data-wz=next]')
+        p.g.click('[data-wz="sleep rv"]')
+        p.g.click('[data-wz=next]')
+        p.g.wait_for_selector('.wzk', timeout=30000)
+        R = p.js("WZ.out.map(x=>[x.c.days,x.ks.includes('bibe'),new Set(x.ks).size===x.ks.length,x.t.start.slice(5,7)])")
+        assert len(R) >= 2 and all(r[0] <= 11 and r[1] and r[2] and r[3] == '11' for r in R), R
+        eq(p.js("[document.querySelectorAll('.wzo2>li').length===WZ.out[0].c.days,document.documentElement.scrollWidth-innerWidth]"), [True, 0])
+        n = p.js("WZ.out[0].ks.length")
+        p.js("scrollTo(0,0)")
+        p.g.click('[data-wz=save]')
+        p.wait(400)
+        eq(p.js("[view,t2().stops.length]"), ['plan', n])
+        eq(p.js("planDays(plan()).filter(d=>d.kind==='stop'&&!dayItems(d).length).length"), 0)
+        p.c.close()
 
 
 @check
@@ -1483,11 +1566,11 @@ def photos_by_place(b):
             eq(p.js("galSeq().length"), 37)
             p.js("document.querySelector('[data-ink=\"ph x\"]').click()")
             p.wait(200)
-            eq(p.js("[$('gmapw').hidden,$('gmshow').hidden]"), [True, False])
+            eq(p.js("[$('gmapw').hidden,$('gview').hidden]"), [True, False])
+            eq(p.js("[...document.querySelectorAll('#gal .gl h3')].map(x=>x.textContent)"), ['October 2024', 'March 2023'])
             p.js("$('gmshow').click()")
-            p.js("document.querySelector('[data-abby=m]').click()")
-            p.wait(200)
-            eq(p.js("[...document.querySelectorAll('#gal .gl h3')].map(x=>x.textContent).concat($('gmapw').hidden)"), ['October 2024', 'March 2023', True])
+            p.wait(300)
+            eq(p.js("[$('gmapw').hidden,document.querySelector('#gal .gl h3').textContent,$('gview').hidden]"), [False, 'Olympic National Park', True])
             p.c.close()
 
 

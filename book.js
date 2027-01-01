@@ -39,7 +39,7 @@ const tripBook=(id,s=bookOf(id)[0],c=bookCol(id))=>BKS[s][1]({id,k:bookKs(id),y:
 const bookBtn=id=>`<button class="tbb" data-book="${E(id)}" aria-label="Change this trip's book" title="Change this trip's book">${tripBook(id)}<i class="pcl" aria-hidden="true">${PCL}</i></button>`;
 const PCL='<svg viewBox="0 0 24 24"><path d="M4 20l1-4.500L16.500 4a1.800 1.800 0 0 1 2.600 0l.9.9a1.800 1.800 0 0 1 0 2.600L8.500 19z M14.500 6l3.500 3.500"/></svg>';
 let bkT='';
-function bookSave(v){const id=bkT;if(P[id]&&!P[id].gone){P[id].book=v;P[id].at=Date.now();save(id)}else if(HUB.past[id])hubSet('past',id,{...HUB.past[id],book:v});render();bookDraw()}
+function bookSave(v){const id=bkT;if(P[id]&&!P[id].gone){P[id].book=v;P[id].at=Date.now();save(id)}else if(HUB.past[id])hubSet('past',id,{...HUB.past[id],book:v});render();bookDraw();pbRefresh()}
 function bookDraw(){
   const id=bkT,t=tripOf(id);if(!t){$('bookd').close();return}const s=bookOf(id)[0],c=bookCol(id);$('book-t').textContent='The book for '+t.name;
   $('book-s').innerHTML=Object.entries(BKS).map(([k,[n]])=>`<button type="button" class="bko${k===s?' on':''}" data-bks="${k}" aria-pressed="${k===s}">${tripBook(id,k,c)}<b>${n}</b></button>`).join('');

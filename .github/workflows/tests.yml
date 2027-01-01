@@ -8,7 +8,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [tests, next/tests]   # the current site, and the new look in next/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,4 +20,4 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright
       - run: playwright install --with-deps chromium
-      - run: python tests/site_test.py
+      - run: python ${{ matrix.site }}/site_test.py

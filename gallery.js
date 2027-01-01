@@ -46,7 +46,7 @@ function galSay(at){
   $('vcap').innerHTML=`<b>${E(x.t)}</b>${x.d&&x.d!==x.t?`<span>${E(x.d)}</span>`:''}<small>${x.f?`<a href="https://en.wikipedia.org/wiki/File:${encodeURIComponent(x.f)}" target="_blank" rel="noopener">Photo: Wikipedia</a>`:E(x.c)}${low?' The full-size copy hasn\'t reached this device yet.':''}</small>`;
   $('vn').textContent=`${i+1} of ${GV.L.length}`;$('vn').hidden=GV.L.length<2;$('vp').hidden=i<1;$('vx1').hidden=i>=GV.L.length-1;$('vedit').hidden=!x.k;
 }
-const galGo=d=>{const t=$('vtrack');t.scrollTo({left:Math.max(0,Math.min(GV.L.length-1,galNow()+d))*t.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+const galGo=d=>{if(!GV)return;const t=$('vtrack');t.scrollTo({left:Math.max(0,Math.min(GV.L.length-1,galNow()+d))*t.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
 function galInit(){
   const t=$('vtrack'),d=$('vdlg');t.addEventListener('scroll',()=>{if(GV&&galNow()!==GV.i)galSay()},{passive:true});
   d.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();galGo(1)}else if(e.key==='ArrowLeft'){e.preventDefault();galGo(-1)}});

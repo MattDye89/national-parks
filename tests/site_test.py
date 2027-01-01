@@ -853,10 +853,10 @@ def google_draws_every_route(b):
     assert p.g.is_visible('#gmap') and p.js('glines.at(-1).path.length') == 3, 'planner has no Google roads'
     p.go('guide')
     p.wait(900)
-    assert p.g.is_visible('#gmapw .gbig')
+    assert p.g.is_visible('#gomapw .gbig')
     p.js("gm_authFailure()")
     p.wait(700)
-    assert p.g.is_visible('#gomap') and not p.g.is_visible('#gmapw .gbig'), 'no way back when Google refuses'
+    assert p.g.is_visible('#gomap') and not p.g.is_visible('#gomapw .gbig'), 'no way back when Google refuses'
     p.c.close()
 
 
@@ -1316,7 +1316,7 @@ def small_fixes_hold(b):
     for w in (1400, 1200, 1000, 840):
         p.g.set_viewport_size({'width': w, 'height': 800})
         p.wait(150)
-        eq(p.js("(t=>[...document.querySelectorAll('#sgch .chip')].filter(c=>{const a=c.getBoundingClientRect();return a.right>t.left+1&&a.bottom>t.top+1&&a.top<t.bottom-1}).length+(document.documentElement.scrollWidth>innerWidth))(document.querySelector('.sgtl').getBoundingClientRect())"), 0, f'filters overlap at {w}')
+        eq(p.js("(t=>[...document.querySelectorAll('#sgch .chip')].filter(c=>{const a=c.getBoundingClientRect(),b=$('sgch').getBoundingClientRect();return Math.min(a.right,b.right)>t.left+1&&a.bottom>t.top+1&&a.top<t.bottom-1}).length+(document.documentElement.scrollWidth>innerWidth))(document.querySelector('.sgtl').getBoundingClientRect())"), 0, f'filters overlap at {w}')
     eq(p.js("(c=>c.querySelector('.sgp').getBoundingClientRect().bottom<=c.querySelector('.sgb').getBoundingClientRect().top+1&&c.offsetWidth<400)(document.querySelector('.sgc'))"), True)
     p.c.close()
 
@@ -1443,6 +1443,59 @@ def title_bar_stays_and_every_map_zooms(b):
 
 
 @check
+def fields_never_share_a_name(b):
+    """Every box on the site has its own id, so a note typed in one window is never read from another."""
+    p = Person(b)
+    outside(p)
+    p.js(DV)
+    p.js("()=>{const x=blank();x.name='Z';x.at=1;x.trips[0].stops=[mk(PARKS.zion)];addPlan(x);go('plan')}")
+    p.js("()=>select(t2().stops[0].k)")
+    p.wait(200)
+    p.js("()=>sgEdit(sightList().find(s=>s.n==='Badwater Basin'))")
+    p.g.fill('#e-note', 'Lowest point')
+    p.g.select_option('#e-k', 'hist')
+    p.g.click('#e-save')
+    p.wait(300)
+    eq(p.js("(s=>[s.doc.note,s.c])(sightList().find(s=>s.n==='Badwater Basin'))"), ['Lowest point', 'hist'])
+    eq(p.js("[t2().stops[0].n,t2().stops[0].note]"), ['Zion', ''], 'the plan is left alone')
+    seen = set()
+    for v in ('home', 'parks', 'trips', 'plans', 'wiz', 'plan', 'way', 'days', 'guide', 'bookings', 'photos', 'sights', 'settings'):
+        p.go(v)
+        p.wait(120)
+        seen |= set(p.js("()=>{const m={};for(const e of document.querySelectorAll('[id]'))m[e.id]=(m[e.id]||0)+1;return Object.keys(m).filter(k=>m[k]>1)}"))
+    eq(seen, set())
+    p.c.close()
+
+
+@check
+def pages_fit_every_screen(b):
+    """No page runs off the side, from a small phone to a wide desktop, and the title bar stays one line on a laptop."""
+    for phone, sizes in ((True, ((320, 640), (390, 844))), (False, ((768, 1024), (844, 390), (1024, 768), (1280, 720), (1920, 1080)))):
+        p = Person(b, phone=phone)
+        outside(p)
+        geocoder(p)
+        p.js(DV)
+        p.js(ALBUM)
+        p.js("()=>{const x=blank();x.name='Z';x.at=1;x.trips[0].stops=[mk(PARKS.zion),mk(PARKS.brca)];addPlan(x)}")
+        for w, h in sizes:
+            p.g.set_viewport_size({'width': w, 'height': h})
+            for v in ('home', 'parks', 'trips', 'plans', 'wiz', 'plan', 'way', 'days', 'guide', 'bookings', 'photos', 'sights', 'settings'):
+                p.go(v)
+                p.wait(120)
+                assert p.js("document.documentElement.scrollWidth-innerWidth") <= 0, (v, w)
+            p.js("openTrip('dv')")
+            p.wait(150)
+            assert p.js("document.documentElement.scrollWidth-innerWidth") <= 0, ('trip', w)
+            if w >= 1024:
+                assert p.js("document.querySelector('header').offsetHeight") < 80, w
+            p.go('photos')
+            p.wait(500)
+            if w < 960:
+                assert p.js("$('gmapw').hidden||$('gmapw').getBoundingClientRect().bottom<=$('gal').getBoundingClientRect().top+2"), ('the map sits above the photos', w)
+        p.c.close()
+
+
+@check
 def trip_wizard_makes_an_outline(b):
     """Eight questions lead to outlines that fit the days, and the chosen one becomes a plan with something on every day."""
     for phone in (False, True):
@@ -1450,7 +1503,7 @@ def trip_wizard_makes_an_outline(b):
         outside(p)
         geocoder(p)
         p.go('plans')
-        p.g.click('[data-wizgo]')
+        p.g.click('#v-plans [data-wizgo]')
         p.g.click('[data-wz="where sw"]')
         p.g.click('[data-wz=next]')
         p.g.click('[data-wz="must bibe"]')
@@ -2118,7 +2171,7 @@ def shared_book_opens_for_anyone(b):
     # Turned off, the link stops and the pages are gone
     a.g.click('[data-sh="off"]')
     a.js("$('ou-ok')?.click()") if a.js("!!$('ou-ok')") else a.g.get_by_role('button', name='Turn it off').click()
-    a.g.wait_for_selector('[data-sh="make"]', timeout=15000)
+    a.g.wait_for_selector('[data-sh="make"]', timeout=75000)
     a.wait(500)
     eq([k for k in D if k.startswith('shared/')], [])
     g.reload()

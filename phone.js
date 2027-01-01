@@ -1,5 +1,5 @@
 // Everything that makes the site behave like an app on a phone: the tab bar, updates, uploads that resume, and protected storage.
-const APPV='parks27-60';   // must match V in sw.js and the version line in index.html
+const APPV='parks27-61';   // must match V in sw.js and the version line in index.html
 const STAND=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 document.documentElement.classList.toggle('app',STAND);
 // iOS reads the status bar setting only when the icon is added. A tall top inset means this icon has the old setting.
@@ -73,5 +73,5 @@ let wOut=0;addEventListener('wheel',e=>{const t=Date.now(),on=e.target.closest?.
 
 /* ---------- the title bar ---------- */
 // It stays at the top while you scroll, and everything else that sticks sits below it. Phones keep their tabs along the bottom instead.
-const hdBar=()=>{const h=document.querySelector('header:has(.bar1)'),on=innerWidth>820&&innerHeight>480&&!h.classList.contains('stepping');document.documentElement.classList.toggle('hdon',on);document.documentElement.style.setProperty('--hd',(on?h.offsetHeight:0)+'px')};
+const hdBar=()=>{const h=document.querySelector('header:has(.bar1)'),on=getComputedStyle(document.getElementById('tabbar')).display==='none'&&innerHeight>480&&!h.classList.contains('stepping');document.documentElement.classList.toggle('hdon',on);document.documentElement.style.setProperty('--hd',(on?h.offsetHeight:0)+'px')};
 new ResizeObserver(hdBar).observe(document.querySelector('header:has(.bar1)'));addEventListener('resize',hdBar);hdBar();

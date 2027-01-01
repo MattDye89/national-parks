@@ -84,9 +84,8 @@ function bmBox(k){
   const L=bmOf(k),m=L[0];if(!m)return '';const link=`<a href="https://www.nps.gov/${code(k)}/planyourvisit/maps.htm" target="_blank" rel="noopener">More maps on nps.gov</a>`;
   if(HOSTED)return `<section class="bmx"><h3>Official park map</h3><p class="m">The Park Service's map opens here on your own site. ${link}</p></section>`;
   const u=bmBlob.get(m.id),all=L.every(x=>bmHave.has(x.id));
-  return `<section class="bmx"><div class="bmt"><h3>Official park map</h3><p class="m" id="bm-s">${bmSay(k)}</p></div>
-  <button class="bmp${u?'':' wait'}" data-bm="${k}:0" aria-label="Open the official map of ${E(PARKS[k].n)}" style="aspect-ratio:${Math.max(.8,Math.min(2.4,m.w/m.h)).toFixed(3)}"><img data-bmi="${k}" alt="Official National Park Service map of ${E(PARKS[k].n)}"${u?` src="${u}"`:''}><span class="bmo">${m.n?E(m.n)+'. ':''}Press to open</span></button>
-  <div class="row">${L.slice(1).map((x,i)=>`<button class="b sm" data-bm="${k}:${i+1}">${E(x.n)}</button>`).join('')}${L.length>1&&!all?`<button class="lk" data-bmk="${k}">Keep all ${L.length} offline</button>`:''}</div><p class="m">National Park Service, ${m.y}. ${link}</p></section>`;
+  return `<section class="bmx"><button class="bmp${u?'':' wait'}" data-bm="${k}:0" aria-label="Open the official map of ${E(PARKS[k].n)}" style="aspect-ratio:${Math.max(.8,Math.min(2.4,m.w/m.h)).toFixed(3)}"><img data-bmi="${k}" alt="Official National Park Service map of ${E(PARKS[k].n)}"${u?` src="${u}"`:''}><span class="bmo">${m.n?E(m.n)+'. ':''}Press to open</span></button><div class="bmt"><h3>Official park map</h3><p class="m" id="bm-s">${bmSay(k)}</p></div>
+  <div class="row">${L.slice(1).map((x,i)=>`<button class="b sm" data-bm="${k}:${i+1}">${E(x.n)}</button>`).join('')}${L.length>1&&!all?`<button class="lk" data-bmk="${k}">Keep ${L.length===2?'both':'all '+L.length} offline</button>`:''}</div><p class="m">National Park Service, ${m.y}. ${link}</p></section>`;
 }
 const bmSay=k=>{const L=bmOf(k),n=L.filter(m=>bmHave.has(m.id)).length;return n===L.length?'Saved on this device':n?`${n} of ${L.length} saved on this device`:navigator.onLine?'Getting the map':'Not saved on this device yet. Open this page once with a signal.'};
 async function bmMount(k){
@@ -124,7 +123,7 @@ const bmTick=n=>{if(bmAll){bmAll.n=n;if(view==='settings')bmSet()}};
 async function bmEvery(){if(!navigator.onLine){toast('You need a signal to save the maps.');return}bmGet.full=false;const L=BMALL.filter(m=>!bmHave.has(m.id));bmAll={n:0,all:L.length,stop:false};bmSet();keepData(true);const bad=await bmKeep(L,bmTick),s=bmAll.stop;bmAll=null;bmSet();toast(bmGet.full?'This device ran out of space. What was saved is kept.':s?'Stopped. What was saved so far is kept.':bad?`${pl(bad,'map')} didn't arrive. Press Save again to get the rest.`:'Every park\'s official maps are on this device.')}
 async function bmDrop(L){try{const c=await caches.open('parks27-maps');for(const m of L){await c.delete(bmUrl(m));bmHave.delete(m.id);const u=bmBlob.get(m.id);if(u){URL.revokeObjectURL(u);bmBlob.delete(m.id)}}}catch{}bmSet()}
 const bmTrip=p=>[...new Set(p.trips.flatMap(t=>t.stops.map(s=>s.id)))].filter(k=>PARKS[k]);
-const bmParks=id=>id.startsWith('park:')?[id.slice(5)]:P[id]&&!P[id].gone?bmTrip(P[id]):[];
+const bmParks=id=>P[id]&&!P[id].gone?bmTrip(P[id]):[];
 // Trips you saved for offline, and committed ones about to start or underway, get their parks' maps without being asked
 async function bmSoon(){if(HOSTED||!window.caches||!navigator.onLine||navigator.connection?.saveData||bmSoon.on)return;bmSoon.on=true;try{const K=new Set(Object.keys(PKS).flatMap(bmParks));for(const p of plans())if(p.status==='next'){const [a,b]=planSpan(p);if(a<=tday()+14&&b>=tday())bmTrip(p).forEach(k=>K.add(k))}if(K.size)await bmKeep([...new Set([...K].flatMap(bmOf))])}catch{}bmSoon.on=false}
 function bmClick(D){

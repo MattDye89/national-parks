@@ -1,0 +1,54 @@
+// A place's own story, and the game that ranks your favorites.
+
+/* ---------- the story ---------- */
+let PST=null;
+// The part of an entry that talks about a place: the sentence that names it, and the ones right after
+function sayAbout(t,n){const T=plainTxt(t),i=T.length===t.length?findName(T,n):-1;if(i<0)return '';let a=i,b=i,k=0;while(a>0&&!stopAt(t,a-1))a--;while(b<t.length&&(k<3||b-a<160)&&b-a<520){while(b<t.length&&!stopAt(t,b))b++;b++;k++;if(t[b]==='\n')break}return t.slice(a,b).trim()}
+function storyOpen(k){const s=sightList().find(s=>s.key===k);if(!s)return;PST={k,i:0};storyDraw(s);const d=$('pst');if(!d.open)d.showModal();d.scrollTop=0;if(!SGI[s.key])sightInfo(s).then(w=>{if(w&&PST?.k===k)storyDraw(s)}).catch(()=>{})}
+function storyDraw(s){
+  const shots=sgShots(s),hero=shots[0],all=sightList(),near=s.lat===null?[]:all.filter(x=>x!==s&&x.key!==s.key&&x.lat!==null&&crow(x,s)<60).map(x=>({x,d:crow(x,s)})).sort((a,b)=>a.d-b.d).slice(0,6),w=SGI[s.key],w1=w?.x,rk=pgRanks().flatMap(p=>{const i=p.L.findIndex(x=>x.k===s.key);return i>=0&&i<25?[`Number ${i+1} on ${p.me?'your':E(p.by)+"'s"} favorites`]:[]}),hk=s.hikes[0];
+  const visits=s.seen.map(v=>{const e=v.id&&logBy(v.id)||dayDocOn(v.d),t=e&&tripOf(homeOf(e)||''),q=e?.text?sayAbout(e.text,(e.places.find(p=>flat(p.n)===flat(s.n))?.q)||s.n):'',same=e?e.places.filter(p=>flat(p.n)!==flat(s.n)&&SGK.includes(p.c)).slice(0,5):[];return `<li><p class="pvd"><b>${E(longDate(toD(v.d)))}</b>${t?`<span>${E(t.name)}</span>`:''}</p>${q?`<blockquote>${E(q)}</blockquote>`:''}${same.length?`<p class="m">That day you also saw ${E(listAnd(same.map(p=>p.n)))}.</p>`:''}${e?`<p><button class="lk" data-stday="${e.id}">Read the whole day</button></p>`:''}</li>`}).join('');
+  $('pst-b').innerHTML=`<div class="psh">${hero?`<button type="button" class="psg" data-stph="0" aria-label="Open the photo">${hero.id?`<img data-img="thumbs/${hero.id}" data-full="photos/${hero.id}" alt="${E(hero.d||s.n)}">`:`<img src="${E(hero.u)}" alt="${E(s.n)}" referrerpolicy="no-referrer">`}</button>`:sgScene(s)}<div class="pst1"><p><span class="plk st" style="--kc:${KIND[s.c][2]}">${pkIcon(s.c)}</span>${E(s.c==='hist'?'Historic site':KIND[s.c][1])}</p><h2 id="pst-t">${E(s.n)}</h2><p>${E(sightAt(s))}</p></div>${hero&&!hero.id?'<span class="sgcap">Photo: Wikipedia</span>':''}</div>
+  <div class="psb"><div>${s.doc?.note?`<p class="psn">${E(s.doc.note)}</p>`:''}${hk?`<p class="psk">${[hk.mi?`<b>${hk.mi}</b> ${hk.mi===1?'mile':'miles'}`:'',hk.rate?stars(hk.rate):''].filter(Boolean).join(' ')}${hk.note&&hk.note!==s.doc?.note?`<br>${E(hk.note)}`:''}</p>`:''}
+    <h3>${s.seen.length>1?`Your ${s.seen.length} visits`:'Your visit'}</h3>${visits?`<ol class="psv">${visits}</ol>`:'<p class="m">No date yet. Press Edit to add one.</p>'}${shots.length>1?`<h3>Photos</h3><div class="psp">${shots.slice(1,19).map((x,i)=>`<button type="button" data-stph="${i+1}" aria-label="Open photo ${i+2}">${x.id?`<img data-img="thumbs/${x.id}" alt="${E(x.d||'')}">`:`<img src="${E(x.u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`}</button>`).join('')}</div>`:''}${w1?`<h3>About it</h3><p>${E(w1)}${w.u?` <a href="${E(w.u)}" target="_blank" rel="noopener">More on Wikipedia</a>`:''}</p>`:''}</div>
+  <aside>${rk.length?`<p class="psr">${rk.join('<br>')}</p>`:''}${s.lat!==null?'<canvas id="pst-m" role="img" aria-label="Where it is"></canvas>':''}${near.length?`<h3>Close by</h3><ul class="psl">${near.map(({x,d})=>`<li><button type="button" data-story="${E(x.key)}"><span class="plk st" style="--kc:${KIND[x.c][2]}">${pkIcon(x.c)}</span><b>${E(x.n)}</b><small>${d<1?'Under a mile':pl(Math.round(d),'mile')}</small></button></li>`).join('')}</ul>`:''}<p class="row">${s.lat!==null?`<a class="b sm" href="${mapLink(s)}" target="_blank" rel="noopener">Directions</a>`:''}<button class="b sm" type="button" data-sgopen="${E(s.key)}">Edit</button></p></aside></div>`;hydrate();
+  const c=$('pst-m');if(c)requestAnimationFrame(()=>{const W=c.clientWidth,H=Math.round(W*.72),d=Math.min(2,devicePixelRatio||1);if(!W)return;c.width=W*d;c.height=H*d;c.style.height=H+'px';const g=c.getContext('2d');g.scale(d,d);pbMap(g,0,0,W,H,{pins:[{n:s.n,c:s.c,lat:s.lat,lon:s.lon,dot:1,lab:1},...near.map(({x})=>({n:x.n,c:x.c,lat:x.lat,lon:x.lon,dot:1,lab:3}))],min:30,rad:10})});
+}
+const listAnd=L=>L.length<2?L[0]||'':L.length===2?L.join(' and '):L.slice(0,-1).join(', ')+' and '+L.at(-1);
+
+/* ---------- which would you go back to? ---------- */
+// Each answer moves the two places up or down, the way chess ratings work. Each of you has a list of your own.
+const pkTidy=(o,v)=>{const r={};for(const [k,x] of Object.entries(plain(v.r)?v.r:{}).slice(0,1500))if(k.length<140&&Array.isArray(x)&&Number.isFinite(+x[0]))r[k]=[Math.round(num(x[0],0,4000,1000)),Math.round(num(x[1],0,1e5,0))];return {...o,by:str(v.by,40),n:Math.round(num(v.n,0,1e6,0)),r}};
+const pgMe=()=>user?.uid?'u'+[...user.uid].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261).toString(36):'me';
+// Answers given before signing in move to your own list
+function pgDoc(){const id=pgMe();if(id!=='me'&&HUB.picks.me&&!HUB.picks[id]){const m=HUB.picks.me;HUB.picks[id]=pkTidy({id,at:Date.now()},{...m,by:who()});hubMany([['picks',id,cl(HUB.picks[id])],['picks','me',null]])}return HUB.picks[id]||{id,by:who(),n:0,r:{}}}
+const pgOf=(d,s)=>{const r=d.r[s.key];if(r)return r;const f=flat(s.n),k=Object.keys(d.r).find(k=>k===f||k.startsWith(f+'@')||k.startsWith(f+'#'));return k?d.r[k]:[1000,0]};
+function pgRanks(){const P=sightList();return Object.values(HUB.picks).filter(d=>d.n>=5).map(d=>({id:d.id,by:d.by||'the other list',me:d.id===pgMe(),n:d.n,L:P.map(s=>({k:s.key,s,v:pgOf(d,s)})).filter(x=>x.v[1]).sort((a,b)=>b.v[0]-a.v[0]||b.v[1]-a.v[1])})).sort((a,b)=>b.me-a.me)}
+let PG=null;
+function pgOpen(){const P=sightList();if(P.length<3){toast('Log a few more places first. It takes at least three.');return}PG={tab:'play',k:'',last:'',n:0};$('pgm').showModal();pgNext()}
+function pgNext(){
+  const d=pgDoc(),P=sightList().filter(s=>!PG.k||(PG.k==='food')===(s.c==='food'));if(P.length<2){PG.k='';return pgNext()}
+  // Places you've been asked about least come first, against one that's close in the running
+  const Q=P.map(s=>({s,v:pgOf(d,s),z:Math.random()})).sort((a,b)=>a.v[1]-b.v[1]||a.z-b.z),a=Q[0],R=Q.slice(1).filter(x=>(x.s.c==='food')===(a.s.c==='food')),C=(R.length?R:Q.slice(1)).map(x=>({x,w:Math.abs(x.v[0]-a.v[0])/120+x.v[1]*.25+Math.random()*1.4+([a.s.key,x.s.key].sort().join()===PG.last?50:0)})).sort((a,b)=>a.w-b.w);
+  const pair=Math.random()<.5?[a.s,C[0].x.s]:[C[0].x.s,a.s];PG.pair=pair;PG.last=pair.map(s=>s.key).sort().join();pgDraw();for(const s of pair)if(!sgShots(s).length&&!SGI[s.key])sightInfo(s).then(w=>{if(w?.i&&PG?.pair===pair)pgDraw()}).catch(()=>{})}
+const pgPic=s=>{const x=sgShots(s)[0];return x?x.id?`<img data-img="thumbs/${x.id}" data-full="photos/${x.id}" alt="">`:`<img src="${E(x.u)}" alt="" referrerpolicy="no-referrer">`:sgScene(s)};
+function pgDraw(){
+  const b=$('pgm-b'),R=pgRanks(),me=R.find(r=>r.me),them=R.find(r=>!r.me),d=pgDoc(),T=[['play','Play'],['mine','My list'],...(them?[['ours','Compare']]:[])];if(!T.some(t=>t[0]===PG.tab))PG.tab='play';
+  $('pgm-n').innerHTML=T.map(([k,t])=>`<button class="chip${PG.tab===k?' on':''}" type="button" data-pgt="${k}" aria-pressed="${PG.tab===k}">${t}</button>`).join('');
+  if(PG.tab==='play'){const P=PG.pair;b.innerHTML=`<p class="pgq">Which would you go back to?</p><div class="pgv">${P.map((s,i)=>`<button type="button" class="pgc" data-pgp="${i}"><span class="pgi">${pgPic(s)}</span><b>${E(s.n)}</b><small>${E([s.park?PARKS[s.park].n:sightAt(s),s.seen[0]?F(toD(s.seen[0].d),{month:'long',year:'numeric'}):''].filter(Boolean).join(', '))}</small></button>`).join('<i class="pgo">or</i>')}</div><p class="row pgf"><button class="lk" type="button" data-pgp="s">Too close to call</button><span class="m">${d.n?pl(d.n,'answer')+(d.n<5?`, ${5-d.n} more for your first list`:''):'Press one to start'}</span></p>`;hydrate();return}
+  const row=(x,i,o='')=>`<li><i>${i+1}</i><span class="pgt">${pgPic(x.s)}</span><button class="lk" type="button" data-story="${E(x.k)}">${E(x.s.n)}</button>${o}</li>`;
+  if(PG.tab==='mine'){b.innerHTML=me?`<ol class="pgl">${me.L.slice(0,25).map((x,i)=>row(x,i)).join('')}</ol><p class="m">From ${pl(me.n,'answer')}. Keep playing and it settles.</p>`:`<p>Answer ${5-d.n} more and your list starts here.</p>`;hydrate();return}
+  const A=me?.L||[],B=them.L,ix=(L,k)=>L.findIndex(x=>x.k===k),both=A.filter(x=>ix(B,x.k)>=0).map(x=>{const a=ix(A,x.k)/Math.max(1,A.length-1),c=ix(B,x.k)/Math.max(1,B.length-1);return {...x,a,c,s0:a+c,df:c-a}}),love=[...both].sort((a,b)=>a.s0-b.s0).slice(0,5),far=[...both].sort((a,b)=>Math.abs(b.df)-Math.abs(a.df)).filter(x=>Math.abs(x.df)>.25).slice(0,4);
+  b.innerHTML=!me?`<p>${E(them.by)} has a list. Answer ${5-d.n} more to compare.</p>`:`${love.length?`<h3>You both love</h3><ol class="pgl">${love.map((x,i)=>row(x,i)).join('')}</ol>`:''}${far.length?`<h3>Where you differ</h3><ul class="pgl">${far.map(x=>`<li><span class="pgt">${pgPic(x.s)}</span><button class="lk" type="button" data-story="${E(x.k)}">${E(x.s.n)}</button><span class="m">You have it at ${ix(A,x.k)+1}, ${E(them.by)} at ${ix(B,x.k)+1}</span></li>`).join('')}</ul>`:''}<div class="pg2"><div><h3>Yours</h3><ol class="pgl">${A.slice(0,10).map((x,i)=>row(x,i)).join('')}</ol></div><div><h3>${E(them.by)}</h3><ol class="pgl">${B.slice(0,10).map((x,i)=>row(x,i)).join('')}</ol></div></div>`;hydrate();
+}
+async function pgPick(v){
+  if(!PG?.pair||PG.busy)return;const P=PG.pair;if(v!=='s'){PG.busy=true;const i=+v,[w,l]=[P[i],P[1-i]],d=cl(pgDoc()),a=pgOf(d,w),b=pgOf(d,l),ex=1/(1+10**((b[0]-a[0])/400)),K=n=>n<6?64:32;d.r[w.key]=[a[0]+K(a[1])*(1-ex),a[1]+1];d.r[l.key]=[b[0]-K(b[1])*(1-ex),b[1]+1];d.n++;d.by=who()||d.by;
+    const el=document.querySelectorAll('#pgm-b .pgc');el[i]?.classList.add('won');el[1-i]?.classList.add('lost');hubSet('picks',d.id,d);await new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?60:520));PG&&(PG.busy=false)}
+  if(PG&&$('pgm').open)pgNext();
+}
+function funClick(D){
+  if(D.story){if($('pgm').open)$('pgm').close();storyOpen(D.story);return true}if(D.stph!==undefined){const s=sightList().find(s=>s.key===PST?.k);if(s)galOpen(sgShots(s),+D.stph);return true}
+  if(D.stday){const e=logBy(D.stday),h=e&&homeOf(e);$('pst').close();if(h)openTrip(h,e.id);else if(e)openEntry(e);return true}
+  if(D.pgame){pgOpen();return true}if(D.pgt){PG.tab=D.pgt;pgDraw();return true}if(D.pgp!==undefined){pgPick(D.pgp);return true}return false;
+}
+function funInit(){$('pst').addEventListener('close',()=>{if(!$('pst').open){PST=null;$('pst-b').innerHTML=''}});$('pgm').addEventListener('close',()=>{if(!$('pgm').open)PG=null});$('pst-x').onclick=()=>$('pst').close();$('pgm-x').onclick=()=>$('pgm').close()}

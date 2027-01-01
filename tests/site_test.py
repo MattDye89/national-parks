@@ -1176,12 +1176,14 @@ def been_there_is_a_living_list(b):
     geocoder(p)
     p.js(DV)
     p.js("hubSet('hikes','h1',{id:'h1',n:'Golden Canyon',park:'deva',date:'2023-03-05',trip:'dv',mi:3,rate:4,url:'',note:'',by:'A'})")
+    p.js("gset('parks27sgv','l')")
     p.go('sights')
     eq(p.js("sgL.map(s=>s.n).sort()"), ['Alabama Hills', 'Badwater Basin', 'Dantes View', 'Golden Canyon', 'Mosaic Canyon'])
     assert not p.g.locator('#v-sights .phead').count(), 'the heading is gone'
     eq(p.js("Math.round($('sgtop').getBoundingClientRect().top-document.querySelector('header').getBoundingClientRect().bottom)"), 0, 'filters sit at the top edge')
     # Renaming changes the Trip Log too, and the words you wrote still link
     p.g.click('.sgb h3 button:text("Mosaic Canyon")')
+    p.g.click('#pst [data-sgopen]')
     p.g.fill('#e-n', 'Mosaic Canyon Trail')
     p.g.select_option('#e-k', 'hike')
     p.g.fill('#e-note', 'Go early')
@@ -1205,6 +1207,7 @@ def been_there_is_a_living_list(b):
     eq(p.js("(s=>[s.n,s.park,!!s.doc.own,s.own.length,sgShots(s)[0].id===s.doc.pic])(sgL.find(s=>/Ubehebe/.test(s.n)))"), ['Ubehebe Crater', 'deva', True, 1, True])
     # Hiding one, and bringing it back
     p.g.click('.sgb h3 button:text("Dantes View")')
+    p.g.click('#pst [data-sgopen]')
     p.g.click('#e-del')
     p.wait(300)
     assert p.js("!sgL.some(s=>s.n==='Dantes View')&&HUB.log.e2.places.length===3")
@@ -1272,12 +1275,47 @@ def small_fixes_hold(b):
     p.wait(700)
     eq(p.js("(s=>[s.stroke,s.fill])(getComputedStyle(document.querySelector('#day-e2 .gmb .dpin text')))"), ['none', 'rgb(255, 255, 255)'])
     p.js("""()=>{for(const [i,c] of ['hike','hist','state','beach','tour','food'].entries())hubSet('sights','x'+i,{id:'x'+i,n:'Spot '+c,c,lat:null,lon:null,park:'',date:'',note:'',pic:'',own:1,by:'A'})}""")
+    p.js("gset('parks27sgv','l')")
     p.go('sights')
     for w in (1400, 1200, 1000, 840):
         p.g.set_viewport_size({'width': w, 'height': 800})
         p.wait(150)
         eq(p.js("(t=>[...document.querySelectorAll('#sgch .chip')].filter(c=>{const a=c.getBoundingClientRect();return a.right>t.left+1&&a.bottom>t.top+1&&a.top<t.bottom-1}).length+(document.documentElement.scrollWidth>innerWidth))(document.querySelector('.sgtl').getBoundingClientRect())"), 0, f'filters overlap at {w}')
     eq(p.js("(c=>c.querySelector('.sgp').getBoundingClientRect().bottom<=c.querySelector('.sgb').getBoundingClientRect().top+1&&c.offsetWidth<330)(document.querySelector('.sgc'))"), True)
+    p.c.close()
+
+
+@check
+def places_map_stories_and_favorites(b):
+    """Places opens on a map. A marker shows a card, the card opens its story, and the game ranks favorites for each of you."""
+    p = Person(b)
+    outside(p)
+    p.js(DV)
+    p.go('sights')
+    p.wait(500)
+    eq(p.js("[!!document.querySelector('#sgm .pmx canvas'),$('sgl').hidden,PMX.L.length]"), [True, True, 4])
+    k = p.js("sgL.find(s=>s.n==='Badwater Basin').key")
+    p.js("k=>PMX.pick(k)", k)
+    p.wait(1800)
+    eq(p.g.inner_text('.plc h3'), 'Badwater Basin')
+    assert p.js("(a=>a[0]>0&&a[1]>0&&a[0]<PMX.w&&a[1]<PMX.h)(PMX.at(PMX.L.find(s=>s.key===PMX.sel).u))"), 'the place is in view'
+    p.g.click('.plc [data-story]')
+    eq(p.g.inner_text('#pst-t'), 'Badwater Basin')
+    assert p.g.locator('.psv li').count() == 1 and p.g.locator('.psl li').count(), 'a visit and places close by'
+    p.g.click('#pst-x')
+    p.g.click('[data-pgame]')
+    for _ in range(6):
+        p.g.click('.pgc >> nth=0')
+        p.wait(650)
+    eq(p.js("[HUB.picks.me.n,pgRanks()[0].L.length>=3]"), [6, True])
+    p.g.click('[data-pgt=mine]')
+    assert p.g.locator('.pgl li').count() >= 3
+    p.js("""()=>{const r={};sightList().forEach((s,i)=>r[s.key]=[900+i*40,4]);return hubSet('picks','uzz',{id:'uzz',by:'Jen',n:20,r})}""")
+    p.js("()=>{PG.tab='ours';pgDraw()}")
+    assert 'You both love' in p.g.inner_text('#pgm-b') and 'Jen' in p.g.inner_text('#pgm-b')
+    p.g.click('#pgm-x')
+    p.g.click('[data-sgview=l]')
+    eq(p.js("[$('sgm').hidden,document.querySelectorAll('.sgc').length]"), [True, 4])
     p.c.close()
 
 

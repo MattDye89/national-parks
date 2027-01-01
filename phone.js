@@ -39,7 +39,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('pageshow',e=>{if(e.persisted)wake()});addEventListener('online',()=>wake());addEventListener('offline',()=>pendUI());
 
 /* ---------- storage the phone shouldn't clear ---------- */
-let kept=null;const keepData=async ask=>{try{kept=await navigator.storage.persisted();if(!kept&&ask)kept=await navigator.storage.persist()}catch{kept=null}if(view==='settings')phoneSet()};
+let kept=null;const keepData=async ask=>{try{kept=await navigator.storage.persisted();if(!kept&&ask)kept=await navigator.storage.persist()}catch{kept=null}if(onView('settings'))phoneSet()};
 
 /* ---------- new versions ---------- */
 let reg=null,moving=false;

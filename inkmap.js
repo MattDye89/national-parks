@@ -1,5 +1,7 @@
 // The illustrated map you can move, shared by Photos and Places. Each page brings its own markers.
 // While the map moves, the last full drawing slides and scales over a plain one. The words come back when it settles.
+// Which page is showing. Empty while the site is still loading, since the page can be scrolled before then.
+const onView=v=>typeof view!=='undefined'&&view===v;
 const INK={},INKR={'':'Lower 48',ak:'Alaska',hi:'Hawaii',vi:'Virgin Islands',as:'American Samoa'};
 class InkMap{
   constructor(id,o){INK[id]=this;Object.assign(this,{id,el:null,v:null,reg:'',R0:[],on:'',G:[],snap:null,w:0,h:0,F:new Map()},o)}

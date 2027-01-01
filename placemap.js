@@ -25,7 +25,7 @@ const sgMark=k=>{for(const c of document.querySelectorAll('#sgl .sgc'))c.classLi
 const sgTop=()=>{const m=$('sgm'),l=$('sgl').getBoundingClientRect(),r=m.getBoundingClientRect();return !m.hidden&&r.left<l.right-4?r.bottom:$('sgtop').getBoundingClientRect().bottom};
 function sgFit(){const w=$('sgw');if(!w||view!=='sights')return;const t=$('sgtop');w.style.setProperty('--gt',Math.round((parseFloat(getComputedStyle(t).top)||0)+t.offsetHeight)+'px');w.style.setProperty('--g0',Math.max(0,Math.round(w.getBoundingClientRect().top+scrollY))+'px')}
 function sgSync(){if(view!=='sights'||!$('sgm')||$('sgm').hidden||!$('sgl').children.length)return;let k=sgPin;if(!k&&scrollY>24){const y=sgTop()+70;for(const c of $('sgl').children)if(c.getBoundingClientRect().bottom>y){k=c.dataset.key;break}}sgMark(k);if(k&&!PMX.all?.some(s=>s.key===k))return;clearTimeout(sgT);sgT=setTimeout(()=>{if(!sgPin)PMX.follow(k||'')},140)}
-addEventListener('scroll',()=>{if(view==='sights'&&!sgRaf)sgRaf=requestAnimationFrame(()=>{sgRaf=0;sgSync()})},{passive:true});addEventListener('resize',()=>sgFit());
+addEventListener('scroll',()=>{if(onView('sights')&&!sgRaf)sgRaf=requestAnimationFrame(()=>{sgRaf=0;sgSync()})},{passive:true});addEventListener('resize',()=>sgFit());
 for(const t of ['wheel','touchmove','keydown'])addEventListener(t,e=>{if(!e.target.closest?.('.pmx'))sgPin=''},{passive:true,capture:true});
 // A marker brings its card up beside the map
 function pmPick(k){sgPin=k;sgMark(k);PMX.near(k);const c=[...document.querySelectorAll('#sgl .sgc')].find(c=>c.dataset.key===k);if(c)scrollTo({top:Math.max(26,scrollY+c.getBoundingClientRect().top-sgTop()-10),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}

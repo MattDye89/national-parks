@@ -1,6 +1,6 @@
 // Everything beyond the driving planner: home page, travel log, photos, past trips, reservations and live park alerts.
 // Each item is its own document, saved on this device first and then shared, so it works without a signal.
-const HUB={log:{},stays:{},past:{},parks:{},pics:{},hikes:{},sights:{},papers:{},bin:{}},COLL=Object.keys(HUB),HB={},hdirty=new Set(),hpush=new Set();
+const HUB={log:{},stays:{},past:{},parks:{},pics:{},hikes:{},sights:{},papers:{},picks:{},bin:{}},COLL=Object.keys(HUB),HB={},hdirty=new Set(),hpush=new Set();
 const today=()=>iso(Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/DAY)),tday=()=>toD(today()),okDate=v=>/^(19|20)\d\d-\d\d-\d\d$/.test(v)&&!isNaN(toD(v));
 const longDate=d=>F(d,{weekday:'short',month:'long',day:'numeric',year:'numeric'}),dates=(a,b)=>{const y=d=>F(d,{year:'numeric'});return y(a)===y(b)?span(a,b)+', '+y(b):md(a)+', '+y(a)+' – '+md(b)+', '+y(b)};
 const str=(v,n)=>String(v??'').slice(0,n),web=v=>/^https:\/\/\S+$/.test(v||'')?str(v,500):'',pk=a=>[...new Set((Array.isArray(a)?a:[]).filter(k=>PARKS[k]))].slice(0,64),coord=(v,m)=>v!==null&&v!==''&&Number.isFinite(+v)&&Math.abs(+v)<=m?+(+v).toFixed(5):null;
@@ -10,7 +10,7 @@ const tidyHub=(c,id,v)=>{
   if(!v||typeof v!=='object')return null;const o={id:key(id),at:num(v.at,0,1e15,0)};
   if(c==='bin'){const w=BINC[v.c]&&(v.c==='plans'?clean(v.v):tidyHub(v.c,v.v?.id,v.v));return w?{...o,c:v.c,when:num(v.when,0,1e15,0),by:str(v.by,40),v:w}:null}
   if(c==='log'||c==='pics'){if(!okDate(v.date)||c==='pics'&&!v.photos?.[0]?.id)return null;return {...o,date:v.date,title:str(v.title,120),text:str(v.text,TMAX),parks:pk(v.parks),place:str(v.place,120),places:spots(v.places),lat:coord(v.lat,90),lon:coord(v.lon,180),trip:v.trip?key(v.trip):'',...(v.geo?{geo:1}:{}),...(v.nl?{nl:1}:{}),...(v.todo?{todo:1}:{}),...(v.out?{out:str(v.out,3000)}:{}),...((b=>b?{bed:b}:{})(spots(v.bed?[v.bed]:[])[0])),...(Array.isArray(v.no)&&v.no.length?{no:v.no.slice(-60).map(x=>str(x,80))}:{}),by:str(v.by,40),photos:(Array.isArray(v.photos)?v.photos:[]).slice(0,c==='pics'?1:80).filter(p=>/^[\w-]{1,80}$/.test(p?.id)).map(p=>({id:p.id,cap:str(p.cap,200),...(coord(p.la,90)!==null&&coord(p.lo,180)!==null?{la:coord(p.la,90),lo:coord(p.lo,180)}:{}),...(p.pn?{pn:str(p.pn,120)}:{})}))}}
-  if(c==='papers')return paperTidy(o,v);
+  if(c==='papers')return paperTidy(o,v);if(c==='picks')return pkTidy(o,v);
   if(c==='hikes')return !str(v.n,1).trim()?null:{...o,n:str(v.n,100).trim(),park:PARKS[v.park]?v.park:'',date:okDate(v.date)?v.date:'',trip:v.trip?key(v.trip):'',mi:Math.round(num(v.mi,0,500,0)*100)/100,rate:Math.round(num(v.rate,0,5,0)),url:ATOK(v.url),note:str(v.note,2000),by:str(v.by,40)};
   if(c==='sights'){const p=spots([v])[0];return p?{...o,...p,date:okDate(v.date)?v.date:'',park:PARKS[v.park]?v.park:'',note:str(v.note,4000),...(/^[\w-]{1,80}$/.test(v.pic||'')?{pic:v.pic}:{}),...(v.own?{own:1}:{}),...(v.hide?{hide:1}:{}),by:str(v.by,40)}:null}
   if(c==='stays')return {...o,kind:KINDS.includes(v.kind)?v.kind:'Other',name:str(v.name,120)||'Reservation',park:PARKS[v.park]?v.park:'',trip:v.trip?key(v.trip):'',start:okDate(v.start)?v.start:today(),end:okDate(v.end)?v.end:'',conf:str(v.conf,80),cost:num(v.cost,0,1e6,0),cancel:okDate(v.cancel)?v.cancel:'',url:web(v.url),note:str(v.note,2000),...(/^\d\d:\d\d$/.test(v.t1||'')?{t1:v.t1}:{}),...(/^\d\d:\d\d$/.test(v.t2||'')?{t2:v.t2}:{}),...(v.pa?{pa:str(v.pa,120)}:{}),...(v.pb?{pb:str(v.pb,120)}:{})};
@@ -402,7 +402,7 @@ function hubChange(x){
   return /^[ltsh]-/.test(i)||D.cap!==undefined;
 }
 function hubInit(){
-  srchInit();paperInit();pbInit();bkInit();bmInit();offInit();parkInit();sgInit();picInit();galInit();phInit();fixInit();placeInit();spotInit();trekInit();journalInit();mapInit('pmap');
+  srchInit();paperInit();pbInit();bkInit();funInit();bmInit();offInit();parkInit();sgInit();picInit();galInit();phInit();fixInit();placeInit();spotInit();trekInit();journalInit();mapInit('pmap');
   const pm=$('progress');pm.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;if(e.target.closest('#hpop')){clearTimeout(hopT);return}const t=e.target.closest('#pmap [data-info]');clearTimeout(hopT);if(t)hopT=setTimeout(()=>hoverOpen(t),hopK?90:140);else if(hopK)hopT=setTimeout(hidePop,320)});
   pm.addEventListener('pointerleave',()=>{clearTimeout(hopT);if(hopK)hopT=setTimeout(hidePop,320)});document.addEventListener('click',e=>{if(hopK&&!e.target.closest('#hpop,#pmap [data-info]'))hidePop()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&hopK){const k=hopK;hidePop();document.querySelector(`#pmap .dot[data-info="${k}"]`)?.focus()}});
   $('pq').addEventListener('input',()=>{parks()});

@@ -1623,6 +1623,52 @@ def tablets_get_their_own_tabs(b):
 
 
 @check
+def trip_rewind_tells_the_story(b):
+    """A past trip plays back as one tall page: its miles, a route that draws as you scroll, its parks, photos and words, and a picture at the end."""
+    for phone in (False, True):
+        p = Person(b, phone=phone)
+        outside(p)
+        geocoder(p)
+        p.js(DV)
+        p.js(ALBUM)
+        p.js("async()=>{await hubSet('hikes','h1',{id:'h1',n:'Golden <b>Canyon',park:'deva',date:'2023-03-05',trip:'dv',mi:3,rate:4,url:'',note:'',by:'A'});openTrip('dv')}")
+        p.wait(300)
+        p.g.click('#v-trip [data-rewind]')
+        p.wait(900)
+        K = p.js("[...document.querySelectorAll('.rws')].map(s=>s.dataset.rw)")
+        eq([K[0], K[-1]], ['open', 'end'])
+        for k in ('miles', 'route', 'parks', 'stops', 'hikes', 'photos', 'who'):
+            assert k in K, (k, K)
+        eq(p.js("[$('rw-b').scrollWidth<=innerWidth,document.querySelectorAll('#rw-b b b').length]"), [True, 0])
+        # The line grows with the scroll, and every stop is lit by the end
+        at = "f=>{const s=document.querySelector('[data-rw=route]');$('rw-b').style.scrollSnapType='none';$('rw-b').scrollTop=s.offsetTop+(s.offsetHeight-innerHeight)*f}"
+        drawn = "[...document.querySelectorAll('#rw-l path')].reduce((n,x)=>n+(x.getAttribute('d')?x.getTotalLength():0),0)"
+        seen = []
+        for f in (0.2, 0.6, 1):
+            p.js(at, f)
+            p.wait(250)
+            seen.append(p.js(drawn))
+        assert seen[0] < seen[1] < seen[2], seen
+        eq(p.js("document.querySelectorAll('#rw-p g:not(.on)').length"), 0)
+        assert p.js("$('rw-day').innerText.includes(N(tripMiles('dv')))"), 'the count ends on the trip total'
+        p.js("$('rw-b').scrollTop=document.querySelector('[data-rw=miles]').offsetTop")
+        p.wait(2200)
+        eq(p.js("document.querySelector('[data-rw=miles] .rwn').textContent===N(tripMiles('dv'))"), True)
+        # The picture is real and can be saved
+        p.js("$('rw-b').scrollTop=1e6")
+        p.wait(900)
+        assert p.js("RW.blob&&RW.blob.type==='image/png'&&RW.blob.size>20000"), 'no picture'
+        if not phone:
+            with p.g.expect_download() as d:
+                p.g.click('#rw-save')
+            eq(d.value.suggested_filename, 'death-valley-rewind.png')
+        p.g.click('#rw-x')
+        p.wait(200)
+        eq(p.js("[$('rwd').open,$('rw-b').children.length,view]"), [False, 0, 'trip'])
+        p.c.close()
+
+
+@check
 def memories_bar_is_one_line(b):
     """On a computer the heading, the toggle, the filters and the buttons share one line, with the toggle by the heading."""
     p = Person(b)

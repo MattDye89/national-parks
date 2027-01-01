@@ -1137,7 +1137,7 @@ def park_opens_over_any_page(b):
         t = p.g.inner_text('#more')
         for w in ('What to see', 'Things to do', 'Where to stay in the park', 'Visitor centers', 'Zabriskie Point', '92 sites, $16 a night', '8:00 a.m. to 5:00 p.m.', 'Golden badlands'):
             assert w in t, w
-        eq(p.js("[view,$('pkd').open,$('pkd').scrollWidth-$('pkd').clientWidth<=0,document.querySelectorAll('#pkmap .spn').length>3,document.querySelectorAll('#pkmap path[stroke]').length>1]"), ['trip', True, True, True, True])
+        eq(p.js("[view,$('pkd').open,$('pkd').scrollWidth-$('pkd').clientWidth<=0,document.querySelectorAll('#more .bmx').length,document.querySelectorAll('#more .smp,#pkmap,[data-kfull]').length]"), ['trip', True, True, 1, 0], 'only the official map')
         p.g.click('[data-been="deva|Artists Drive"]')
         p.wait(300)
         assert p.js("Object.values(HUB.sights).some(s=>s.n==='Artists Drive'&&s.park==='deva')&&!document.querySelector('[data-been=\"deva|Artists Drive\"]')")
@@ -1157,28 +1157,14 @@ def park_opens_over_any_page(b):
 
 
 @check
-def park_map_works_offline(b):
-    """A park's map saves to the device and draws with no signal."""
+def old_park_packs_give_back_space(b):
+    """Maps saved for a single park by earlier versions are cleared. A trip's own saved maps and the official maps stay."""
     p = Person(b)
     outside(p)
     geocoder(p)
-    import base64
-    png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
-    p.c.route('https://basemap.nationalmap.gov/**', lambda r: r.fulfill(body=png, content_type='image/png', headers={'access-control-allow-origin': '*'}))
-    p.js("openPark('hosp')")
-    p.wait(500)
-    p.g.click('[data-pk="park:hosp"]')
-    p.g.wait_for_function("PKS['park:hosp']&&!packing", timeout=60000)
-    assert 'Works offline' in p.g.inner_text('.pkmb')
-    p.c.unroute('https://basemap.nationalmap.gov/**')
-    p.js("()=>{blobs.clear();$('pkd').close();KM.el.querySelector('.dt0').innerHTML=''}")
-    p.c.set_offline(True)
-    p.js("openPark('hosp')")
-    p.wait(900)
-    eq(p.js("(I=>[I.length>0,I.every(m=>m.src.startsWith('blob:'))])([...document.querySelectorAll('#pkmap .dt0 img')])"), [True, True])
-    p.g.click('[data-kfull]')
-    p.wait(500)
-    eq(p.js("[$('omd').open,$('om-t').textContent]"), [True, 'Hot Springs'])
+    _, pid = p.js(TRIP)
+    eq(p.js("""async pid=>{const c=await caches.open(MAPC),t=[...packTiles(P[pid])][0],x='14/1/1';for(const k of [t,x]){await c.put(topoUrl(k),new Response('x'));tileHave.add(k)}await bmGet(bmOf('hosp')[0]);
+      PKS={[pid]:{at:1,n:1,bytes:1},'park:hosp':{at:1,n:1,bytes:1}};packKeep();await packOld();return [Object.keys(PKS).length,tileHave.has(t),tileHave.has(x),!!await c.match(topoUrl(x)),bmHave.has(bmOf('hosp')[0].id)]}""", pid), [1, True, False, False, True])
     p.c.close()
 
 
@@ -1873,6 +1859,24 @@ def shared_book_opens_for_anyone(b):
     g.wait_for_function("document.getElementById('msg').textContent.includes('no longer')", timeout=9000)
     c.close()
     a.c.close()
+
+
+@check
+def photos_map_fits_the_window(b):
+    """Beside the photos, the whole map shows without scrolling, on short and tall windows."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js(ALBUM) if isinstance(ALBUM, str) else None
+    for w, h in ((1440, 700), (1100, 620), (1920, 1000)):
+        p.g.set_viewport_size({'width': w, 'height': h})
+        p.go('photos')
+        p.js('scrollTo(0,0)')
+        p.wait(400)
+        r = p.js("$('gmapw').hidden?null:(r=>[r.bottom,r.height])($('gmapw').getBoundingClientRect())")
+        assert r and r[0] <= h and 280 <= r[1] <= 541, (w, h, r)
+    p.c.close()
 
 
 def main():

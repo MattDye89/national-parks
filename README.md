@@ -124,7 +124,7 @@ The key is saved in your shared Firebase settings, which only your two accounts 
 | `pdf/` | Mozilla's PDF reader, unchanged, under the Apache 2.0 license |
 | `sights.js` | Places: everything you've seen or hiked, inside parks and out, with photos and notes you can change |
 | `parkinfo.js` | What to see, things to do, places to stay and visitor centers for all 64 parks, written by hand |
-| `parkpage.js` | The park window that opens over any page, and its map that saves for offline |
+| `parkpage.js` | The park window that opens over any page |
 | `homex.js` | Home: your trips on the map, totals of what you've seen, and a random Trip Log entry |
 | `guide.js` | The day-by-day planner and the trip guide |
 | `kit.js` | Bookings and Details: budget, packing list, notes, and forecasts from the National Weather Service |
@@ -155,4 +155,4 @@ Every pull request runs `tests/site_test.py` on GitHub: it opens every page at p
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-52`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-54`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

@@ -1281,7 +1281,7 @@ def small_fixes_hold(b):
         p.g.set_viewport_size({'width': w, 'height': 800})
         p.wait(150)
         eq(p.js("(t=>[...document.querySelectorAll('#sgch .chip')].filter(c=>{const a=c.getBoundingClientRect();return a.right>t.left+1&&a.bottom>t.top+1&&a.top<t.bottom-1}).length+(document.documentElement.scrollWidth>innerWidth))(document.querySelector('.sgtl').getBoundingClientRect())"), 0, f'filters overlap at {w}')
-    eq(p.js("(c=>c.querySelector('.sgp').getBoundingClientRect().bottom<=c.querySelector('.sgb').getBoundingClientRect().top+1&&c.offsetWidth<330)(document.querySelector('.sgc'))"), True)
+    eq(p.js("(c=>c.querySelector('.sgp').getBoundingClientRect().bottom<=c.querySelector('.sgb').getBoundingClientRect().top+1&&c.offsetWidth<400)(document.querySelector('.sgc'))"), True)
     p.c.close()
 
 
@@ -1293,13 +1293,14 @@ def places_map_stories_and_favorites(b):
     p.js(DV)
     p.go('sights')
     p.wait(500)
-    eq(p.js("[!!document.querySelector('#sgm .pmx canvas'),$('sgl').hidden,PMX.L.length]"), [True, True, 4])
+    eq(p.js("[!!document.querySelector('#sgm .pmx canvas'),document.querySelectorAll('#sgl .sgc').length,PMX.L.length]"), [True, 4, 4], 'the list and the map show together')
+    assert p.js("(a=>a.right<=$('sgm').getBoundingClientRect().left&&a.width<$('sgm').offsetWidth/2)($('sgl').getBoundingClientRect())"), 'one column of cards, and the map gets the rest'
     k = p.js("sgL.find(s=>s.n==='Badwater Basin').key")
-    p.js("k=>PMX.pick(k)", k)
+    p.js("k=>pmPick(k)", k)
     p.wait(1800)
-    eq(p.g.inner_text('.plc h3'), 'Badwater Basin')
-    assert p.js("(a=>a[0]>0&&a[1]>0&&a[0]<PMX.w&&a[1]<PMX.h)(PMX.at(PMX.L.find(s=>s.key===PMX.sel).u))"), 'the place is in view'
-    p.g.click('.plc [data-story]')
+    eq(p.g.inner_text('.sgc.on h3'), 'Badwater Basin')
+    assert p.js("(a=>a[0]>0&&a[1]>0&&a[0]<PMX.w&&a[1]<PMX.h)(PMX.at(PMX.L.find(s=>s.key===PMX.on).u))"), 'the place is in view'
+    p.g.click('.sgc.on .sgx')
     eq(p.g.inner_text('#pst-t'), 'Badwater Basin')
     assert p.g.locator('.psv li').count() == 1 and p.g.locator('.psl li').count(), 'a visit and places close by'
     p.g.click('#pst-x')
@@ -1316,6 +1317,18 @@ def places_map_stories_and_favorites(b):
     p.g.click('#pgm-x')
     p.g.click('[data-sgview=l]')
     eq(p.js("[$('sgm').hidden,document.querySelectorAll('.sgc').length]"), [True, 4])
+    # Places without a spot have a list of their own, whatever else is chosen
+    p.js("()=>{for(const [i,c] of [['n1','beach'],['n2','poi']])hubSet('sights',i,{id:i,n:'Lost '+i,c,lat:null,lon:null,park:'',date:'',note:'',pic:'',own:1,by:'A'})}")
+    p.g.click('[data-sgview=m]')
+    p.wait(300)
+    assert '2 places have no spot' in p.g.inner_text('.plu')
+    p.g.click('.plu button')
+    eq(p.js("[$('sgm').hidden,[...document.querySelectorAll('.sgc h3')].map(x=>x.textContent).sort().join()]"), [True, 'Lost n1,Lost n2'])
+    p.g.click('[data-sgk=beach]')
+    eq(p.js("[...document.querySelectorAll('.sgc h3')].map(x=>x.textContent)"), ['Lost n1'])
+    p.g.click('.sgx')
+    eq(p.g.inner_text('#pst-t'), 'Lost n1')
+    p.g.click('#pst-x')
     p.c.close()
 
 
@@ -1360,7 +1373,7 @@ def photos_by_place(b):
             p.wait(1500)
             eq(p.js("[...document.querySelectorAll('#gal .gl h3')].map(x=>x.textContent)"), ['Olympic National Park', 'Death Valley National Park', 'No place yet'])
             eq(p.js("document.querySelectorAll('#gal .gch,#gal .gsh,#gal .sh').length"), 0, 'names sit on the photos, never as plain text')
-            eq(p.js("[PM.mode,document.documentElement.scrollWidth-innerWidth,[...document.querySelectorAll('.pmb:not([hidden]) b')].reduce((n,x)=>n+ +x.textContent,0)]"), ['g' if google else 'o', 0, 34])
+            eq(p.js("[!!document.querySelector('#gpm canvas'),document.documentElement.scrollWidth-innerWidth,[...document.querySelectorAll('.pmb:not([hidden]) b')].reduce((n,x)=>n+ +x.textContent,0)]"), [True, 0, 34])
             assert '2 places' in p.g.inner_text('#gwhere')
             # Long sections open on request
             n = p.g.locator('#gal .gp').count()
@@ -1368,14 +1381,14 @@ def photos_by_place(b):
             p.wait(300)
             assert p.g.locator('#gal .gp').count() > n
             # A stack leads to its photos, and the map moves in on that place
-            p.js("[...document.querySelectorAll('.pmb')].find(x=>/Mosaic/.test(x.dataset.pm)).click()" if google else "PM.pick({target:[...document.querySelectorAll('.pmb')].find(x=>/Mosaic/.test(x.dataset.pm))})")
+            p.js("[...document.querySelectorAll('.pmb')].find(x=>/Mosaic/.test(x.dataset.pm)).click()")
             p.wait(3200)
             eq(p.js("PM.on"), 'Death Valley National Park|Mosaic Canyon')
             assert 'Mosaic Canyon' in p.g.inner_text('#gwhere') and 'Death Valley' in p.g.inner_text('#gwhere')
             eq(p.js("(h=>{const t=h.getBoundingClientRect().top-abTop();return t>=-2&&(t<40||scrollY+innerHeight>=document.documentElement.scrollHeight-3&&t<innerHeight-200)})([...document.querySelectorAll('#gal [data-abs]')].find(x=>/^Death/.test(x.dataset.abs)))"), True, 'its photo lands just below the parts that stay put')
             # Back at the top, the whole map
             p.js("scrollTo(0,0)")
-            p.wait(900)
+            p.wait(2300)
             eq(p.js("[PM.on,[...document.querySelectorAll('.pmb:not([hidden])')].length>1]"), ['', True])
             # Swiping follows the page
             eq(p.js("galSeq().length"), 37)

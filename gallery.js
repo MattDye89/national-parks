@@ -56,6 +56,6 @@ function galInit(){
 }
 function galClick(b,D){
   if(D.gv!==undefined){galOpen(galFill.L,+D.gv);return true}if(D.gs){$('pct').scrollBy({left:+D.gs*galStep(),behavior:'smooth'});return true}
-  if(D.sgv!==undefined){const s=sgL[+D.sgv],L=sgShots(s);if(L.length)galOpen(L,0);return true}return false;
+  return false;
 }
 const GVACT={vp:()=>galGo(-1),vx1:()=>galGo(1),vclose:()=>$('vdlg').close(),vedit:()=>{const k=GV?.L[GV.i]?.k;if(!k)return;$('vdlg').close();if($('fnd').open)$('fnd').close();phEdit(k)}};

@@ -35,7 +35,7 @@ function atIcon(c,k,x,y,s=1){
 }
 // runs: drives. air: flights. pins: your stops, {dot} for small ones, {lab} to name them. route:false leaves the drive out, so the slideshow can draw it live.
 // Returns where everything went, in the page's own units.
-function pbMap(c,x,y,w,h,{runs=[],air=[],pins=[],min=26,r=7.5,rad=6,route=true,big=1,view=null,region='',frame=true,keep=[],bare=false}){
+function pbMap(c,x,y,w,h,{runs=[],air=[],pins=[],min=26,r=7.5,rad=6,route=true,big=1,view=null,region='',frame=true,keep=[],bare=false,under=null}){
   const A=[...runs.flatMap(l=>runLine(l)),...air.flat(),...pins].filter(p=>p.lat!=null);if(!A.length&&!view)return null;
   const far=view?[region]:[...new Set(A.map(p=>farAt(p)))],ak=far.length===1&&far[0]==='ak',isl=far.length===1&&!ak&&far[0],mix=far.length>1&&far.some(Boolean),B=view?[[view.cx,view.cy]]:A.map(mproj),X=B.map(a=>a[0]),Y=B.map(a=>a[1]),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),iw=w-r*7,ih=h-r*7,k=view?view.k:Math.min(iw/Math.max(x1-x0,.01),ih/Math.max(y1-y0,.01),w/min),ox=x+w/2-(x0+x1)/2*k,oy=y+h/2-(y0+y1)/2*k,at=p=>[p[0]*k+ox,p[1]*k+oy],u=1/k,L=pbLand(),vw=w/k,F=p=>at(ak?FARP.ak(p):isl?FARP[isl](p):proj(p)),inn=(a,m=0)=>a[0]>x+m&&a[0]<x+w-m&&a[1]>y+m&&a[1]<y+h-m;
   c.save();pbRR(c,x,y,w,h,rad);c.clip();c.fillStyle='#c9dbd2';c.fillRect(x,y,w,h);c.lineJoin=c.lineCap='round';c.setLineDash([]);
@@ -47,7 +47,7 @@ function pbMap(c,x,y,w,h,{runs=[],air=[],pins=[],min=26,r=7.5,rad=6,route=true,b
   for(const id in PARKS)if(AREA[id]&&inn(at(mproj(PARKS[id])),-60)){c.fillStyle='#b9cf98';c.fill(pbPark(id),'evenodd');c.strokeStyle='#7f9c62';c.lineWidth=.6*u;c.stroke(pbPark(id))}
   if(G){c.strokeStyle='#7fabb0';for(const [s,p] of G.riv)if(s<=(vw>420?4:vw>200?6:9)){c.lineWidth=(s<4?1.15:.75)*u;c.stroke(p)}c.fillStyle='#b4d0cf';c.fill(G.lak);c.strokeStyle='#6d9a9e';c.lineWidth=.6*u;c.stroke(G.lak)}
   if(!ak){c.setLineDash([1.6*u,2.6*u]);c.strokeStyle='#a8875b';c.lineWidth=.85*u;c.stroke(L.n);c.setLineDash([])}c.restore();
-  if(bare){c.restore();return null}
+  under?.(c);if(bare){c.restore();return null}
   // little peaks, spaced the same however far in the map is
   const box=[],hitB=(b,pad=0)=>box.some(q=>b[0]-pad<q[2]&&b[2]+pad>q[0]&&b[1]-pad<q[3]&&b[3]+pad>q[1]),Rn=bkR('peaks'+Math.round(vw)),P=pins.map(p=>({...p,a:at(mproj(p)),r:p.dot?2.7*big:r})),line=[...runs.flatMap(l=>runLine(l))].map(p=>at(mproj(p))),close=(a,d)=>line.some(q=>Math.abs(q[0]-a[0])<d&&Math.abs(q[1]-a[1])<d)||P.some(q=>Math.hypot(q.a[0]-a[0],q.a[1]-a[1])<d+4);
   if(!isl&&!mix&&vw>45)for(const l of ATR){const isAk=l[0].lon<-130;if(isAk!==ak)continue;const q=l.map(F);let d=6;for(let i=1;i<q.length;i++){const [a,b]=[q[i-1],q[i]],n=Math.hypot(b[0]-a[0],b[1]-a[1]);while(d<n){const t=d/n,m=[a[0]+(b[0]-a[0])*t+(Rn()-.5)*9,a[1]+(b[1]-a[1])*t+(Rn()-.5)*7],s=(3.6+Rn()*2.6)*Math.min(1.25,big);if(inn(m,8)&&!close(m,7)){c.fillStyle='#e6d3a4';c.strokeStyle='#947551';c.lineWidth=.7;c.beginPath();c.moveTo(m[0]-s,m[1]+s*.75);c.lineTo(m[0]-s*.1,m[1]-s*.8);c.lineTo(m[0]+s,m[1]+s*.75);c.fill();c.stroke();c.beginPath();c.moveTo(m[0]-s*.1,m[1]-s*.8);c.lineTo(m[0]+s*.15,m[1]-s*.1);c.lineTo(m[0]-s*.05,m[1]+s*.45);c.stroke()}d+=10+Rn()*6}d-=n}}

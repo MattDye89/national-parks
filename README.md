@@ -101,6 +101,8 @@ The key is saved in your shared Firebase settings, which only your two accounts 
 | `finds.js` | Ideas for each day and drive, from the Park Service, Wikivoyage, Wikipedia and OpenStreetMap. Those services receive the coordinates being searched |
 | `lodging.js` | Where to stay: hotels, campgrounds and RV parks on a map, from OpenStreetMap, the Park Service, and Google if you add a key |
 | `journal.js` | Reads a log entry and picks out its places, hikes and parks for you to check |
+| `goldpark.js` | The gold row for a national park in the day editor and the planner |
+| `lost.js` | The window for places with no spot on the map |
 | `pinner.js` | Finds the places named in your notes on the map, settling the whole day together |
 | `gallery.js` | Photos for each park, from your own, the Park Service and Wikipedia, and the full-screen viewer |
 | `pick.js` | Finding a place as you type, dragging places into order, and how pop-ups open and close |
@@ -161,4 +163,4 @@ Every pull request runs `tests/site_test.py` on GitHub: it opens every page at p
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, with **Open as Web App** on. Sign in from the new icon, because the app keeps its own copy of everything.
 
-Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-58`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.
+Phones open their saved copy first. If you edit a file yourself, raise the version (`parks27-59`) in `sw.js`, `phone.js` and `index.html`, or phones will keep the old copy. `firebase-config.js` is the exception and is always checked.

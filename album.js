@@ -87,8 +87,6 @@ const galSeq=()=>byPlace()&&!pickd?abBuild(galPics()).C.flatMap(c=>c.S.flatMap(s
 const PM=new InkMap('ph',{S:[],R:[],els:new Map(),
   pt:s=>s.pt,key:s=>s.k,gap(){return this.w<700?40:52},order(L){return [...L].sort((a,b)=>(b.k===this.on)-(a.k===this.on)||b.ps.length-a.ps.length)},
   keep(){const r=this.w<700?25:31;return this.G.map(g=>({x:g.p[0],y:g.p[1],r,n:this.h>260&&this.v.w<330&&g.L.length===1?g.L[0].n||g.L[0].c.n:''}))},
-  // Trips as lines, under the words and the photos
-  under(c){const k=this.k(),far=[];c.save();c.lineJoin=c.lineCap='round';for(const t of this.R){c.beginPath();for(const r of t.runs){let q=null;const n=r.length-1;for(let i=0;i<=n;i++){const a=r[i];if(a[2]!==this.reg){q=null;continue}const p=this.at(a);if(q&&i<n&&Math.hypot(p[0]-q[0],p[1]-q[1])<2.5)continue;q?c.lineTo(...p):c.moveTo(...p);q=p}}c.strokeStyle='#fffdf6';c.lineWidth=5.500;c.stroke();c.strokeStyle=t.col;c.lineWidth=2.800;c.stroke()}c.restore()},
   // Photo stacks keep their elements, so pictures don't blink as the map moves
   marks(){
     const used=new Set();let fresh=false;for(const g of this.G){
@@ -99,15 +97,17 @@ const PM=new InkMap('ph',{S:[],R:[],els:new Map(),
     for(const [k,b] of this.els)if(!used.has(k))b.hidden=true;if(fresh)hydrate();
   },
   home(){const s=this.on&&this.all.find(s=>s.k===this.on);return this.fitOf(s?this.L.filter(x=>x.c.k===s.c.k):this.L,s?32:40)},
+  shut(){ABACT.gmhide()},
   whole(){abPin='';this.on='';if(this.R0.includes(''))this.setReg('');this.fly(this.home())},
   go(k){if(k===this.on||!this.all)return;const c=x=>this.all.find(s=>s.k===x)?.c.k||'',was=c(this.on),s=this.all.find(s=>s.k===k);if(k&&!s)return;this.on=k;if(!this.size())return;if(this.setReg(s?s.f:this.R0[0]||'')){this.v=this.home();this.full()}else if(c(k)!==was||!this.v)this.fly(this.home());else{this.halt();this.full()}}
 });
-// The roads of the trips these photos came from
+// The roads of your trips, as lines for the map. ids: only these trips
 const abLine=new Map(),abPts=new WeakMap();
-function abRoads(L){
-  const T=new Set(L.map(x=>x.e.trip)),A=homeRoutes().filter(t=>T.has(t.id));wantOpen(A.flatMap(t=>Object.values(t.DD).flatMap(d=>d.runs)));
+function tripLines(ids){
+  const A=homeRoutes().filter(t=>!ids||ids.has(t.id));wantOpen(A.flatMap(t=>Object.values(t.DD).flatMap(d=>d.runs)));
   return A.map(t=>({col:t.col,runs:Object.values(t.DD).flatMap(d=>d.runs).map(r=>{const k=rkey(r);if(!RT[k]?.g)return r;let o=abLine.get(k);if(!o){o=[];for(const p of unline(RT[k].g)){const q=o.at(-1);if(!q||Math.abs(p.lat-q.lat)+Math.abs(p.lon-q.lon)>.0012)o.push(p)}if(abLine.size>300)abLine.clear();abLine.set(k,o)}return o}).map(r=>{let u=abPts.get(r);if(!u)abPts.set(r,u=r.map(p=>[...mproj(p),farAt(p)]));return u})}));
 }
+const abRoads=L=>tripLines(new Set(L.map(x=>x.e.trip)));
 function abMap(L){
   const on=byPlace()&&!!L.length;PM.S=on?[...AB.S.values()].filter(s=>s.pt):[];const map=on&&mapOn()&&PM.S.length>0;
   $('gview').hidden=!allPics().length;for(const b of $('gview').querySelectorAll('[data-abby]')){const x=(b.dataset.abby==='p')===byPlace();b.classList.toggle('on',x);b.setAttribute('aria-pressed',x)}

@@ -15,7 +15,8 @@ const PMX=new InkMap('pl',{
   near(k){const s=this.all.find(s=>s.key===k);if(!s)return;this.on=k;const far=this.setReg(s.f);if(!this.size())return;if(far)this.v=this.home();this.fly({x:s.u[0],y:s.u[1],w:Math.min(this.v.w,this.w<640?44:78)})},
   // Follow along with the list: light up the place, and move only if it's out of sight
   follow(k){if(k===this.on||!this.v)return;this.on=k;const s=k&&this.all.find(s=>s.key===k);if(!s){if(k==='')this.full();return}if(this.setReg(s.f)){this.v=this.home();this.full();return}const p=this.at(s.u),m=Math.min(60,this.h*.2);if(p[0]<m||p[1]<m||p[0]>this.w-m||p[1]>this.h-m)this.fly({...this.v,x:s.u[0],y:s.u[1]});else{this.halt();this.full()}},
-  whole(){this.on='';sgPin='';sgMark('');if(this.R0.includes('')&&this.setReg(''))this.v=this.home();this.fly(this.home())}
+  shut(){gset('parks27sgv','l');sgPin='';sgf.g=null;scrollTo(0,0);sights()},
+  whole(){if(sgf.g){sgf.g=null;sgDraw()}this.on='';sgPin='';sgMark('');if(this.R0.includes('')&&this.setReg(''))this.v=this.home();this.fly(this.home())}
 });
 const sgMapOn=()=>gget('parks27sgv')!=='l';
 /* ---------- the list and the map, side by side ---------- */
@@ -27,12 +28,14 @@ function sgFit(){const w=$('sgw');if(!w||view!=='sights')return;const t=$('sgtop
 function sgSync(){if(view!=='sights'||!$('sgm')||$('sgm').hidden||!$('sgl').children.length)return;let k=sgPin;if(!k&&scrollY>24){const y=sgTop()+70;for(const c of $('sgl').children)if(c.getBoundingClientRect().bottom>y){k=c.dataset.key;break}}sgMark(k);if(k&&!PMX.all?.some(s=>s.key===k))return;clearTimeout(sgT);sgT=setTimeout(()=>{if(!sgPin)PMX.follow(k||'')},140)}
 addEventListener('scroll',()=>{if(onView('sights')&&!sgRaf)sgRaf=requestAnimationFrame(()=>{sgRaf=0;sgSync()})},{passive:true});addEventListener('resize',()=>sgFit());
 for(const t of ['wheel','touchmove','keydown'])addEventListener(t,e=>{if(!e.target.closest?.('.pmx'))sgPin=''},{passive:true,capture:true});
-// A marker brings its card up beside the map
+// A marker shows its places in the list, and the map moves in on them. Pressing one place in the list leaves the map alone.
+function pmShow(L){const s0=L[0];sgf.g={k:new Set(L.map(s=>s.key)),n:L.length>1?`${L.length} places ${(t=>/^(Near|In) /i.test(t)?t[0].toLowerCase()+t.slice(1):"near "+(t||s0.n))(townOf(s0)||"")}`:''};sgPin=L.length>1?'':s0.key;sgDraw();scrollTo({top:Math.min(scrollY,26)});if(L.length>1){const v=PMX.fitOf(L,5);if(v.w<PMX.v.w*.85)PMX.fly(v)}else{sgMark(s0.key);PMX.near(s0.key)}}
+// Brings one card up beside the map
 function pmPick(k){sgPin=k;sgMark(k);PMX.near(k);const c=[...document.querySelectorAll('#sgl .sgc')].find(c=>c.dataset.key===k);if(c)scrollTo({top:Math.max(26,scrollY+c.getBoundingClientRect().top-sgTop()-10),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 function pmClick(b,D){
   if(inkClick(D))return true;
-  if(D.pmk){const g=/^g\d+$/.test(D.pmk)&&PMX.G[+D.pmk.slice(1)];if(!g)pmPick(D.pmk);else{const v=PMX.fitOf(g.L,5);if(v.w>PMX.v.w*.85||v.w<=5.5)pmPick(g.L[(g.L.findIndex(s=>s.key===PMX.on)+1)%g.L.length].key);else PMX.fly(v)}return true}
-  if(D.sgview){gset('parks27sgv',D.sgview==='l'?'l':'');sgPin='';scrollTo(0,0);sights();return true}
-  if(D.sgu){sgf.u=D.sgu==='1';sgPin='';scrollTo(0,0);sights();return true}
-  if(D.sgspot){const s=sgL.find(s=>s.key===D.sgspot);if(s){sgEdit(s);SGACT['e-map']()}return true}return false;
+  if(D.pmk){const g=/^g\d+$/.test(D.pmk)&&PMX.G[+D.pmk.slice(1)];const L=g?g.L:PMX.all.filter(s=>s.key===D.pmk);if(L.length)pmShow([...L]);return true}
+  if(D.sgview){gset('parks27sgv','');sgPin='';scrollTo(0,0);sights();return true}
+  if(D.sgall){PMX.whole();scrollTo(0,0);return true}
+  return lostClick(D);
 }

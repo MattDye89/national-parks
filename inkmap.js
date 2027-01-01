@@ -11,7 +11,7 @@ class InkMap{
   un(x,y){const k=this.k();return [(x-this.w/2)/k+this.v.x,(y-this.h/2)/k+this.v.y]}
   make(){
     const e=this.el=document.createElement('div'),b=(d,l,t)=>`<button class="b" type="button" data-ink="${this.id} z ${d}"${l?` aria-label="${l}"`:''}>${t}</button>`;e.className='pmx';
-    e.innerHTML=`<canvas aria-hidden="true"></canvas><div class="plt"></div><div class="mz">${b(1.8,'Zoom in','+')}${b(.55,'Zoom out','−')}${b(0,'','All places')}</div><div class="plr" role="group" aria-label="Region"></div>`;
+    e.innerHTML=`<canvas aria-hidden="true"></canvas><div class="plt"></div><div class="mz">${b(1.8,'Zoom in','+')}${b(.55,'Zoom out','−')}${b(0,'','All places')}<button class="b" type="button" data-ink="${this.id} x">Close map</button></div><div class="plr" role="group" aria-label="Region"></div>`;
     this.cv=e.firstChild;this.tk=e.querySelector('.plt');this.bind();let s='';new ResizeObserver(()=>{const q=e.clientWidth+'x'+e.clientHeight;if(!e.clientWidth||q===s)return;const had=s;s=q;if(had&&this.v){clearTimeout(this.rz);this.rz=setTimeout(()=>this.full(),60)}}).observe(e);
   }
   // Items carry lat and lon. regs: which parts of the country have any
@@ -29,6 +29,10 @@ class InkMap{
   cap(v){return {x:v.x,y:v.y,w:Math.max(4,Math.min(1080,v.w))}}
   ctx(){const d=Math.min(2,devicePixelRatio||1),c=this.cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return c}
   art(c,bare,keep=[]){pbMap(c,0,0,this.w,this.h,{view:{cx:this.v.x,cy:this.v.y,k:this.k()},region:this.reg,frame:false,rad:0,bare,keep,under:this.under&&(q=>this.under(q))})}
+  // Trips as lines, under the words and the markers
+  under(c){const k=this.k();c.save();c.lineJoin=c.lineCap='round';for(const t of this.R||[]){c.beginPath();for(const r of t.runs){let q=null;const n=r.length-1;for(let i=0;i<=n;i++){const a=r[i];if(a[2]!==this.reg){q=null;continue}const p=this.at(a);if(q&&i<n&&Math.hypot(p[0]-q[0],p[1]-q[1])<2.5)continue;q?c.lineTo(...p):c.moveTo(...p);q=p}}c.strokeStyle='#fffdf6';c.lineWidth=5.500;c.stroke();c.strokeStyle=t.col;c.lineWidth=2.800;c.stroke()}c.restore()}
+  // Roads that arrive after the map is drawn. They wait until it stops moving.
+  lines(R){this.R=R;clearTimeout(this.lt);this.lt=setTimeout(()=>{if(this.el?.isConnected&&this.v&&!this.F.size&&this.size())this.full()},250)}
   quick(){const c=this.ctx();c.clearRect(0,0,this.w,this.h);if(this.snap){const s=this.snap,k=this.k(),z=k*s.v.w/this.w,x=(s.v.x-this.v.x)*k+this.w/2-this.w*z/2,y=(s.v.y-this.v.y)*k+this.h/2-this.h*z/2;if(z<.97||z>1.9||x>1||y>1||x+this.w*z<this.w-1||y+this.h*z<this.h-1)this.art(c,true);if(z>.3&&z<3.2){c.globalAlpha=z<.97||z>1.9?.65:1;c.drawImage(s.c,x,y,this.w*z,this.h*z);c.globalAlpha=1}}else this.art(c,true);this.place();clearTimeout(this.t);this.t=setTimeout(()=>this.full(),130)}
   full(){if(!this.el||!this.size()||!this.v)return;this.group();const c=this.ctx();c.clearRect(0,0,this.w,this.h);this.art(c,false,this.keep());const s=document.createElement('canvas');s.width=this.cv.width;s.height=this.cv.height;s.getContext('2d').drawImage(this.cv,0,0);this.snap={c:s,v:{...this.v}};this.marks();this.place()}
   // Markers that would overlap share one
@@ -48,4 +52,4 @@ class InkMap{
     e.addEventListener('dblclick',x=>{if(!x.target.closest('button'))this.zoom(2.2,...at(x))});
   }
 }
-function inkClick(D){if(!D.ink)return false;const [id,a,v]=D.ink.split(' '),m=INK[id];if(a==='z'){if(+v)m.zoom(+v);else m.whole()}else if(m.setReg(v==='us'?'':v)){m.v=m.home();m.full()}return true}
+function inkClick(D){if(!D.ink)return false;const [id,a,v]=D.ink.split(' '),m=INK[id];if(a==='x')m.shut();else if(a==='z'){if(+v)m.zoom(+v);else m.whole()}else if(m.setReg(v==='us'?'':v)){m.v=m.home();m.full()}return true}

@@ -1,6 +1,6 @@
 // Opens the saved copy of the site right away, with or without a signal. A new version downloads whole in the background, then waits until you choose Update.
 // When you change any file, raise the number here, in phone.js and in index.html, or phones will keep the old copy.
-const V='parks27-53',SDK='parks27-sdk',CFG='firebase-config.js';
+const V='parks27-54',SDK='parks27-sdk',CFG='firebase-config.js';
 const FILES=['./','index.html','style.css','geo.js','data.js','info.js','hikes.js','far.js','art.js','stay.js','calc.js','sync.js',CFG,'hub.js','photos.js','areas.js','where.js','trip.js','treks.js','places.js','days.js','finds.js','lodging.js','journal.js','sights.js','album.js','book.js','atlas.js','print.js','show.js','bookshow.js','show.css','view.html','gallery.js','pick.js','stops.js','google.js','gfind.js','parkinfo.js','parkpage.js','homex.js','explore.js','build.js','safe.js','maps.js','offline.js','today.js','history.js','papers.js','bin.js','search.js','fixpin.js','guide.js','kit.js','phone.js','app.js','geofar.js','manifest.json','icon-180.png','icon-192.png','icon-512.png','icon-mask.png','fonts/young-serif-latin-400-normal.woff2','fonts/young-serif-latin-ext-400-normal.woff2','fonts/jost-latin-wght-normal.woff2','fonts/jost-latin-ext-wght-normal.woff2'];
 // The PDF reader is large and never changes, so it's downloaded once and kept apart from the rest
 const PDF='parks27-pdf-4.10.38',PDFS=['pdf/pdf-4.10.38.js','pdf/worker-4.10.38.js'].map(f=>new URL(f,location).href);

@@ -147,9 +147,12 @@ function abMap(L){
   const on=byPlace()&&!!L.length;PM.S=on?[...AB.S.values()].filter(s=>s.pt):[];const map=on&&mapOn()&&PM.S.length>0;
   $('gview').hidden=!allPics().length;for(const b of $('gview').querySelectorAll('[data-abby]')){const x=(b.dataset.abby==='p')===byPlace();b.classList.toggle('on',x);b.setAttribute('aria-pressed',x)}
   $('gmshow').hidden=!(on&&!mapOn()&&PM.S.length);$('gmapw').hidden=!map;$('gwrap').classList.toggle('two',map);if(!map)return;PM.R=abRoads(L);
-  const t=$('gtop');$('gwrap').style.setProperty('--gt',Math.round((parseFloat(getComputedStyle(t).top)||0)+t.offsetHeight)+'px');PM.mount($('gpm'));
+  const t=$('gtop');$('gwrap').style.setProperty('--gt',Math.round((parseFloat(getComputedStyle(t).top)||0)+t.offsetHeight)+'px');abTall();PM.mount($('gpm'));
 }
 // What's at the top of the page right now, below the parts that stay put
+// The map is never taller than what's left of the window below where it starts
+const abTall=()=>{const g=$('gwrap');if(view==='photos'&&!g.hidden)g.style.setProperty('--g0',Math.max(0,Math.round(g.getBoundingClientRect().top+scrollY))+'px')};
+addEventListener('resize',()=>abTall());
 const abTop=()=>{const m=$('gmapw'),r=m.getBoundingClientRect(),g=$('gal').getBoundingClientRect();return m.hidden||r.left>=g.right-4||getComputedStyle(m).position!=='sticky'?$('gtop').getBoundingClientRect().bottom:Math.max(0,parseFloat(getComputedStyle($('gwrap')).getPropertyValue('--gt'))+r.height)};
 let abT=0,abR=0;
 function abSync(now){

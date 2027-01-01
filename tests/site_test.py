@@ -1861,6 +1861,24 @@ def shared_book_opens_for_anyone(b):
     a.c.close()
 
 
+@check
+def photos_map_fits_the_window(b):
+    """Beside the photos, the whole map shows without scrolling, on short and tall windows."""
+    p = Person(b)
+    outside(p)
+    geocoder(p)
+    p.js(DV)
+    p.js(ALBUM) if isinstance(ALBUM, str) else None
+    for w, h in ((1440, 700), (1100, 620), (1920, 1000)):
+        p.g.set_viewport_size({'width': w, 'height': h})
+        p.go('photos')
+        p.js('scrollTo(0,0)')
+        p.wait(400)
+        r = p.js("$('gmapw').hidden?null:(r=>[r.bottom,r.height])($('gmapw').getBoundingClientRect())")
+        assert r and r[0] <= h and 280 <= r[1] <= 541, (w, h, r)
+    p.c.close()
+
+
 def main():
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), Server)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

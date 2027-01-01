@@ -499,3 +499,6 @@ mark{background:var(--jasmine);color:var(--ink);border-radius:3px;padding:0 1px}
 /* photos and the official map side by side on a park's page */
 .pktop{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}.pktop .pcs{height:380px}.pktop .bmx{margin:0;min-width:0}.pktop .bmp{height:380px;max-height:none;aspect-ratio:auto!important}.pktop .bmt{margin:10px 0 0}.pktop .bmx .row{margin-top:8px}.pktop .bmx>.m{margin-top:6px}
 @media(max-width:820px){.pktop{grid-template-columns:minmax(0,1fr)}.pktop .pcs{height:230px}.pktop .bmp{height:320px}}
+
+/* the Photos map fits in the window from the moment the page opens */
+@media(min-width:960px){#gwrap.two{grid-template-columns:minmax(0,1.6fr) minmax(330px,1fr)}#gwrap.two #gmapw{height:clamp(280px,calc(100vh - var(--g0,200px) - 20px),540px)}}

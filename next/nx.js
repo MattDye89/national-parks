@@ -108,7 +108,7 @@ function nxMem(shuffle){
   const el=$('nmem'),A=entries().filter(e=>e.date<=today()&&filled(e));if(!A.length){el.innerHTML=`<div class="nmc none"><div><p>Memories</p><h3>Your trips will show up here</h3><p>Add a trip you've already taken, and a day from it appears each time you open Trip Hub.</p><p class="row"><button class="b go" type="button" data-pastnew="1">Add a past trip</button></p></div></div>`;return}
   const near=A.filter(e=>{const y=+today().slice(0,4);if(+e.date.slice(0,4)>=y)return false;return [0,-1,1].some(k=>Math.abs(toD((y+k)+e.date.slice(4).replace('-02-29','-02-28'))-tday())<=3)}).sort((a,b)=>b.date.localeCompare(a.date))[0];
   if(shuffle||!near&&!HUB.log[rnd])rndPick();const e=!shuffle&&!HUB.log[rnd]&&near||HUB.log[rnd]||near||A[0],own=e===near&&!HUB.log[rnd],ph=e.photos[0]?[e,0]:(x=>x&&[x,0])(Object.values(HUB.pics).find(x=>x.date===e.date&&(!x.trip||!e.trip||x.trip===e.trip))),h=homeOf(e),txt=e.text||e.out||'';
-  el.innerHTML=`<div class="nmc${ph?'':' art0'}">${ph?`<button class="nmp" type="button" data-photo="${ph[0].id}:${ph[1]}" aria-label="Open the photo"><img data-img="thumbs/${ph[0].photos[ph[1]].id}" data-full="photos/${ph[0].photos[ph[1]].id}" alt=""></button>`:ART(e.parks[0]||'road')}<div><p>${own?'This week in '+e.date.slice(0,4):E(h&&tripOf(h)?.name||'From your journal')}</p><h3>${E(e.title||autoTitle(e)||e.place||'A day on the road')}</h3><p class="m">${E(longDate(toD(e.date)))}</p>${txt?`<p class="nmt">${E(txt.slice(0,260))}</p>`:''}<p class="row">${h?`<button class="b sm" type="button" data-day="${e.id}">Open the day</button>`:''}${A.length>1?'<button class="b sm" type="button" data-rnd="1">Another day</button>':''}</p></div></div>`;hydrate();
+  el.innerHTML=`<div class="nmc${ph?'':' art0'}">${ph?`<button class="nmp" type="button" data-photo="${ph[0].id}:${ph[1]}" aria-label="Open the photo"><img data-img="thumbs/${ph[0].photos[ph[1]].id}" data-full="photos/${ph[0].photos[ph[1]].id}" alt=""></button>`:ART(e.parks[0]||'road')}<div><p>${own?'This week in '+e.date.slice(0,4):E(h&&tripOf(h)?.name||'From your journal')}</p><h3>${E(e.title||autoTitle(e)||e.place||'A day on the road')}</h3><p class="m">${E(longDate(toD(e.date)))}</p>${txt?`<p class="nmt">${E(txt.slice(0,260))}</p>`:''}<p class="row">${h?`<button class="b sm" type="button" data-day="${e.id}">Open the day</button>`:''}${h&&rwOk(h)?`<button class="b sm" type="button" data-rewind="${h}">Trip Rewind</button>`:''}${A.length>1?'<button class="b sm" type="button" data-rnd="1">Another day</button>':''}</p></div></div>`;hydrate();
 }
 
 /* ---------- the + button ---------- */
@@ -145,7 +145,7 @@ function nxClick(b,D){
 
 /* ---------- panels that slide up ---------- */
 // On a phone each window rises from the bottom. Pull its top edge down to close it. The Close button always works too.
-const FULL=new Set(['omd','pvd','pbd','pbx','bmd','bookd','bkd2','shd','xdlg']);
+const FULL=new Set(['rwd','omd','pvd','pbd','pbx','bmd','bookd','bkd2','shd','xdlg']);
 for(const id in OUT)if(!FULL.has(id))document.getElementById(id)?.classList.add('sht');
 {let g=null;const ok=()=>document.documentElement.classList.contains('tb');
   document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||!ok())return;const d=e.target.closest?.('dialog.sht[open]');if(!d||e.target.closest('input,textarea,select,.pmx,.umap,.smp,.dm'))return;const y=e.clientY-d.getBoundingClientRect().top;if(y>64||y<0||d.scrollTop>2)return;g={d,y:e.clientY,id:e.pointerId,t:Date.now(),m:0}},true);

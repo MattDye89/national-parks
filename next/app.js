@@ -408,7 +408,7 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
   const b=e.target.closest('button,[data-stab],[data-spin],[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
   if(D.stab){stab=D.stab;if(view==='settings'){if(!b.matches('a'))settings()}}
-  if(D.snext){commitStep();return}if(nxClick(b,D)||trClick(D)||wzClick(D)||wayClick(b,D)||stopClick(b,D)||srchClick(D)||binClick(D)||bClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D,b)||journalClick(D)||guideClick(D)||kitClick(b,D)||safeClick(D)||offClick(D)||todayClick(D)||hubClick(b,D)||parkClick(D)||homexClick(D)||pickClick(b,D))return;
+  if(D.snext){commitStep();return}if(nxClick(b,D)||rwClick(D)||trClick(D)||wzClick(D)||wayClick(b,D)||stopClick(b,D)||srchClick(D)||binClick(D)||bClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D,b)||journalClick(D)||guideClick(D)||kitClick(b,D)||safeClick(D)||offClick(D)||todayClick(D)||hubClick(b,D)||parkClick(D)||homexClick(D)||pickClick(b,D))return;
   if(D.ptog){const k=D.ptog;if(t2().stops.some(s=>s.id===k)){commit(()=>{setStops(t2(),t2().stops.filter(x=>x.id!==k));autoSort(t2())},true);toast(PARKS[k].n+' removed.',true)}else if(view!=='plan'){commit(p=>{const x=mk(PARKS[k]),q=p.trips[0];insert(q,spot(q,x),x)});toast(`${PARKS[k].n} added to ${plan().name}.`,true)}else miss(k);return}
   if(D.air){setAir(D.air);return}if(D.rec){commit(()=>{const s=find(D.rec).s;s.d=recDays(s.id)});return}
   if(D.x){askDel(D.x);return}
@@ -425,7 +425,7 @@ document.addEventListener('click',e=>{
   else if(D.r)commit(p=>{const t=p.trips[tr];t.ret=clamp(calc(t).ret+ +D.r,0,20)});
   else if(D.miss){if(!picking)miss(D.miss)}
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
-  else (ACT[b.id]||NXACT[b.id]||TRACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id]||GVACT[b.id]||FXACT[b.id]||CMACT[b.id]||FDACT[b.id]||SFACT[b.id]||OFACT[b.id]||BACT[b.id]||PKACT[b.id]||SGACT[b.id]||ABACT[b.id]||PHACT[b.id]||PPACT[b.id]||BMACT[b.id])?.();
+  else (ACT[b.id]||NXACT[b.id]||RWACT[b.id]||TRACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id]||GVACT[b.id]||FXACT[b.id]||CMACT[b.id]||FDACT[b.id]||SFACT[b.id]||OFACT[b.id]||BACT[b.id]||PKACT[b.id]||SGACT[b.id]||ABACT[b.id]||PHACT[b.id]||PPACT[b.id]||BMACT[b.id])?.();
 });
 const ACT={cstep:()=>commitStep(),sign:()=>signIn(),undo:()=>{$('toast').hidden=true;const f=toast.f;toast.f=null;f?f():swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
@@ -638,6 +638,6 @@ const start=d=>{let u=d;if(!u?.cur)try{u=JSON.parse(localStorage.getItem('parks2
   if(!HOSTED&&u?.cur){cur=u.cur;tr=0;sel=u.sel}else if(u?.cur&&P[u.cur]){cur=u.cur;tr=0;sel=u.sel}
   if(!P[cur]&&HOSTED)cur=first();if(P[cur]){if(!(tr<P[cur].trips.length))tr=0;if(!sel)sel=P[cur].trips[Math.max(0,tr)]?.stops[0]?.k||null;render(true)}
   let v0=location.hash.slice(1);v0=OLDV[v0]||v0;if(VIEWS[v0]&&v0!==view){setView(v0);render(true)}
-  hubInit();trLoad();boot();if(link)fromLink();gAuto()};
+  hubInit();trLoad();rwInit();boot();if(link)fromLink();gAuto()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 

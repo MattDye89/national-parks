@@ -1,5 +1,5 @@
 // Everything that makes the site behave like an app on a phone: the tab bar, updates, uploads that resume, and protected storage.
-const APPV='parks27-57';   // must match V in sw.js and the version line in index.html
+const APPV='parks27-58';   // must match V in sw.js and the version line in index.html
 const STAND=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 document.documentElement.classList.toggle('app',STAND);
 // iOS reads the status bar setting only when the icon is added. A tall top inset means this icon has the old setting.
@@ -39,7 +39,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('pageshow',e=>{if(e.persisted)wake()});addEventListener('online',()=>wake());addEventListener('offline',()=>pendUI());
 
 /* ---------- storage the phone shouldn't clear ---------- */
-let kept=null;const keepData=async ask=>{try{kept=await navigator.storage.persisted();if(!kept&&ask)kept=await navigator.storage.persist()}catch{kept=null}if(view==='settings')phoneSet()};
+let kept=null;const keepData=async ask=>{try{kept=await navigator.storage.persisted();if(!kept&&ask)kept=await navigator.storage.persist()}catch{kept=null}if(onView('settings'))phoneSet()};
 
 /* ---------- new versions ---------- */
 let reg=null,moving=false;

@@ -116,7 +116,7 @@ function abMap(L){
 }
 // What's at the top of the page right now, below the parts that stay put
 // The map is never taller than what's left of the window below where it starts
-const abTall=()=>{const g=$('gwrap');if(view==='photos'&&!g.hidden)g.style.setProperty('--g0',Math.max(0,Math.round(g.getBoundingClientRect().top+scrollY))+'px')};
+const abTall=()=>{const g=$('gwrap');if(onView('photos')&&!g.hidden)g.style.setProperty('--g0',Math.max(0,Math.round(g.getBoundingClientRect().top+scrollY))+'px')};
 addEventListener('resize',()=>abTall());
 const abTop=()=>{const m=$('gmapw'),r=m.getBoundingClientRect(),g=$('gal').getBoundingClientRect();return m.hidden||r.left>=g.right-4||getComputedStyle(m).position!=='sticky'?$('gtop').getBoundingClientRect().bottom:Math.max(0,parseFloat(getComputedStyle($('gwrap')).getPropertyValue('--gt'))+r.height)};
 let abT=0,abR=0;
@@ -125,7 +125,7 @@ function abSync(now){
   const s=AB.S.get(k);$('gwhere').innerHTML=s?`<b>${E(s.n||s.c.n)}</b><span>${E([s.n&&s.c.n,s.town!==s.n&&s.town,abDates(s.ps)].filter(Boolean).join(' · '))}</span>`:`<b>${pl(AB.C.filter(c=>c.k!=='!').length,'place')}</b><span>Press a stack to go to its photos</span>`;
   clearTimeout(abT);if(now){if(k!==PM.on)abT=setTimeout(()=>PM.go(k),30)}else abT=setTimeout(()=>PM.go(k),150);
 }
-addEventListener('scroll',()=>{if(view==='photos'&&!abR)abR=requestAnimationFrame(()=>{abR=0;abSync()})},{passive:true});
+addEventListener('scroll',()=>{if(onView('photos')&&!abR)abR=requestAnimationFrame(()=>{abR=0;abSync()})},{passive:true});
 function abJump(k){
   const s=AB.S.get(k);if(!s)return;const A=()=>[...$('gal').querySelectorAll('[data-abs]')],find=()=>A().find(x=>x.dataset.abs===k)||A().find(x=>x.dataset.abs===s.c.S[0].k);
   if(!find()){let n=0;for(const c of AB.C){n+=c.ps.length;if(c===s.c)break}gf.n=Math.max(gf.n,n+1);photosView()}

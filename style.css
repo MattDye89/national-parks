@@ -539,3 +539,19 @@ mark{background:var(--jasmine);color:var(--ink);border-radius:3px;padding:0 1px}
 #b-x{min-height:86px}.bday .ie.big{margin-left:0}@media(hover:hover){.bpl{opacity:0}.bst:hover .bpl,.bpl:focus-visible{opacity:1}}
 @media(max-width:959px){.bgo #b-map .dm{height:300px}}@media(max-width:640px){.bday .dh>.row{display:none}}
 .jr .jn{display:inline-flex;margin-right:16px}
+
+/* a national park in gold, in the day editor and the planner */
+.gold{display:flex;align-items:center;gap:14px;background:linear-gradient(100deg,#ffe49f,#ffcf66 55%,#f9b94f);border:1px solid #d99a2b;border-radius:14px;padding:10px 12px;color:#3d2a1e;box-shadow:0 3px 10px #b9782033}.gold>div{flex:1;min-width:0}.gold p{margin:2px 0 0;font-size:15px}.gda{flex:none;width:62px;height:62px;border-radius:12px;overflow:hidden;border:2px solid #fffaf0}.gda svg{width:100%;height:100%;display:block}.gdn{border:0;background:none;padding:0;color:inherit;font:400 23px/1.15 'Young Serif',Georgia,serif;text-align:left;cursor:pointer;overflow-wrap:anywhere}.gdn:hover{text-decoration:underline;text-underline-offset:3px}.gold .unx{color:#3d2a1e;opacity:.7}
+.gold.thin{background:#ffe9b0;border-color:#e6bd62;box-shadow:none;padding:2px 12px;gap:10px}.gold.thin p{flex:1;margin:0}.gold.thin>span{color:#b0720f}.gold.thin .lk{color:inherit;font-weight:600}.gli{list-style:none;margin:8px 0}.sch .gli{display:block}.gst{color:#d48a12}.dd.on .gst{color:#ffd97d}
+.st.gpk{background:linear-gradient(100deg,#ffe49f,#ffd277);border-color:#d99a2b}.st.gpk .nm b{font:400 20px/1.15 'Young Serif',Georgia,serif;color:#3d2a1e}.gdk{font-weight:600;color:#7a4a08!important}.st.gpk .m,.st.gpk .nm>span{color:#4a3526}.dgh.gh{background:linear-gradient(100deg,#ffe49f,#ffcf66);border-radius:8px;padding:4px 10px;color:#3d2a1e}.wst li.pk{background:#ffe49f;border-radius:8px;padding:4px 10px;margin:3px 0}.wst .pk b{color:#3d2a1e}
+
+/* Places and Photos share one layout: what you're looking through on the left, the map on the right */
+#sgsay{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;min-height:40px;margin:0 0 8px}#sgsay p{margin:0 auto 0 0}.plu .lk,#sgsay .lk{min-height:36px}
+#sgw.two .sgr{display:none}#sgw.two .sgp{height:104px}#sgw.two .sgb{padding:9px 12px 11px;gap:1px}#sgw.two .sgb h3{font-size:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#sgw.two .sgb .m{font-size:14px}#sgw.two .sgt p{-webkit-line-clamp:2;font-size:14px;margin-top:4px}#sgw.two .sgt p~p{display:none}#sgw.two .sgc{max-height:262px}
+@media(min-width:641px){#sgw.two #sgl{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}#sgw.two .sgc{display:flex}#sgw.two .sgp{min-height:0}}
+@media(min-width:960px){#sgw.two,#gwrap.two{grid-template-columns:minmax(440px,42%) minmax(0,1fr);gap:18px;align-items:start}#sgw.two #sgm,#gwrap.two #gmapw{order:2;margin:0;height:clamp(320px,calc(100vh - var(--g0,160px) - 20px),780px)}#gwrap.two #gmapw{border:1px solid #b79c6c;border-radius:16px}#gwrap.two .gwl{order:2;border-bottom:0;border-top:1px solid #b79c6c}}
+@media(max-width:640px){#sgw.two .sgp{height:auto;min-height:104px}#sgw.two .sgc{grid-template-columns:112px minmax(0,1fr)}}
+
+/* places with no spot on the map */
+#lod{width:min(620px,94vw)}#lod-b{list-style:none;margin:14px 0 0;padding:0}#lod-b li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}#lod-b li>div{flex:1;min-width:0}#lod-b b,#lod-b small{display:block;overflow-wrap:anywhere}#lod-b small{font-size:14px;color:var(--mute)}#lod-b .row{flex:none;margin:0;gap:12px;align-items:center}@media(max-width:520px){#lod-b li{flex-wrap:wrap}#lod-b .row{width:100%;padding-left:48px}}
+.gdk{display:block}@media(max-width:959px){#sgw.two,#gwrap.two{gap:0}}

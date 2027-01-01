@@ -47,7 +47,7 @@ async function pgPick(v){
   if(PG&&$('pgm').open)pgNext();
 }
 function funClick(D){
-  if(D.story){if($('pgm').open)$('pgm').close();storyOpen(D.story);return true}if(D.stph!==undefined){const s=sightList().find(s=>s.key===PST?.k);if(s)galOpen(sgShots(s),+D.stph);return true}
+  if(D.story){if($('pgm').open)$('pgm').close();if($('lod').open)$('lod').close();storyOpen(D.story);return true}if(D.stph!==undefined){const s=sightList().find(s=>s.key===PST?.k);if(s)galOpen(sgShots(s),+D.stph);return true}
   if(D.stday){const e=logBy(D.stday),h=e&&homeOf(e);$('pst').close();if(h)openTrip(h,e.id);else if(e)openEntry(e);return true}
   if(D.pgame){pgOpen();return true}if(D.pgt){PG.tab=D.pgt;pgDraw();return true}if(D.pgp!==undefined){pgPick(D.pgp);return true}return false;
 }

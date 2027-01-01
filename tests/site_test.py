@@ -1330,7 +1330,7 @@ def places_map_stories_and_favorites(b):
     p.go('sights')
     p.wait(500)
     eq(p.js("[!!document.querySelector('#sgm .pmx canvas'),document.querySelectorAll('#sgl .sgc').length,PMX.L.length]"), [True, 4, 4], 'the list and the map show together')
-    assert p.js("(a=>a.right<=$('sgm').getBoundingClientRect().left&&a.width<$('sgm').offsetWidth/2)($('sgl').getBoundingClientRect())"), 'one column of cards, and the map gets the rest'
+    assert p.js("(a=>a.right<=$('sgm').getBoundingClientRect().left&&a.width<$('sgm').offsetWidth&&new Set([...document.querySelectorAll('.sgc')].map(c=>c.getBoundingClientRect().left)).size===2)($('sgl').getBoundingClientRect())"), 'the list, then the map'
     k = p.js("sgL.find(s=>s.n==='Badwater Basin').key")
     p.js("k=>pmPick(k)", k)
     p.wait(1800)
@@ -1340,7 +1340,7 @@ def places_map_stories_and_favorites(b):
     eq(p.g.inner_text('#pst-t'), 'Badwater Basin')
     assert p.g.locator('.psv li').count() == 1 and p.g.locator('.psl li').count(), 'a visit and places close by'
     p.g.click('#pst-x')
-    p.g.click('[data-pgame]')
+    p.js('pgOpen()')
     for _ in range(6):
         p.g.click('.pgc >> nth=0')
         p.wait(650)
@@ -1351,20 +1351,73 @@ def places_map_stories_and_favorites(b):
     p.js("()=>{PG.tab='ours';pgDraw()}")
     assert 'You both love' in p.g.inner_text('#pgm-b') and 'Jen' in p.g.inner_text('#pgm-b')
     p.g.click('#pgm-x')
-    p.g.click('[data-sgview=l]')
+    p.g.click('[data-ink="pl x"]')
     eq(p.js("[$('sgm').hidden,document.querySelectorAll('.sgc').length]"), [True, 4])
-    # Places without a spot have a list of their own, whatever else is chosen
-    p.js("()=>{for(const [i,c] of [['n1','beach'],['n2','poi']])hubSet('sights',i,{id:i,n:'Lost '+i,c,lat:null,lon:null,park:'',date:'',note:'',pic:'',own:1,by:'A'})}")
-    p.g.click('[data-sgview=m]')
+    p.g.click('[data-sgview]')
+    eq(p.js("[$('sgm').hidden,document.querySelectorAll('[data-sgview]').length]"), [False, 0])
+    p.c.close()
+
+
+@check
+def places_bubbles_filter_and_lost_spots_get_found(b):
+    """A bubble on the map filters the list, trips show as lines, and a place with no spot can be given one, even a hike."""
+    p = Person(b)
+    outside(p)
+    p.js(DV)
+    p.js("""()=>{hubSet('hikes','h9',{id:'h9',n:'Lost Ridge Trail',park:'olym',date:'2024-05-02',trip:'',mi:3,rate:4,url:'',note:'',by:'A'});
+      hubSet('log','l9',{id:'l9',date:'2024-05-03',title:'',text:'We saw Ghost Falls.',parks:['olym'],place:'',places:[{n:'Ghost Falls',c:'poi',lat:null,lon:null}],lat:null,lon:null,trip:'',by:'A',photos:[]});
+      hubSet('sights','s9',{id:'s9',n:'Lost Cove',c:'beach',lat:null,lon:null,park:'',date:'',note:'',pic:'',own:1,by:'A'})}""")
+    p.go('sights')
+    p.wait(700)
+    assert p.js("PMX.R.length>0&&PMX.R.some(t=>t.runs.length)"), 'trips are drawn on the map'
+    n = p.js("$('sgl').children.length")
+    want = p.js("()=>{PMX.fly({...PMX.v,w:900});return 0}")
+    p.wait(1500)
+    want = p.js("()=>{const b=document.querySelector('.plk.many');const g=PMX.G[+b.dataset.pmk.slice(1)];const k=g.L.map(s=>s.key).sort();b.click();return k}")
+    p.wait(900)
+    eq(p.js("[...$('sgl').children].map(c=>c.dataset.key).sort()"), want)
+    assert 0 < len(want) < n
+    p.g.click('[data-sgall]')
+    eq(p.js("$('sgl').children.length"), n)
+    eq(p.js("document.querySelectorAll('[data-sgu]').length"), 0)
+    for left in (3, 2, 1):
+        assert p.g.inner_text('.plu').startswith(f'{left} place'), p.g.inner_text('.plu')
+        if not p.js("$('lod').open"):
+            p.g.click('.plu [data-lost]')
+        eq(p.g.locator('#lod-b li').count(), left)
+        p.g.click('[data-lostfind] >> nth=0')
+        p.js("()=>{fixSet({lat:47.8,lon:-123.9});return fixSave()}")
+        p.wait(500)
+    eq(p.js("[$('lod').open,lostL().length,document.querySelector('.plu').hidden]"), [False, 0, True])
+    eq(p.js("sightList().filter(s=>/Lost|Ghost/.test(s.n)).map(s=>s.lat)"), [47.8] * 3)
+    eq(p.js("HUB.log.l9.places[0].lat"), 47.8)
+    p.c.close()
+
+
+@check
+def national_parks_show_in_gold(b):
+    """The first day a trip reaches a park it gets a gold row in the stop list. The planner shows parks in gold too."""
+    p = Person(b)
+    outside(p)
+    p.js("""()=>{hubSet('past','gp',{id:'gp',name:'Gold',start:'2024-06-01',end:'2024-06-03',parks:['olym'],url:'',note:''});
+      const e=(i,d,P,parks)=>hubSet('log',i,{id:i,date:d,title:'',text:'x',parks,place:'',places:P,lat:null,lon:null,trip:'gp',by:'A',photos:[]});
+      e('g1','2024-06-01',[{n:'Port Angeles',c:'town',lat:48.118,lon:-123.43},{n:'Hurricane Ridge',c:'poi',lat:47.97,lon:-123.498}],['olym']);e('g2','2024-06-02',[{n:'Hoh Rain Forest',c:'poi',lat:47.86,lon:-123.935}],['olym'])}""")
+    p.js("openBuild('gp','2024-06-01')")
     p.wait(300)
-    assert '2 places have no spot' in p.g.inner_text('.plu')
-    p.g.click('.plu button')
-    eq(p.js("[$('sgm').hidden,[...document.querySelectorAll('.sgc h3')].map(x=>x.textContent).sort().join()]"), [True, 'Lost n1,Lost n2'])
-    p.g.click('[data-sgk=beach]')
-    eq(p.js("[...document.querySelectorAll('.sgc h3')].map(x=>x.textContent)"), ['Lost n1'])
-    p.g.click('.sgx')
-    eq(p.g.inner_text('#pst-t'), 'Lost n1')
-    p.g.click('#pst-x')
+    eq(p.js("[...document.querySelectorAll('.bstl>li')].map(x=>x.querySelector('.gdn,.bnm b').textContent.trim())"), ['Port Angeles', 'Olympic National Park', 'Hurricane Ridge'])
+    assert 'first visit' in p.g.inner_text('.gold')
+    eq(p.js("document.querySelectorAll('#b-days .gst').length"), 1)
+    p.js("openBuild('gp','2024-06-02')")
+    p.wait(300)
+    eq(p.js("[document.querySelectorAll('.gold.thin').length,document.querySelectorAll('.gold:not(.thin)').length]"), [1, 0])
+    p.g.click('.gold [data-bpk]')
+    eq(p.js("HUB.log.g2.parks"), [])
+    p.js("()=>{const x=blank();x.name='Z';x.at=1;x.trips[0].start='2027-05-01';x.trips[0].stops=[mk(PARKS.zion)];x.trips[0].stops[0].d=2;addPlan(x);go('plan')}")
+    p.wait(300)
+    eq(p.js("document.querySelectorAll('.st.gpk').length"), 1)
+    p.js("()=>{dk=planDays(plan()).find(d=>d.kind==='stop').id;go('days')}")
+    p.wait(300)
+    assert 'Zion' in p.g.inner_text('#dday .gold')
     p.c.close()
 
 
@@ -1428,7 +1481,7 @@ def photos_by_place(b):
             eq(p.js("[PM.on,[...document.querySelectorAll('.pmb:not([hidden])')].length>1]"), ['', True])
             # Swiping follows the page
             eq(p.js("galSeq().length"), 37)
-            p.js("$('gmhide').click()")
+            p.js("document.querySelector('[data-ink=\"ph x\"]').click()")
             p.wait(200)
             eq(p.js("[$('gmapw').hidden,$('gmshow').hidden]"), [True, False])
             p.js("$('gmshow').click()")
@@ -2005,7 +2058,7 @@ def photos_map_fits_the_window(b):
         p.js('scrollTo(0,0)')
         p.wait(400)
         r = p.js("$('gmapw').hidden?null:(r=>[r.bottom,r.height])($('gmapw').getBoundingClientRect())")
-        assert r and r[0] <= h and 280 <= r[1] <= 541, (w, h, r)
+        assert r and r[0] <= h and 280 <= r[1] <= 781, (w, h, r)
     p.c.close()
 
 

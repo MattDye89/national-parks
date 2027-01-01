@@ -86,7 +86,8 @@ function sortMove(){
   let o=document.elementFromPoint(c.x,c.y)?.closest('[data-si]');if(!o||!K.includes(o))o=K.find(k=>{const r=k.getBoundingClientRect();return c.y>=r.top&&c.y<=r.bottom&&c.x>=r.left-8&&c.x<=r.right+8});
   if(!o||o===c.it){if(!o||o===c.it)c.last=null;return}if(o===c.last)return;c.last=o;K.indexOf(o)>me?o.after(c.it):o.before(c.it);
 }
-function sortRoll(){if(!cd?.on)return;const d=cd.it.closest('dialog'),r=d?d.getBoundingClientRect():{top:0,bottom:innerHeight},s=cd.y<r.top+50?-9:cd.y>r.bottom-60?9:0;if(s){d?d.scrollTop+=s:scrollBy(0,s);sortMove()}cd.raf=requestAnimationFrame(sortRoll)}
+// Rolls the page when you drag toward its edge, not when the thing you picked up was already there
+function sortRoll(){if(!cd?.on)return;const d=cd.it.closest('dialog'),r=d?d.getBoundingClientRect():{top:parseFloat(document.documentElement.style.getPropertyValue('--hd'))||0,bottom:innerHeight},m=cd.y-cd.y0,s=cd.y<r.top+50&&m<-14?-9:cd.y>r.bottom-60&&m>14?9:0;if(s){d?d.scrollTop+=s:scrollBy(0,s);sortMove()}cd.raf=requestAnimationFrame(sortRoll)}
 function sortEnd(ok){
   const c=cd;if(!c)return;cd=null;clearTimeout(c.t);if(!c.on)return;cancelAnimationFrame(c.raf);c.g.remove();c.it.classList.remove('lift');document.body.classList.remove('drag');supp=true;setTimeout(()=>supp=false,60);
   if(ok)sortDone(c.box,c.was);else{const by=new Map(sortKin(c.box).map(x=>[x.dataset.si,x])),end=document.createComment('');[...by.values()].at(-1).after(end);for(const i of c.was)end.before(by.get(i));end.remove()}

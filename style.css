@@ -581,3 +581,36 @@ mark{background:var(--jasmine);color:var(--ink);border-radius:3px;padding:0 1px}
 @media(max-width:1000px){.wz{grid-template-columns:minmax(0,1fr)}.wzt{position:static}.wz:not(.res) .wzt canvas{display:none}.wz:not(.res) .wzt{padding-top:16px}.wzg{grid-template-columns:minmax(0,1fr)}.wz3.four{grid-template-columns:repeat(2,minmax(0,1fr))}.wz.res .wzt{order:-1;padding-top:2px}}
 @media(max-width:640px){.wzi{grid-template-columns:minmax(0,1fr)}#wzia{min-height:0;height:90px;order:-1}#wzia .art{height:90px}.wzi>div:first-child{padding:18px}.wzc{padding:16px 14px 18px;border-radius:14px}.wzr{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.wzo .art{height:70px}.wz3{grid-template-columns:minmax(0,1fr)}.wz3:not(.four) .wzo{display:grid;grid-template-columns:84px minmax(0,1fr);column-gap:12px;align-items:center;padding:0 12px 0 0;min-height:84px;overflow:hidden}.wz3:not(.four) .wzo .art{width:84px;height:100%;margin:0;border-radius:0;grid-row:1/3}.wz3:not(.four) .wzo b{align-self:end}.wz3:not(.four) .wzo small{align-self:start}.wzm{grid-template-columns:repeat(6,minmax(0,1fr))}.wzm .wzo{height:96px}.wzp{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none}.wzp .wzo b{font-size:15px}.wzl{grid-template-columns:repeat(2,minmax(0,1fr))}.wzl .wzo{padding:6px 8px;gap:8px}.wzl svg{width:36px;height:36px}.wzl b{font-size:15px}.wzo2>li{grid-template-columns:minmax(0,1fr);gap:4px}.wzdn b{display:inline;margin-right:8px}.wzo2 .gold{flex-wrap:wrap}.wzsk{margin-left:76px}.wzf{position:sticky;bottom:calc(var(--tab) + var(--sb));background:var(--card);padding:10px 0;z-index:3;margin-bottom:-10px}}
 @media(max-width:640px){.wzo2 .gold>div{flex:1 1 calc(100% - 90px)}}
+
+/* ---------- second review: one width, one look, every screen ---------- */
+/* a picture that hasn't arrived yet shows plain color, never a broken mark */
+img[data-img]:not([src]){visibility:hidden}
+/* the title bar is one line from laptop width up, and on a phone held sideways */
+@media(min-width:960px) and (max-width:1159px),(min-width:821px) and (max-height:500px){.bar1{flex-wrap:nowrap;gap:8px 12px}.bar1 h1{font-size:22px}#nav{flex:none;order:0}#nav a{padding-inline:8px;font-size:16px}#find span{display:none}.sg2{flex:1 1 0;min-width:0;justify-content:flex-end;gap:8px}}
+@media(min-width:821px) and (max-height:500px){.bar1 h1{font-size:0;gap:0}.mark{font-size:22px}header:has(.bar1){padding-block:6px}#sync{max-width:110px}}
+@media(min-width:1001px) and (max-width:1239px){header .bar2:has(#steps:not([hidden])){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:end}#steps:not([hidden]){display:contents}#steps label{grid-column:auto}#steps select{width:100%;max-width:none}#steps ol{grid-column:1/-1;order:3;width:100%}#steps li{flex:1}#steps li a,#steps li button{width:100%;justify-content:center}}
+@media(max-height:500px){header .bar2{margin-top:4px}#steps label{font-size:0}}
+/* choices that filter are gold everywhere, tabs that switch pages are green */
+#pf .b[aria-pressed=true]{background:var(--jasmine);border-color:#d99a2b;color:var(--ink)}
+.dd .gst{color:#d48a12}.dd.on .gst{color:#ffd97d}.wzi{margin-top:14px}.wzb button{height:34px;padding:13px 0}
+.cs>span>span,.cs>span b{position:static;background:none;padding:0}
+#guide .phead,#v-guide>.phead,#v-bookings>.phead{align-items:center}
+/* Photos on a tablet: the map on top, the photos below */
+@media(max-width:959px){#gwrap.two{display:block}}
+/* photos to choose from, in the Edit window */
+#e-pics{grid-auto-rows:88px;align-content:start}#e-pics .ph{aspect-ratio:auto;height:88px}#e-pics .ph img{width:100%;height:100%;object-fit:cover}
+/* long forms keep their Save button in reach */
+:is(#sgd,#sdlg,#hdlg,#tdlg,#phd,#ppd) .stack>.row:last-child{position:sticky;bottom:-18px;background:var(--bg);padding:10px 0 14px;margin-bottom:-14px;z-index:2}@media(max-width:640px){:is(#sgd,#sdlg,#hdlg,#tdlg,#phd,#ppd) .stack>.row:last-child{bottom:calc(-18px - var(--sb))}.lw3{display:none}}
+/* a trip's page */
+.tmid{display:grid;gap:14px;margin-top:18px}.tmid .hc{margin:0}.ttop>*{min-width:0}
+@media(max-width:640px){.days .lc header{flex-wrap:wrap;gap:8px 12px}.days .lc header>div{flex:1 1 100%}#mtools{display:grid;grid-template-columns:1fr 1fr}#mtools #groads{grid-column:1/-1}}
+@media(min-width:1000px){#v-trip>*,.days .lc{max-width:none}.ttop:not(.one){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:16px;align-items:stretch}.ttop .tgoal,.ttop #tmapw{margin-top:0}.ttop:not(.one) #tmap{aspect-ratio:auto;height:clamp(340px,46vh,520px)}.tmid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:18px}.lcb:has(>.dmw){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44%);gap:22px;align-items:start}.lcb>.dmw{order:2;margin:0}}
+.lct{display:grid;gap:10px;min-width:0;align-content:start}.lct:empty{display:none}
+/* a day in the planner */
+#dday{max-width:none}.ddp>.phead:first-child{margin-top:14px}.kv{max-width:none}
+@media(min-width:1180px){.ddg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%);grid-template-areas:"p m" "p n";grid-template-rows:auto 1fr;gap:0 28px;margin-top:8px}.ddm{grid-area:m}.ddp{grid-area:p}.ddn{grid-area:n}.ddm .dmw{margin-top:6px}}
+@media(min-width:821px) and (max-width:1239px){#steps .lw{display:none}#steps .sw{display:inline}#steps li a,#steps li button{white-space:nowrap}}
+@media(min-width:821px) and (max-width:1100px){#sgch{flex-wrap:nowrap}}
+@media(min-width:1100px){#v-guide .tg2>div:first-child{max-width:430px}}
+@media(min-width:960px){#gomapw>.umap{aspect-ratio:auto;height:clamp(360px,58vh,600px)}}
+.kv .row:has(>[data-nadd]),.kv .m+.row{margin-top:10px}#v-settings .m+h3{margin-top:16px}

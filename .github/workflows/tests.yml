@@ -8,11 +8,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        site: [tests, next/tests]   # the current site, and the new look in next/
+        site: [tests, next/tests, v2/tests]   # the original site, the new look in next/, and the third version in v2/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

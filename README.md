@@ -3,7 +3,7 @@
 A private, shared home for your national park travel: progress map, travel log with photos, past and committed trips, reservations, park details with live alerts, and a driving planner. It's a static site, so there is nothing to build or install.
 
 
-**Trying a new look:** the `next/` folder holds a second version of the site at `…/national-parks/next/`. It uses the same account and trips. This site is unchanged, and the branch `before-redesign` keeps it exactly as it was. See `next/README.md`.
+**Trying a new look:** the `next/` folder holds a second version of the site at `…/national-parks/next/`. It uses the same account and trips. This site is unchanged, and the branch `before-redesign` keeps it exactly as it was. See `next/README.md`. A third version, with bigger changes to how everything is laid out, is in `v2/` at `…/national-parks/v2/`. See `v2/README.md`.
 
 ## Put it on GitHub Pages
 

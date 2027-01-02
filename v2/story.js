@@ -8,7 +8,7 @@ function storyView(){
 // Everything so far, in one sentence. Each part opens where it came from.
 function stTotals(){
   const A=entries().filter(e=>e.date<=today()),y=A.length?A.reduce((m,e)=>e.date<m?e.date:m,'9999').slice(0,4):'',t=taken().length,k=ids.filter(isSeen).length,s=sightList().length,p=allPics().length,h=miles(treks());if(!t&&!p)return '';
-  const L=[t&&`<a href="#plans">${pl(t,'trip')}</a>`,k&&`<button type="button" class="lk" data-sttab="parks">${pl(k,'national park')}</button>`,s&&`<button type="button" class="lk" data-sttab="places">${pl(s,'other place')}</button>`,p&&`<a href="#photos">${pl(p,'photo')}</a>`,h&&`${h===1?'1 mile':N(h)+' miles'} on foot`].filter(Boolean);return `<p class="stt">${y?`Since ${y}: `:''}${L.length>1?L.slice(0,-1).join(', ')+' and '+L.at(-1):L[0]}.</p>`;
+  const L=[t&&`<a href="#plans">${pl(t,'trip')}</a>`,k&&`<button type="button" class="lk" data-sttab="parks">${pl(k,'national park')}</button>`,s&&`<button type="button" class="lk" data-sttab="places">${pl(s,'other place')}</button>`,p&&`<a href="#photos">${pl(p,'photo')}</a>`,h&&`${Math.round(h)===1?'1 mile':N(h)+' miles'} on foot`].filter(Boolean);return `<p class="stt">${y?`Since ${y}: `:''}${L.length>1?L.slice(0,-1).join(', ')+' and '+L.at(-1):L[0]}.</p>`;
 }
 let stIO=null;function stWatch(){stIO?.disconnect();const b=document.querySelector('[data-stmo]');if(!b)return;stIO=new IntersectionObserver(a=>{if(a.some(x=>x.isIntersecting)){STY.n+=2;storyView()}},{rootMargin:'900px'});stIO.observe(b)}
 function chapter(t){

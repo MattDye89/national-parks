@@ -1658,9 +1658,20 @@ def phone_tabs_all_fit(b):
         p.g.set_viewport_size({'width': w, 'height': 700})
         p.wait(150)
         eq(p.js("(L=>L.every((r,i)=>r.left>=0&&r.right<=innerWidth&&(!i||r.left>=L[i-1].right+2)))([...document.querySelectorAll('#tabbar>*')].map(x=>{const g=document.createRange();g.selectNodeContents(x.lastChild);return g.getBoundingClientRect()}))"), True, f'labels touch at {w}')
+    # Nothing in the top bar sits on the name, signed in or out. Signing out is in Settings.
+    clear = "()=>{const r=document.createRange(),h=document.querySelector('header h1');r.selectNodeContents(h);const f=document.querySelector('#find').getBoundingClientRect().left;return [h.querySelector('svg').getBoundingClientRect().right<=f,getComputedStyle(h).fontSize==='0px'||r.getBoundingClientRect().right<=f,document.documentElement.scrollWidth<=innerWidth]}"
+    for who in ('out', 'in'):
+        if who == 'in':
+            p.sign_in()
+        for w in (430, 390, 375, 320):
+            p.g.set_viewport_size({'width': w, 'height': 700})
+            p.wait(150)
+            eq(p.js(clear), [True] * 3, f'top bar at {w}, signed {who}')
+    eq(p.g.is_visible('#sign'), False)
     p.g.click('#gear')
     p.wait(300)
     eq(p.js('view'), 'settings')
+    eq(p.g.is_visible('[data-signout]'), True)
     # Old links still land somewhere sensible
     for old, new in (('trips', 'plans'), ('parks', 'atlas'), ('sights', 'atlas'), ('log', 'plans')):
         p.js("h=>{location.hash=h}", old)
@@ -2723,6 +2734,19 @@ def light_and_dark(b):
     eq(p.js("document.documentElement.classList.contains('dk')"), True)
     lum = "()=>{const L=c=>{const f=c.match(/[\\d.]+/g).slice(0,3).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*f[0]+.7152*f[1]+.0722*f[2]},s=getComputedStyle(document.body),a=L(s.color),b=L(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)}"
     assert p.js(lum) > 7
+    # One press in the top bar switches, on any page, and says what it will do
+    p.go('home')
+    eq(p.g.get_attribute('#lkt', 'aria-label'), 'Switch to light')
+    p.g.click('#lkt')
+    eq([p.g.get_attribute('#lkt', 'aria-label'), p.js('lookOf()'), p.js('view')], ['Switch to dark', 'light', 'home'])
+    # A trip fills a phone's screen and hides the top bar, so its menu has the switch too
+    p.g.set_viewport_size({'width': 390, 'height': 844})
+    p.js("openTrip('dv')")
+    p.wait(400)
+    p.g.click('#v-one [data-omenu]')
+    p.g.click('#omnd [data-look=dark]')
+    p.wait(200)
+    eq(p.js("[document.documentElement.classList.contains('dk'),view,!!openDlg()]"), [True, 'one', False])
     p.js("lookSet('light')")
     eq(p.js("document.documentElement.classList.contains('dk')"), False)
     assert p.js(lum) > 7

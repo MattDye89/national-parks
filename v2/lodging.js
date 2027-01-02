@@ -125,17 +125,28 @@ const adrHtml=b=>adrOf(b)?`<p><a href="${E(mapLink(b))}" target="_blank" rel="no
 let MY=null;
 function ownOpen(i){
   const D=dayNow(),s=D.r.s,x=i&&s.x?.[i];MY={i:x?i:'',k:s.k,day:D.id,cur};
-  $('my-t').textContent=x?'Change '+x.n:'Your own place to stay';$('my-n').value=x?.n||'';$('my-a').value=adrOf(x);$('my-c').value=x?.c||'hotel';$('my-u').value=x?.url||'';$('my-x0').value=restOf(x);$('my-err').textContent='';
+  $('my-t').textContent=x?'Change '+x.n:'Your own place to stay';$('my-n').value=x?.n||'';$('my-a').value=adrOf(x);$('my-c').value=x?.c||'hotel';$('my-u').value=x?.url||'';$('my-x0').value=restOf(x);$('my-err').textContent=$('my-ok').textContent='';
   const pickN=!x&&D.kind==='stop'&&s.d>1&&D.w>0;$('my-ww').hidden=!pickN;$('my-w').innerHTML=`<option value="on">From ${md(D.d)} on</option><option value="all">Every night at ${E(s.n)}</option>`;$('myd').showModal();$('my-n').focus();
+}
+// Runs the full search and lists the matches under the box
+async function ownLook(q){
+  if(!MY)return;const M=MY;if(noLook()){$('my-ok').textContent=HOSTED?'Search works on your own site. You can still save what you typed.':'You\'re offline. You can still save what you typed.';return}
+  sgShut();$('my-ok').textContent='Looking for it';const s=dayNow().r.s;let L=[],g;try{({L,g}=await seek(q,{lat:s.lat,lon:s.lon}))}catch{}if(MY!==M||$('my-a').value.trim()!==q)return;
+  $('my-ok').textContent=L.length?'Press the right one.':'Nothing found. You can still save it as you typed it.';if(!L.length)return;SGN={id:'my-a',q,pk:[],L:L.slice(0,6),g};sgDraw0();
+}
+async function ownTake(o){
+  const M=MY;if(!M)return;sgShut();if(o.p){$('my-ok').textContent='Getting its location';try{o=await gSpot(o)}catch(e){gfFail(e);if(MY===M)$('my-ok').textContent='Couldn\'t get its location. You can still save what you typed.';return}if(MY!==M)return}
+  const a=o.a||'',n=o.n||'',full=str(!a?n:o.k||plainTxt(a).includes(plainTxt(n))?a:n+', '+a,200);$('my-a').value=full;if(o.k&&!$('my-n').value.trim())$('my-n').value=n;if(o.k==='camp')$('my-c').value='camp';
+  MY.pt=o.lat!=null?{lat:+o.lat.toFixed(5),lon:+o.lon.toFixed(5),...gid(o),a:full}:null;$('my-ok').textContent=MY.pt?'Found. It will be on the map.':'';
 }
 function ownSave(){
   const M=MY;if(!M)return;const v=f=>$('my-'+f).value.trim(),a=str(v('a').replace(/\s+/g,' '),200),n=str(v('n')||a,80),u=v('u'),say=m=>{$('my-err').textContent=m};
   if(!n)return say('Add a name or an address.');if(u&&!web(u))return say('The link should start with https://');
   const D=dayNow();if(cur!==M.cur||D?.id!==M.day){MY=null;$('myd').close();return}
-  const s=D.r.s,old=M.i&&s.x?.[M.i],all=!M.i&&!$('my-ww').hidden&&$('my-w').value==='all',moved=!old||adrOf(old)!==a,id=old?M.i:newId(),one=D.kind==='stop'&&(D.w===0||all)?{}:place4(D),note=[a&&'Address: '+a,v('x0')].filter(Boolean).join('\n'),pt=ptOf(a);
+  const s=D.r.s,old=M.i&&s.x?.[M.i],all=!M.i&&!$('my-ww').hidden&&$('my-w').value==='all',moved=!old||adrOf(old)!==a||M.pt?.a===a,id=old?M.i:newId(),one=D.kind==='stop'&&(D.w===0||all)?{}:place4(D),note=[a&&'Address: '+a,v('x0')].filter(Boolean).join('\n'),fd=M.pt?.a===a&&M.pt,pt=fd||ptOf(a);sgShut();
   MY=null;$('myd').close();SP.open='';
   commit(()=>{const q=find(s.k).s,X={...q.x};if(!old)for(const i in X)if(bed(X[i])&&(all?!X[i].rt&&!(X[i].w<0):one.w===undefined?X[i].w===undefined||X[i].w===0:X[i].w===one.w))delete X[i];
-    const o={...(old||one),n,c:$('my-c').value,url:u,note,lat:moved?pt?.lat??null:old.lat,lon:moved?pt?.lon??null:old.lon};if(moved){delete o.g;delete o.gt}for(const f of ['url','note'])if(!o[f])delete o[f];q.x={...X,[id]:o}});
+    const o={...(old||one),n,c:$('my-c').value,url:u,note,lat:moved?pt?.lat??null:old.lat,lon:moved?pt?.lon??null:old.lon};if(moved){delete o.g;delete o.gt;if(fd?.g){o.g=fd.g;o.gt=fd.gt}}for(const f of ['url','note'])if(!o[f])delete o[f];q.x={...X,[id]:o}});
   toast(old?n+' saved.':`Staying at ${n}${one.w===undefined&&s.d>1?`, all ${s.d} nights`:''}.`,true);if(moved&&a&&!pt)ownPin(M.cur,s,id,a);
 }
 // Looks the address up after it's saved. Only a match with the same house number counts, so a wrong pin is never added.

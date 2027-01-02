@@ -2838,6 +2838,52 @@ def your_own_place_to_stay(b):
     p.c.close()
 
 
+@check
+def stops_between_home_and_the_first_place(b):
+    """Day 1 shows home, then the first place, and any number of stops go between them in driving order."""
+    for phone in (False, True):
+        p = Person(b, phone=phone)
+        p.js("()=>{const x=blank();x.name='Washington DC';const s=mk({n:'Washington DC',lat:38.9,lon:-77.04});s.d=3;x.trips[0].stops=[s];x.at=1;addPlan(x);cur=x.id;dk=s.k+'_0';go('days')}")
+        p.wait(500)
+        rows = "()=>[...document.querySelectorAll('#dday .sch .itx')].map(x=>x.textContent)"
+        eq(p.js(rows)[:2], ['Home', 'Washington DC'])
+        y = p.js("()=>[...document.querySelectorAll('#dday h3')].map(x=>x.textContent)")
+        assert y.index('Add your own activity') < y.index('Ideas near here'), y
+        p.js("()=>{wayPut({n:'Wheeling',c:'town',lat:40.06,lon:-80.72});wayPut({n:'Columbus',c:'town',lat:39.96,lon:-83})}")
+        p.wait(400)
+        eq(p.js(rows)[:3], ['Home', 'Columbus', 'Wheeling'])
+        assert p.js('()=>planDays(plan())[0].id===dk'), 'the stops left day 1'
+        eq(p.js(rows)[-1], 'Washington DC', 'where the drive is heading')
+        assert p.g.locator('#dw-n').count() == 1
+        p.js("()=>startAt(true)")
+        p.wait(300)
+        p.js("()=>{const put=FX.put;fixClose();put({n:'Louisville',lat:38.25,lon:-85.76})}")
+        p.wait(900)
+        eq(p.js(rows)[0], 'Louisville')
+        p.open()
+        eq(p.js("()=>Object.values(P).find(p=>p.name==='Washington DC').trips[0].fp"), {'n': 'Louisville', 'lat': 38.25, 'lon': -85.76})
+        p.c.close()
+
+
+@check
+def an_address_is_found(b):
+    """Typing an address for your own place lists matches, and pressing one fills it in with its pin."""
+    p = Person(b)
+    hit = {'features': [{'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [-77.01, 38.89]}, 'properties': {'housenumber': '12', 'street': 'East Capitol Street', 'city': 'Washington', 'state': 'DC', 'countrycode': 'US', 'osm_key': 'place', 'osm_value': 'house'}}]}
+    p.c.route('https://photon.komoot.io/**', lambda r: r.fulfill(json=hit, headers={'access-control-allow-origin': '*'}))
+    p.js("()=>{const x=blank();const s=mk({n:'Washington DC',lat:38.9,lon:-77.04});s.d=3;x.trips[0].stops=[s];x.at=1;addPlan(x);cur=x.id;dk=s.k+'_0';go('days')}")
+    p.wait(400)
+    p.g.click('.night [data-own=""]')
+    p.g.fill('#my-n', 'Rental')
+    p.g.locator('#my-a').press_sequentially('12 East Cap', delay=20)
+    p.g.click('#myd #sgl0 [data-fni]')
+    eq(p.g.input_value('#my-a'), '12 East Capitol Street, Washington, DC')
+    p.g.click('#my-save')
+    p.wait(500)
+    eq(p.js("()=>{const x=Object.values(plan().trips[0].stops[0].x)[0];return [x.n,x.lat,x.note]}"), ['Rental', 38.89, 'Address: 12 East Capitol Street, Washington, DC'])
+    p.c.close()
+
+
 def main():
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), Server)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

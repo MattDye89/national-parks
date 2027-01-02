@@ -38,7 +38,8 @@ const airport=p=>FLYIN[p.id]?apBy(FLYIN[p.id]):p.id==='home'?apBy('IND'):p.code?
 const pt=x=>typeof x==='string'?(SET.fly===0?PTS.home:PTS[x]||PTS.home):x;   // with flights off, legs that began at an airport start from home
 
 /* ---------- one leg, day by day ---------- */
-const startPt=t=>pt(t.from),endPt=t=>pt(t.to),ends=t=>[startPt(t),...t.stops,endPt(t)];
+// A trip can set out from somewhere other than home: fp holds that place
+const startPt=t=>t.fp?{id:'start',...t.fp}:pt(t.from),endPt=t=>pt(t.to),ends=t=>[startPt(t),...t.stops,endPt(t)];
 // Places you pass through on the way to a stop, or on the way home from the last one, in order
 const vias=(s,home)=>!s?.x?[]:Object.entries(s.x).filter(([,x])=>x.c!=='camp'&&x.c!=='hotel'&&(home?x.rt===2:x.rt!==2&&(x.rt===1||x.w<0))).map(([i,x])=>({i,...x})).sort((a,b)=>(a.w??0)-(b.w??0)||(a.o??0)-(b.o??0));
 const via1=(s,home)=>vias(s,home).filter(v=>v.lat!=null&&v.lon!=null),chain=P=>P.slice(1).map((p,i)=>leg(P[i],p));
@@ -114,7 +115,7 @@ function checks(r){
 function advice(t){
   const c=calc(t),R=c.rows,out=[];if(!R.length||!SET.fly)return out;const base=stats({trips:[t]}).cost,near=SET.flyover>8?8:SET.flyover;
   const val=f=>{const q=JSON.parse(JSON.stringify(t));f(q);const d=calc(q);return {days:c.days-d.days,hr:Math.round(c.hr-d.hr),cost:Math.round((stats({trips:[q]}).cost-base)/50)*50,d}},worth=v=>v.days>=1||v.hr>=SET.flyover;
-  const out1=!R[0].l.air&&startPt(t).id==='home',back1=!c.back.air&&endPt(t).id==='home';
+  const out1=!R[0].l.air&&/^(home|start)$/.test(startPt(t).id),back1=!c.back.air&&endPt(t).id==='home';
   if(out1&&back1){if(Math.max(R[0].l.hr,c.back.hr)>=near){const v=val(q=>{q.stops[0].fly=true;q.fb=true});if(worth(v)&&v.d.rows[0].l.air&&v.d.back.air)out.push({k:'ends',a:v.d.rows[0].l,b:v.d.back,...v})}}
   else if(out1&&R[0].l.hr>=near){const v=val(q=>{q.stops[0].fly=true});if(worth(v)&&v.d.rows[0].l.air)out.push({k:'0',l:v.d.rows[0].l,...v})}
   else if(back1&&c.back.hr>=near){const v=val(q=>{q.fb=true});if(worth(v)&&v.d.back.air)out.push({k:'back',l:v.d.back,...v})}

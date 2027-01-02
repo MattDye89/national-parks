@@ -28,4 +28,4 @@ Everything else is shared with the new look, copied so that changing one never c
 
 Deleting this folder removes this version completely. Nothing in the other two depends on it.
 
-The version is `tripv2-3`. Raise it in `sw.js`, `phone.js`, `index.html` and here whenever a file changes. Run the checks with `python v2/tests/site_test.py`.
+The version is `tripv2-4`. Raise it in `sw.js`, `phone.js`, `index.html` and here whenever a file changes. Run the checks with `python v2/tests/site_test.py`.

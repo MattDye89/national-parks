@@ -59,6 +59,7 @@ function drawMap(){
 // Draws the route, every park and the names. The same drawing sits on the built-in map and on the Google map.
 // Dots that would overlap are nudged apart so each can be clicked.
 function layer(proj,u,box,el,lines){
+  if(ord)ord=ord.filter(k=>plan().trips.some(t=>t.stops.some(s=>s.k===k)));   // a stop removed while you pick the order
   const T=plan().trips,at={},sm=box[2]/u<600,gap=(sm?13:19)*u;for(const k of ids)at[k]=proj(PARKS[k]);
   for(let n=0;n<40;n++)for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const a=at[ids[i]],b=at[ids[j]],dx=b[0]-a[0]||.01,dy=b[1]-a[1],d=Math.hypot(dx,dy);if(d<gap){const m=(gap-d)/2/d;a[0]-=dx*m;a[1]-=dy*m;b[0]+=dx*m;b[1]+=dy*m}}
   const xy=p=>p.id&&at[p.id]||proj(p),B=[],lab=[],hm=proj(PTS.home),g=7*u;let h='',lo='',hi='';const on={};

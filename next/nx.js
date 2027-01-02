@@ -6,7 +6,18 @@ const NIC={pen:'M4 20l1-4L16.500 4.500l3 3L8 19zM14 7l3 3',cam:'M3.500 7.500h4L9
 let PT='';   // which trips are showing: the ones coming up, or ideas
 const ptNow=()=>PT||(plans().some(p=>p.status==='next')?'up':'idea'),segB=(a,on)=>a.map(([at,t,k])=>`<${at[0]==='#'?`a href="${at}"`:`button type="button" ${at}`}${k===on?' aria-current="true"':''}>${t}</${at[0]==='#'?'a':'button'}>`).join('');
 const memSeg=()=>segB([['#photos','Photos','photos'],['#sights','Places','sights']],view);
+// With only a few trips, upcoming ones, ideas and completed ones share one page. Past TRMAX in all, each gets its own page and the toggle comes back.
+const TRMAX=9,tPast=()=>taken().filter(id=>{const t=tripOf(id);return !(t.plan&&!isH(t.plan)&&t.b>=tday())}),tIdea=()=>plans().filter(p=>(!p.status||p.status==='idea')&&ours(p)),tAll=()=>tPast().length+tIdea().length+plans().filter(p=>p.status==='next').length<=TRMAX;
+let tLast='';
+function tripsPage(){
+  const on=view==='plans'||view==='trips',all=on&&tAll(),was=tLast;tLast=view;document.documentElement.toggleAttribute('data-tall',all);$('trh').textContent=all?'Completed':'Trips';if(!all)return;
+  $('v-plans').hidden=$('v-trips').hidden=false;view==='plans'?trips():plansView();
+  if(view==='trips'&&was!=='trips')tJump('v-trips');
+}
+// Brings a group into sight if it's below the fold
+const tJump=id=>setTimeout(()=>{const e=$(id);if(e&&e.getBoundingClientRect().top>innerHeight*.8)e.scrollIntoView({block:'start'})});
 function nxHeader(){
+  tripsPage();
   const inTrip=view==='tour'||STEPV.includes(view)||view==='trip',T=inTrip?tripOf(view==='trip'?tv:cur):null,pl1=!!T?.plan&&!isH(T.plan),on=!!T,step=pl1&&['plan','way','days','guide'].includes(view),p=plan();
   document.documentElement.dataset.v=view;$('tbar').hidden=!on;
   for(const s of document.querySelectorAll('[data-segw]'))s.innerHTML=s.dataset.segw==='mem'?memSeg():segB([['data-pt="up"','Upcoming','up'],['data-pt="idea"','Ideas','idea'],['#trips','Completed','past']],view==='trips'?'past':ptNow());
@@ -24,8 +35,11 @@ function nxRename(){if(view!=='plan')go('plan');$('pn').focus();$('pn').select()
 /* ---------- trips ---------- */
 const until=d=>d>1?d+' days to go':d===1?'Tomorrow':'';
 const cover=p=>{const [a,b]=planSpan(p),k=planParks(p),d=a-tday();return `<article class="cov">${ART(k[0]||'road')}<div><h3><button class="hit" data-open="${p.id}">${E(p.name)}</button></h3><p>${dates(a,b)}</p><p>${[pl(k.length,'park'),d>0?until(d):b>=tday()?'Under way':'Finished'].join(', ')}</p></div></article>`};
+// A short card for an idea, used when all three groups share the page
+const ideaRow=p=>{const k=planParks(p),s=stats(p),A=planDays(p).filter(D=>D.kind==='stop'),h=A.filter(D=>dayItems(D).some(x=>!bed(x))).length;return `<article class="idr">${ART(k[0]||'road')}<div><h3><button class="hit" data-open="${p.id}">${E(p.name)}</button></h3><p>${s.days?dates(...planSpan(p)):'No parks yet'}</p>${A.length?`<p>${pl(k.length,'park')}, ${h} of ${pl(A.length,'day')} planned</p>`:''}</div>${plans().length>1?`<button class="idx" type="button" data-x="${p.id}" aria-label="Delete ${E(p.name)}" title="Delete">×</button>`:''}</article>`};
 function nxPlans(on,mine,card){
   const v=ptNow();$('v-plans').dataset.pt=v;const U=on.sort((a,b)=>lead(a)-lead(b));
+  if(tAll())return `<section class="tgu" id="tg-up"><h3 class="tgh">Upcoming</h3>${U.length?`<div class="covs">${U.map(cover).join('')}</div>`:`<p class="tgn">Nothing on the calendar yet. ${mine.length?'Commit one of your ideas and it moves here, with a countdown.':'Plan a trip, then commit it, and it shows here with a countdown.'}</p>`}</section><section class="tgi" id="tg-idea"><h3 class="tgh">Ideas</h3>${mine.length?`<div class="ids">${mine.map(ideaRow).join('')}</div>`:'<p class="tgn">No ideas saved yet.</p>'}</section>`;
   if(v==='up')return U.length?`<div class="covs">${U.map(cover).join('')}</div>`:`<div class="empty"><h3>Nothing on the calendar yet</h3><p>${mine.length?'Commit one of your ideas and it moves here, with a countdown.':'Plan a trip, then commit it, and it shows here with a countdown.'}</p><p style="margin-top:12px"><button class="b go" type="button" data-pt="idea">${mine.length?'See your ideas':'Plan a trip'}</button></p></div>`;
   return mine.length?`<h3 class="sh">Your ideas</h3><div class="tcs">${mine.map(card).join('')}</div>`:'<p class="m" style="margin-top:18px">No ideas saved yet. Answer the questions above, or start with a blank plan.</p>';
 }
@@ -140,7 +154,7 @@ const NXACT={pmtog:()=>{gset('next27pm',pmOn()?'0':'');prgMap()},plusb:()=>plsOp
 function nxClick(b,D){
   if($('plsd').open&&b.closest('#plsd')&&!b.id)$('plsd').close();
   if(D.pod){podN++;podDraw();return true}if(D.pls){plsOpen();return true}if(D.plw){openEntry(null,{});return true}if(D.plp!==undefined){plsPlace(D.plp);return true}
-  if(D.pt){PT=D.pt;view==='plans'?(render(),scrollTo(0,0)):go('plans');return true}if(D.tgo){tGo(D.tgo);return true}if(D.jday){jday(D.jday);return true}if(D.pastnew){openPast(null);return true}return false;
+  if(D.pt){PT=D.pt;view==='plans'?(render(),scrollTo(0,0)):go('plans');if(tAll())tJump('tg-'+PT);return true}if(D.tgo){tGo(D.tgo);return true}if(D.jday){jday(D.jday);return true}if(D.pastnew){openPast(null);return true}return false;
 }
 
 /* ---------- panels that slide up ---------- */
@@ -162,7 +176,7 @@ for(const id in OUT)if(!FULL.has(id))document.getElementById(id)?.classList.add(
 // A press on a tab or a trip's cover is held for a moment while the browser takes a picture of the page, then blends to the next one.
 let vtOn=false;
 if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion:reduce)').matches)document.addEventListener('click',e=>{
-  if(vtOn||!e.isTrusted||e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;const b=e.target.closest?.('#tabbar a,#nav a,.seg a,.seg button,#tsteps a,#allt,.tln a,.cov .hit,.lbd,.nhero [data-open]');
+  if(vtOn||!e.isTrusted||e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;const b=e.target.closest?.('#tabbar a,#nav a,.seg a,.seg button,#tsteps a,#allt,.tln a,.cov .hit,.idr .hit,.lbd,.nhero [data-open]');
   if(!b||b.hasAttribute('aria-current')||openDlg())return;e.preventDefault();e.stopImmediatePropagation();
   const src=b.closest('.cov')?.querySelector('.art')||b.closest('.nhero')?.querySelector('.art');if(src)src.style.viewTransitionName='cover';
   const run1=()=>{if(src)src.style.viewTransitionName='';vtOn=true;try{b.click()}finally{vtOn=false}const h=b.matches('a[href^="#"]')&&b.hash.slice(1);if(h&&VIEWS[h]&&h!==view)go(h);const to=src&&document.querySelector('#v-tour .nhero .art');if(to)to.style.viewTransitionName='cover'};

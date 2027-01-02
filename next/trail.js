@@ -49,7 +49,7 @@ function trDay(d){
   const M=[];for(const v of A){const l=M.at(-1);if(l&&crow({lat:l[2],lon:l[3]},{lat:v[2],lon:v[3]})<.12&&v[0]-l[1]<54e5)l[1]=Math.max(l[1],v[1]);else M.push([...v])}
   let bed=null;const S=[];for(const v of M){const o={a:Math.max(v[0],s),b:Math.min(v[1],e),lat:v[2],lon:v[3],n:v[4]||''};if(v[1]>e+36e5*2||v[1]>=e-36e5&&v[1]-v[0]>36e5*3){bed={...o,bed:1,a:v[0]<s?null:v[0]}}else if(v[0]<s-36e5*2)continue;else if(v[1]-v[0]>=48e4)S.push(o)}
   // Photos from that day taken somewhere else
-  for(const x of allPics()){if(x.e.date!==d||x.p.la===undefined)continue;const q={lat:x.p.la,lon:x.p.lo};if([...S,bed].some(y=>y&&crow(y,q)<.35))continue;S.push({a:null,b:null,...q,n:x.p.pn||'',ph:x.k})}
+  for(const x of allPics()){const own=HUB.pics[x.e.id]&&x.e.lat!==null;if(x.e.date!==d||x.p.la===undefined&&!own)continue;const q=x.p.la===undefined?{lat:x.e.lat,lon:x.e.lon}:{lat:x.p.la,lon:x.p.lo};if([...S,bed].some(y=>y&&crow(y,q)<.35))continue;S.push({a:null,b:null,...q,n:x.p.pn||(own&&x.e.places[0]?.n)||'',ph:x.k})}
   return {S,bed};
 }
 const trHas=d=>{const r=TRL.days[d];return !!r&&(r.v?.length>0||r.p?.length>6)&&!!trDay(d).S.length};

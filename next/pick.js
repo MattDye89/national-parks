@@ -37,6 +37,9 @@ const FINDIN={
   'l-pn':{near:()=>formNear()||PTS.home,day:()=>form?.places.filter(p=>p.lat!==null)||[],kind:()=>$('l-pk').value,put:o=>addSpot(o,true),park:k=>{if(!form.parks.includes(k)){form.parks.push(k);chips()}toast(PARKS[k].n+' is a national park, so it went under parks.')}},
   'da-n':{near:()=>{const s=dayNow().r.s;return {lat:s.lat,lon:s.lon,n:s.n}},day:()=>dayItems(dayNow()).filter(x=>!bed(x)&&x.lat!=null),kind:()=>$('da-c').value,put:o=>addDay(dayNow(),o.n,{c:o.c,lat:o.lat,lon:o.lon,...gid(o)},true)}
 };
+FINDIN['dw-n']={near:()=>{const D=dayNow(),a=dayFrom(D),b=onWay(D)?D.r.s:homeTo(D);return between(a,b,.5)},day:()=>dayItems(dayNow()).filter(x=>!bed(x)&&x.lat!=null),kind:()=>'',put:o=>wayPut(o)};
+// The address of your own place to stay. A match fills the window in, and nothing is saved until you press Save.
+FINDIN['my-a']={near:()=>{const s=dayNow().r.s;return {lat:s.lat,lon:s.lon,n:s.n}},day:()=>[],kind:()=>'',take:o=>ownTake(o)};
 FINDIN['ta-n']={near:()=>tNear(HUB.log[tAdd]),day:()=>tPins(HUB.log[tAdd]),kind:()=>'',put:o=>tripPut(o)};
 FINDIN['e-q']={near:()=>PARKS[$('e-park').value]||PTS.home,day:()=>[],kind:()=>'',put:o=>sePut(o)};
 let SGN=null;const noLook=()=>HOSTED||!navigator.onLine;
@@ -49,12 +52,12 @@ function sgType(inp){
 }
 function sgDraw0(){
   const inp=$(SGN.id);if(!inp)return sgShut();let b=$('sgl0');if(!b){b=document.createElement('div');b.id='sgl0'}if(b.previousElementSibling!==inp.closest('.spa'))inp.closest('.spa').after(b);const q=E(SGN.q);
-  b.innerHTML=SGN.pk.map(p=>`<button type="button" data-fnk="${p.id}"><i style="background:var(--green)"></i><span><b>${E(p.n)}</b><small>National park</small></span></button>`).join('')+SGN.L.map((r,i)=>`<button type="button" data-fni="${i}"><i style="background:${KIND[r.k||'poi'][2]}"></i><span><b>${E(r.n)}</b><small>${E([r.a,milesFrom(r)].filter(Boolean).join(' · '))}</small></span></button>`).join('')+(SGN.busy&&!SGN.L.length?'<p class="m">Looking</p>':'')+(SGN.g&&SGN.L.length?'<p class="gatt" translate="no">Google Maps</p>':'')+`<button type="button" class="alt" data-fnf="1"><span>See matches for “${q}” on a map</span></button><button type="button" class="alt" data-fnn="1"><span>Add “${q}” without a location</span></button>`;
+  b.innerHTML=SGN.pk.map(p=>`<button type="button" data-fnk="${p.id}"><i style="background:var(--green)"></i><span><b>${E(p.n)}</b><small>National park</small></span></button>`).join('')+SGN.L.map((r,i)=>`<button type="button" data-fni="${i}"><i style="background:${KIND[r.k||'poi'][2]}"></i><span><b>${E(r.n)}</b><small>${E([r.a,milesFrom(r)].filter(Boolean).join(' · '))}</small></span></button>`).join('')+(SGN.busy&&!SGN.L.length?'<p class="m">Looking</p>':'')+(SGN.g&&SGN.L.length?'<p class="gatt" translate="no">Google Maps</p>':'')+(FINDIN[SGN.id].take?SGN.L.length||SGN.busy||SGN.q.length<4?'':'<p class="m">No match yet. You can still save it as you typed it.</p>':`<button type="button" class="alt" data-fnf="1"><span>See matches for “${q}” on a map</span></button><button type="button" class="alt" data-fnn="1"><span>Add “${q}” without a location</span></button>`);
 }
-async function sgTake(id,o){const C=FINDIN[id],k=C.kind();$(id).value='';sgShut();if(o.p)try{o=await gSpot(o)}catch(e){gfFail(e);pickNew(o.n,{near:C.near(),day:C.day(),kind:k,put:C.put});return}C.put({n:str(o.n,80),c:k&&k!=='poi'?k:o.k||'poi',lat:o.lat??null,lon:o.lon??null,...gid(o)})}
+async function sgTake(id,o){if(FINDIN[id].take){FINDIN[id].take(o);return}const C=FINDIN[id],k=C.kind();$(id).value='';sgShut();if(o.p)try{o=await gSpot(o)}catch(e){gfFail(e);pickNew(o.n,{near:C.near(),day:C.day(),kind:k,put:C.put});return}C.put({n:str(o.n,80),c:k&&k!=='poi'?k:o.k||'poi',lat:o.lat??null,lon:o.lon??null,...gid(o)})}
 // The Add button, or Enter: open the map with the matches, so the right one is always your choice
 function sgGo(id){
-  const inp=$(id),q=inp.value.trim(),C=FINDIN[id];if(!q){inp.focus();return}const pk=C.park&&parkNamed(q);if(pk){inp.value='';sgShut();C.park(pk.id);return}
+  const inp=$(id),q=inp.value.trim(),C=FINDIN[id];if(C.take){if(q)ownLook(q);return}if(!q){inp.focus();return}const pk=C.park&&parkNamed(q);if(pk){inp.value='';sgShut();C.park(pk.id);return}
   if(noLook()){sgTake(id,{n:q});return}const kind=C.kind();inp.value='';sgShut();pickNew(q,{near:C.near(),day:C.day(),kind,put:C.put});
 }
 function pickClick(b,D){
@@ -65,7 +68,8 @@ function pickClick(b,D){
 }
 document.addEventListener('input',e=>{if(FINDIN[e.target.id])sgType(e.target)});
 document.addEventListener('keydown',e=>{if(!FINDIN[e.target.id])return;if(e.key==='Enter'){e.preventDefault();e.stopPropagation();sgGo(e.target.id)}else if(e.key==='Escape'&&SGN){e.preventDefault();e.stopPropagation();sgShut()}},true);
-document.addEventListener('pointerdown',e=>{if(SGN&&!e.target.closest('#sgl0,.spa'))sgShut()});
+// Pressing elsewhere closes the list, once the press is over, so the button being pressed doesn't slide out from under the finger
+for(const ev of ['pointerup','pointercancel'])document.addEventListener(ev,e=>{const S=SGN;if(S&&!e.target.closest?.('#sgl0,.spa'))setTimeout(()=>{if(SGN===S)sgShut()},60)});
 
 /* ---------- dragging into order ---------- */
 // Anything marked data-si inside a data-sort box can be dragged. A finger holds for a moment first, so scrolling still works.
@@ -124,7 +128,7 @@ const typed0=el=>el?.matches?.('textarea,input:not([type=checkbox],[type=radio],
   HTMLInputElement.prototype.select=function(){if(TOUCH.matches&&document.activeElement!==this)return;sel.call(this)}}
 const focus0={ok:false};   // a page redraw puts the cursor back in the box you were already typing in
 // Pressing beside a pop-up does what its Cancel or Close button does. If you typed something, it checks first.
-const OUT={rwd:'rw-x',plsd:'pls-x',trd:'tr-x',pkd:'pk-x',sgd:'e-cancel',phd:'ph-cancel',ibx:'ib-done',ppd:'pp-cancel',pvd:'pv-x',bookd:'book-x',pbd:'pbd-x',pbx:'pb-x',bkd2:'bs-x',pst:'pst-x',pgm:'pgm-x',lod:'lod-x',shd:'sh-x',bmd:'bm-x',add:'addx',gdlg:'gx',linkd:'linkx',named:'nx',fnd:'fndx',deld:'dno',ldlg:'l-cancel',xdlg:'fx-cancel',cdlg:'c-no',jdlg:'j-later',tdlg:'t-cancel',sdlg:'s-cancelb',gdlg2:'g-cancel',fdlg:'pfx',hdlg:'h-cancel',qdlg:'qno',bkd:'bk-x',outd:'ou-x',omd:'om-x'},KEEP=new Set(['sgd','phd','ppd','ldlg','tdlg','sdlg','hdlg','gdlg2']);
+const OUT={myd:'my-x',rwd:'rw-x',plsd:'pls-x',trd:'tr-x',pkd:'pk-x',sgd:'e-cancel',phd:'ph-cancel',ibx:'ib-done',ppd:'pp-cancel',pvd:'pv-x',bookd:'book-x',pbd:'pbd-x',pbx:'pb-x',bkd2:'bs-x',pst:'pst-x',pgm:'pgm-x',lod:'lod-x',shd:'sh-x',bmd:'bm-x',add:'addx',gdlg:'gx',linkd:'linkx',named:'nx',fnd:'fndx',deld:'dno',ldlg:'l-cancel',xdlg:'fx-cancel',cdlg:'c-no',jdlg:'j-later',tdlg:'t-cancel',sdlg:'s-cancelb',gdlg2:'g-cancel',fdlg:'pfx',hdlg:'h-cancel',qdlg:'qno',bkd:'bk-x',outd:'ou-x',omd:'om-x'},KEEP=new Set(['sgd','phd','ppd','ldlg','tdlg','sdlg','hdlg','gdlg2']);
 const outside=(d,e)=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};let downOut=null;
 const formDirty=()=>{const d=form&&[...document.querySelectorAll('dialog[open]')].find(d=>KEEP.has(d.id));if(d)d.dataset.typed='1';keepDraft()};
 function leaveDlg(d){const go=()=>$(OUT[d.id]).click();if(KEEP.has(d.id)&&(d.dataset.typed||form?.added?.length))sure('Leave without saving?','What you typed or added here hasn\'t been saved.',go,'Leave');else go()}

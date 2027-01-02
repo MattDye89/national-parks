@@ -21,4 +21,4 @@ The site as it was before this work is on the branch `before-redesign`. Until yo
 
 Recorded locations stay on the device and are never added to GitHub, backups or the shared account. Only the stops you add to a day are shared.
 
-The version is `next27-5`. Raise it in `sw.js`, `phone.js`, `index.html` and here whenever a file changes. Run the checks with `python next/tests/site_test.py`.
+The version is `next27-6`. Raise it in `sw.js`, `phone.js`, `index.html` and here whenever a file changes. Run the checks with `python next/tests/site_test.py`.

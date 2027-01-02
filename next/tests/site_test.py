@@ -2533,6 +2533,176 @@ def an_address_is_found(b):
     p.c.close()
 
 
+LIVE_TRIP = """()=>{const x=blank();x.name='Washington DC';const s=mk({n:'Washington DC',lat:38.9,lon:-77.04});s.d=3;
+  s.x={a1:{n:'Columbus',c:'town',lat:39.96,lon:-83,w:0,rt:1,o:1},a2:{n:'Wheeling',c:'town',lat:40.06,lon:-80.72,w:0,rt:1,o:2}};
+  const t=x.trips[0];t.stops=[s];t.start=today();x.status='next';x.at=Date.now();
+  // Keep every stop on the first day, however long the drive
+  SET.max=20;SET.go=5;SET.arr=24;addPlan(x);cur=x.id;go('home')}"""
+
+
+def at_place(p, lat, lon):
+    p.js('()=>{LVS.at=0}')
+    p.c.set_geolocation({'latitude': lat, 'longitude': lon, 'accuracy': 20})
+    p.wait(500)
+
+
+@check
+def where_you_are_on_a_trip(b):
+    """The dot, the next stop, stops that check themselves off, and nothing shared unless it's switched on."""
+    for phone in (True, False):
+        p = Person(b, phone=phone)
+        p.c.grant_permissions(['geolocation'])
+        p.c.set_geolocation({'latitude': 39.77, 'longitude': -86.16, 'accuracy': 20})
+        p.js(LIVE_TRIP)
+        p.wait(500)
+        head = "()=>$('lv-h').innerText"
+        p.g.click('#lv-on')
+        p.wait(700)
+        assert 'Columbus' in p.js(head) and 'miles' in p.js(head), p.js(head)
+        far = p.js("()=>lvState(lvTrip(),lvWho(cur)).mi")
+        at_place(p, 39.86, -84.6)
+        assert 70 < p.js("()=>lvState(lvTrip(),lvWho(cur)).mi") < far, 'closer now'
+        assert p.js("()=>document.querySelectorAll('#lv .dm .lvdot').length") == 1
+        assert p.js("()=>document.querySelector('#lv .lvr path[stroke=\"#355a40\"]')!==null"), 'the road behind is solid'
+        at_place(p, 39.97, -83.01)
+        eq(p.js("()=>LV.done['i:a1']>0"), True, 'Columbus is checked off')
+        assert 'Wheeling' in p.js(head), p.js(head)
+        p.g.click('#undo')
+        assert 'Columbus' in p.js(head), 'undo'
+        # It picks up again after a gap, and the stops that went by are checked off
+        p.js("()=>{LV.done={};lvSave()}")
+        at_place(p, 39.45, -79)
+        eq(p.js("()=>[LV.done['i:a1']>0,LV.done['i:a2']>0]"), [True, True])
+        assert 'Washington DC' in p.js(head), p.js(head)
+        p.g.click('#lv-dv')
+        p.wait(500)
+        assert 'Washington DC' in p.g.inner_text('#lv-d')
+        eq(p.js("()=>$('lvd').querySelectorAll('.lvdot').length"), 1)
+        eq(p.js('()=>document.documentElement.scrollWidth<=innerWidth'), True)
+        p.g.click('#lv-x')
+        p.wait(300)
+        p.js("()=>go('tour')")
+        p.wait(500)
+        eq(p.js("()=>document.querySelectorAll('#tomap .lvdot').length"), 1)
+        p.open()
+        p.wait(900)
+        assert 'Washington DC' in p.js(head), 'still tracking after opening the app again'
+        p.g.click('#lv-off')
+        p.wait(300)
+        eq(p.js("()=>[LV.on,TRL.watch]"), [False, None])
+        p.c.close()
+
+
+@check
+def your_spot_is_shared_only_if_you_say(b):
+    """The other person sees the dot only while sharing is on, and it goes away when tracking stops."""
+    a = Person(b)
+    a.c.grant_permissions(['geolocation'])
+    a.c.set_geolocation({'latitude': 39.86, 'longitude': -84.6, 'accuracy': 20})
+    a.sign_in()
+    a.js(LIVE_TRIP)
+    a.wait(1500)
+    z = Person(b, 'b@x.com')
+    z.sign_in()
+    z.go('home')
+    a.g.click('#lv-on')
+    a.wait(900)
+    mine = lambda: [k for k in D if k.startswith('live/')]
+    eq(mine(), [], 'nothing is shared yet')
+    a.g.check('#lv-sh')
+    for _ in range(20):
+        if mine():
+            break
+        a.wait(200)
+    eq(len(mine()), 1)
+    eq(sorted(D[mine()[0]]), ['acc', 'by', 'done', 'lat', 'lon', 't', 'trip'])
+    z.g.wait_for_selector('#lv-h')
+    assert 'on the way to Columbus' in z.js("()=>$('lv-h').innerText")
+    eq(z.js("()=>document.querySelectorAll('#lv .dm .lvdot').length"), 1)
+    a.g.click('#lv-off')
+    for _ in range(20):
+        if not mine():
+            break
+        a.wait(200)
+    eq(mine(), [])
+    z.wait(900)
+    eq(z.js("()=>!!$('lv-h')"), False)
+    a.c.close()
+    z.c.close()
+
+
+def on_trip_services(p):
+    """Stand-ins for the forecast and the travel guides."""
+    import datetime
+    head = {'access-control-allow-origin': '*'}
+    day = datetime.date.fromisoformat(p.js('()=>today()'))
+    per = [{'startTime': f'{day + datetime.timedelta(i)}T08:00:00', 'isDaytime': d, 'temperature': 50 + i - (0 if d else 15), 'shortForecast': ['Sunny', 'Rain Showers', 'Partly Cloudy'][i % 3]} for i in range(7) for d in (True, False)]
+    p.c.route('https://api.weather.gov/points/**', lambda r: r.fulfill(json={'properties': {'forecast': 'https://api.weather.gov/f'}}, headers=head))
+    p.c.route('https://api.weather.gov/f', lambda r: r.fulfill(json={'properties': {'periods': per}}, headers=head))
+    pages = [{'pageid': i, 'index': i, 'title': n, 'coordinates': [{'lat': la, 'lon': lo}], 'description': d, 'pageviews': {'a': v}} for i, (n, la, lo, d, v) in enumerate([('National Air and Space Museum', 38.888, -77.02, 'Museum in Washington', 60000), ('United States National Arboretum', 38.912, -76.97, 'Arboretum', 9000), ('Lincoln Memorial', 38.889, -77.05, 'Monument', 90000), ('Somewhere Far Cave', 39.9, -77.02, 'Cave', 90000)], 1)]
+    p.c.route('https://en.wikipedia.org/**', lambda r: r.fulfill(json={'query': {'pages': pages}}, headers=head))
+    book = '* {{do\n| name=Kayak the Potomac | lat=38.901 | long=-77.06 | content=Rent a boat.\n}}'
+    p.c.route('https://en.wikivoyage.org/**', lambda r: r.fulfill(json={'query': {'pages': [{'title': 'Washington, D.C.', 'revisions': [{'slots': {'main': {'content': book}}}]}]}}, headers=head))
+
+
+@check
+def things_to_do_where_you_stay(b):
+    """A day around one place has a What to do tab, with nearby things sorted by kind. A long driving day doesn't."""
+    p = Person(b)
+    on_trip_services(p)
+    p.js(LIVE_TRIP)
+    p.js("()=>{dk=plan().trips[0].stops[0].k+'_1';go('days')}")
+    p.g.click('#dfinds [data-ftab="do"]')
+    p.g.wait_for_selector('#dfinds .fc')
+    t = p.g.inner_text('#dfinds')
+    assert 'Lincoln Memorial' in t and 'Kayak the Potomac' in t and 'miles from Washington DC' in t and 'Far Cave' not in t, t
+    p.g.click('#dfinds [data-dok="act"]')
+    t = p.g.inner_text('#dfinds')
+    assert 'Kayak the Potomac' in t and 'Lincoln' not in t, t
+    p.g.click('#dfinds [data-find]')
+    p.wait(300)
+    eq(p.js("()=>dayItems(dayNow()).filter(x=>!bed(x)).map(x=>x.n)"), ['Kayak the Potomac'])
+    p.js("()=>openDay(plan().trips[0].stops[0].k+'_0')")
+    p.wait(300)
+    eq(p.g.locator('#dfinds [data-ftab="do"]').count(), 0, 'the driving day')
+    p.c.close()
+
+
+@check
+def home_while_on_a_trip(b):
+    """The active trip is marked, its picture opens it, and Home has the forecast and ways to change today."""
+    for phone in (True, False):
+        p = Person(b, phone=phone)
+        on_trip_services(p)
+        p.js(LIVE_TRIP)
+        p.wait(900)
+        assert p.g.locator('#nwx .wxd').count() >= 3
+        assert '50°' in p.g.inner_text('#nwx') and 'Washington DC' in p.g.inner_text('#nwx'), p.g.inner_text('#nwx')
+        assert 'Quick Log Note' in p.g.inner_text('#nhero')
+        p.g.click('.rdc summary')
+        p.g.click('[data-rdm="a2:next"]')
+        p.wait(300)
+        eq(p.js("()=>plan().trips[0].stops[0].x.a2.w"), 1, 'moved to tomorrow')
+        p.g.click('.rdc summary')
+        p.g.click('[data-rdm="a1:skip"]')
+        p.wait(300)
+        eq(p.js("()=>[plan().trips[0].stops[0].x.a1.w??null,planDays(plan()).length]"), [None, 4], 'skipped')
+        p.g.locator('#nhero .nhero').click(position={'x': 40, 'y': 30})
+        p.wait(400)
+        eq(p.js('()=>view'), 'tour')
+        assert 'Active, day 1 of' in p.g.inner_text('#v-tour')
+        p.js("()=>go('plans')")
+        p.wait(400)
+        assert 'Active trip' in p.g.inner_text('#tg-now') and 'Washington DC' in p.g.inner_text('#tg-now')
+        assert 'Washington DC' not in p.g.inner_text('#tg-up')
+        eq(p.js('()=>document.documentElement.scrollWidth<=innerWidth'), True)
+        # Before a trip, the forecast shows its first place
+        p.js("()=>{P[cur].trips[0].start=iso(tday()+40);save(cur);go('home')}")
+        p.wait(900)
+        assert 'Weather in Washington DC now' in p.g.inner_text('#nwx')
+        p.c.close()
+
+
 def main():
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), Server)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

@@ -70,7 +70,7 @@ function gDay(el,d){
   if(!b){const box=document.createElement('div');box.className='gmb';const g=gNew(box);if(!g)return false;b={box,g,paint:()=>''};b.o=gLayer(g,box,(xy,W,H)=>b.paint(xy,W,H),e=>{const p=e.target.closest('.dpin');return p?pinClick(p):false});GD.push(b)}
   if(b.host!==el||!el.contains(b.box)){b.host=el;el.innerHTML='<span class="dcap" role="status" hidden></span>';el.prepend(b.box)}
   const Q=pins(d),L=d.runs.map(runLine),sig=id+Q.map(p=>p.lat+','+p.lon).join()+L.map(l=>l.length).join();
-  b.paint=(xy,W,H)=>{const pos=Q.map(xy);spread(pos,23);return gLine(L,xy)+Q.map((p,i)=>pinSvg(p,pos[i])).reverse().join('')};if(b.sig!==sig){b.sig=sig;gFit(b.g,[...L.flat(),...Q])}b.id=id;b.o.draw();return true;
+  b.paint=(xy,W,H)=>{const pos=Q.map(xy);spread(pos,23);return lvRoad(d.lv,gLine(L,xy),xy)+Q.map((p,i)=>pinSvg(p,pos[i])).reverse().join('')+(d.lv?lvDot(d.lv[0],xy):'')};if(b.sig!==sig){b.sig=sig;gFit(b.g,[...L.flat(),...Q])}b.id=id;b.o.draw();return true;
 }
 // The big map of a whole trip, in the Trip Log and the trip guide. el._g says what to draw.
 const GB={};
@@ -80,8 +80,8 @@ function gBig(el,marks,tag){
     b.o=gLayer(g,box,(xy,W,H)=>b.paint(xy,W,H),e=>{const d=e.target.closest('.dot');if(!d)return false;const f=document.createElement('button');f.hidden=true;Object.assign(f.dataset,d.dataset);document.body.append(f);f.click();f.remove();return true})}
   if(b.box.parentElement!==w)w.prepend(b.box);el.setAttribute('hidden','');const z=$(el.id+'z');if(z)z.hidden=true;
   const runs=G.runs(),air=G.air||[],sig=G.id+marks.length+runs.map(r=>r.length).join();
-  b.paint=(xy,W,H)=>{const box=[],lab=[],M=marks.map(m=>({...m,a:xy(m)})).sort((p,q)=>!!q.sm-!!p.sm);let h=gLine(runs,xy)+(air.length?`<path d="${air.map(l=>gPath(l,xy)).join('')}" fill="none" stroke="#355a40" stroke-width="2.6" stroke-dasharray="1 7" stroke-linecap="round" pointer-events="none"/>`:'');
+  b.paint=(xy,W,H)=>{const box=[],lab=[],M=marks.map(m=>({...m,a:xy(m)})).sort((p,q)=>!!q.sm-!!p.sm);let h=(G.lv?lvWhole(G.lv,runs,gLine(runs,xy),xy):gLine(runs,xy))+(air.length?`<path d="${air.map(l=>gPath(l,xy)).join('')}" fill="none" stroke="#355a40" stroke-width="2.6" stroke-dasharray="1 7" stroke-linecap="round" pointer-events="none"/>`:'');
     for(const m of M){const [x,y]=m.a;box.push([x-m.r,y-m.r,x+m.r,y+m.r]);if(m.lab!==undefined&&x>0&&y>0&&x<W&&y<H)lab.push([m.a,m.n,m.lab]);h+=`<g class="dot" ${m.tag||tag}="${E(m.k)}" tabindex="0" role="button" aria-label="${E(m.al||m.n)}"><title>${E(m.al||m.n)}</title><circle cx="${x}" cy="${y}" r="${Math.max(m.r,14)}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${m.r}" fill="${m.f}" stroke="${m.s||'var(--card)'}" stroke-width="2"/>${m.t?`<text class="no" x="${x}" y="${y+4.4}" style="font-size:12px">${m.t}</text>`:''}</g>`}
-    return h+names(lab,box,1,[0,0,W,H],b.box)};
+    return h+names(lab,box,1,[0,0,W,H],b.box)+(G.lv?lvDot(G.lv,xy):'')};
   if(b.sig!==sig){b.sig=sig;gFit(b.g,[...runs.flat(),...marks],56)}b.o.draw();return true;
 }

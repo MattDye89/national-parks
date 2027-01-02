@@ -1,0 +1,12 @@
+// Turn a photo into a postcard with your words on the back.
+import {html,useState,useEffect,useRef} from '../vendor/preact.js';
+import {PARKS} from '../../data/parks.js';
+import {getImg,who} from '../store.js';
+import {longDate,toD} from '../lib/util.js';
+import {cardFront,cardBack,canvasFile,shareFiles} from '../art.js';
+import {Sheet,Btn,Field,In,Ta,Seg} from '../ui.js';
+const P0=new URL('../../photos/',import.meta.url).href;
+// x: one of your photos, or {k} for one that comes with the app
+export function PostSheet({x,close}){const pk=x.k||x.e?.parks[0],[side,setSide]=useState('front'),[v,setV]=useState({title:PARKS[pk]?.n||x.e?.title||x.e?.places?.[0]?.n||'Greetings',sub:x.date?longDate(toD(x.date)):'',text:(x.e?.text||'').slice(0,260),to:'',from:who()}),f=(k,y)=>setV(o=>({...o,[k]:y})),a=useRef(),b=useRef(),[busy,setBusy]=useState(false);
+  useEffect(()=>{const t=setTimeout(async()=>{try{const src=x.k?P0+x.k+'.webp':await getImg('photos/'+x.id)||await getImg('thumbs/'+x.id);if(src&&a.current)await cardFront(a.current,{src,title:v.title,sub:v.sub});if(b.current)await cardBack(b.current,{text:v.text,to:v.to,from:v.from,place:v.title,date:x.date,k:pk})}catch{}},200);return ()=>clearTimeout(t)},[JSON.stringify(v)]);
+  return html`<${Sheet} title="Postcard" close=${close} wide foot=${html`<${Btn} k="pri" ic="share" disabled=${busy} onClick=${async()=>{setBusy(true);const F=[await canvasFile(a.current,v.title+' front'),await canvasFile(b.current,v.title+' back')];setBusy(false);shareFiles(F,v.title)}}>Send or save</${Btn}><span class="dim grow">Two pictures, front and back. They print at 6 by 4 inches.</span>`}><${Seg} label="Side" v=${side} set=${setSide} opts=${[['front','Front'],['back','Back']]}/><div class="cards"><canvas ref=${a} class=${side==='front'?'':'vh'} aria-label="Front of the postcard"></canvas><canvas ref=${b} class=${side==='back'?'':'vh'} aria-label="Back of the postcard"></canvas></div>${side==='front'?html`<div class="two"><${Field} l="Painted across it"><${In} v=${v.title} set=${y=>f('title',y)} maxlength="40"/></${Field}><${Field} l="Below that"><${In} v=${v.sub} set=${y=>f('sub',y)} maxlength="60"/></${Field}></div>`:html`<${Field} l="Your words"><${Ta} v=${v.text} set=${y=>f('text',y)} rows=${4} maxlength="600"/></${Field}><div class="two"><${Field} l="To"><${Ta} v=${v.to} set=${y=>f('to',y)} rows=${3}/></${Field}><${Field} l="From"><${In} v=${v.from} set=${y=>f('from',y)}/></${Field}></div>`}</${Sheet}>`}

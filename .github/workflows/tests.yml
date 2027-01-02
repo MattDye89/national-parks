@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        site: [tests, next/tests, v2/tests]   # the original site, the new look in next/, and the third version in v2/
+        site: [tests, next/tests, v2/tests, v3/tests]   # the original site, the new look in next/, the third version in v2/, and Wayside in v3/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

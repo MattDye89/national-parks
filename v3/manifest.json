@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Wayside",
+  "short_name": "Wayside",
+  "description": "A field guide and trip book for the US national parks.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121a15",
+  "theme_color": "#121a15",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Write down a day", "url": "./#/book/days" },
+    { "name": "Get lost", "url": "./#/lost" }
+  ]
+}

@@ -1,0 +1,9 @@
+// Keeping the whole app on the device, and noticing new versions.
+import {HOSTED,toast} from './store.js';
+import {PHOTOS} from '../data/photos.js';
+export const CACHE='way3-pics';const ROOT=new URL('../',import.meta.url).href;
+export const have=async()=>{try{const c=await caches.open(CACHE),k=await c.keys();return {app:!!navigator.serviceWorker?.controller,photos:k.length>=Object.keys(PHOTOS).length}}catch{return {app:false,photos:false}}};
+export async function offline(say){const c=await caches.open(CACHE),K=Object.keys(PHOTOS);let n=0;for(const k of K){const u=ROOT+'photos/'+k+'.webp';if(!await c.match(u))await c.add(u);say(`Saving ${++n} of ${K.length}`)}toast('The park photos are on this device now.')}
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+export const install=()=>alone?'You\'re using it as an app.':ios?'In Safari, press Share, then Add to Home Screen. It opens full screen and works with no signal.':'Use your browser\'s menu to install it or add it to your home screen. It works with no signal.';
+export async function serve(){if(HOSTED||!('serviceWorker' in navigator)||!(location.protocol==='https:'||/[?&]sw\b/.test(location.search)))return;let had=!!navigator.serviceWorker.controller,done=false;try{const r=await navigator.serviceWorker.register(ROOT+'sw.js',{updateViaCache:'none'}),tell=w=>w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller&&had)toast('A new version is ready.',()=>{done=true;(r.waiting||w).postMessage('go')},'Use it')});if(r.waiting&&had)toast('A new version is ready.',()=>{done=true;r.waiting.postMessage('go')},'Use it');r.addEventListener('updatefound',()=>tell(r.installing));navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done)location.reload()})}catch{}}

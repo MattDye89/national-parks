@@ -61,7 +61,7 @@ AUTH="let cb;const U=()=>localStorage.me?{email:localStorage.me}:null;export con
 FS="""const get=async()=>{const r=await fetch('/fb',{cache:'no-store'});return r.json()};
 export const getFirestore=()=>({});export const doc=(f,...p)=>({p:p.join('/')});export const collection=(f,p)=>({c:p});
 const snap=(id,v)=>({id,exists:()=>v!==undefined,data:()=>v,metadata:{fromCache:false}});
-export const getDoc=async d=>{const v=await (await fetch('/doc/'+d.p,{cache:'no-store'})).json();return {exists:()=>v!==null,data:()=>v}};export const onSnapshot=(r,f,e)=>{if(localStorage.me==='bad@x.com'){setTimeout(()=>e({code:'permission-denied'}),20);return ()=>{}}let last;const go=async()=>{try{const s=await get();const x=r.c?Object.keys(s.d).filter(k=>k.startsWith(r.c+'/')).map(k=>[k.slice(r.c.length+1),s.d[k]]):s.d[r.p];const j=JSON.stringify(x)??'none';if(j!==last){last=j;f(r.c?{docs:x.map(([a,b])=>snap(a,b)),metadata:{fromCache:false}}:snap('',x))}}catch{}};go();const t=setInterval(go,60);return ()=>clearInterval(t)};
+export const getDoc=async d=>{const v=await (await fetch('/doc/'+d.p,{cache:'no-store'})).json();return {exists:()=>v!==null,data:()=>v}};export const onSnapshot=(r,f,e)=>{if(localStorage.me==='bad@x.com'){setTimeout(()=>e({code:'permission-denied'}),20);return ()=>{}}let last,on=false;const go=async()=>{if(on)return;on=true;try{const s=await get();const x=r.c?Object.keys(s.d).filter(k=>k.startsWith(r.c+'/')).map(k=>[k.slice(r.c.length+1),s.d[k]]):s.d[r.p];const j=JSON.stringify(x)??'none';if(j!==last){last=j;f(r.c?{docs:x.map(([a,b])=>snap(a,b)),metadata:{fromCache:false}}:snap('',x))}}catch{}on=false};go();const t=setInterval(go,120);return ()=>clearInterval(t)};
 export const setDoc=async(d,v)=>{for(let i=0;i<20;i++){const s=await get();const o=await fetch('/fb',{method:'POST',body:JSON.stringify({p:d.p,d:v,v:s.v[d.p]||0})});if(await o.json())return}throw Error('busy')};
 export const runTransaction=async(f,fn)=>{for(let i=0;i<20;i++){const s=await get();let w;const r=await fn({get:async d=>{w=d.p;return snap('',s.d[d.p])},set:(d,v)=>{if(JSON.stringify(v).includes('undefined'))throw 1;w=[d.p,v]},delete:d=>{w=[d.p,null]}});const o=await fetch('/fb',{method:'POST',body:JSON.stringify({p:w[0],d:w[1],v:s.v[w[0]]||0})});if(await o.json())return r}throw Error('busy')};"""
 
@@ -402,9 +402,13 @@ def two_people(b):
     eq(q.js("async()=>{const s=await M('store');return [Object.keys(s.P).length,s.HUB.log.e1?.title,s.HUB.way.s1?.n]}"), [2, 'Beach day', 'Roosevelt elk'])
     p.js("async a=>{(await M('store')).edit(a,p=>{p.name='Renamed'})}", a)
     q.js("async a=>{(await M('store')).edit(a,p=>{p.note='Bring the stove'})}", a)
-    p.wait(4500)
+    now = "async a=>{const p=(await M('store')).P[a];return [p.name,p.note]}"
+    for _ in range(25):   # a clash is tried again, so give it a moment
+        p.wait(800)
+        if all(x.js(now, a) == ['Renamed', 'Bring the stove'] for x in (p, q)):
+            break
     for x in (p, q):
-        eq(x.js("async a=>{const p=(await M('store')).P[a];return [p.name,p.note]}", a), ['Renamed', 'Bring the stove'])
+        eq(x.js(now, a), ['Renamed', 'Bring the stove'])
     p.c.close()
     q.c.close()
 

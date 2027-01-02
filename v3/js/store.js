@@ -167,7 +167,7 @@ function listen(ready,fail){
     if(start){ready?.(s);if(CLOUD)join(s)}
     for(const d of s.docs){if(start&&HOSTED&&(P[d.id]?.at||0)>num(d.data()?.at,0,1e15,0))dirty.add(d.id);if(got(d.id,d.data()))ch=true}
     for(const id of Object.keys(base))if(id!=='settings'&&!ids.has(id)&&!pushing.has(id)){delete base[id];if(dirty.has(id))continue;delete P[id];ch=true}
-    S.live=true;if(start){pushed.clear();for(const c of COLL){delete lastSnap[c];offs.push(db.collection(c).onSnapshot(s=>hubTake(c,s),()=>{}))}imgWake()}mirror();if(!dirty.size)sync('All changes saved');else if(start)savePlan([...dirty][0]);if(ch||start)emit();
+    S.live=true;if(start){pushed.clear();for(const c of COLL){delete lastSnap[c];offs.push(db.collection(c).onSnapshot(s=>hubTake(c,s),()=>{}))}imgWake()}mirror();if(!dirty.size&&!pushing.size)sync('All changes saved');else if(start)savePlan([...dirty][0]);if(ch||start)emit();
   },e=>fail?.(e)));
   offs.push(db.doc('settings/main').onSnapshot(s=>{if(s.metadata?.fromCache&&CLOUD)return;if(s.exists){if(got('settings',s.data()))emit();mirror()}},()=>{}));
 }

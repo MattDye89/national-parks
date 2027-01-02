@@ -65,12 +65,12 @@ function spSync(){const el=$('spres');if(!el||view!=='days'||fopen!=='stay')retu
 const spBed=D=>{const b=bedOf(D,plan());return b&&!b.home&&SP.open!==cur+D.id?b:null};
 function stayChosen(D,b){
   const s=D.r.s,x=(SP.list||[]).find(x=>flat(x.n)===flat(b.n)),r=b.stay&&HUB.stays[b.stay],n=D.kind==='stop'&&s.d>1?planDays(plan()).filter(q=>q.r.s.k===s.k&&q.kind==='stop'&&flat(bedOf(q,plan())?.n||'')===flat(b.n)).length:1,p=spAt(D);
-  return `<div class="spone"><span class="fci" style="background:${KIND[b.c]?.[2]||KIND.hotel[2]}"></span><div><p class="m">Staying at</p><h4>${E(b.n)}</h4>${x?spStars(x):''}<p class="m">${[b.c==='camp'?'Campground':'Hotel or lodge',n>1?`${n} nights`:'',b.lat!=null?`${crow(p,b).toFixed(1)} miles from ${E(p.n)}`:''].filter(Boolean).join(', ')}</p>${b.conf?`<p>Confirmation <b>${E(b.conf)}</b></p>`:''}<p class="row">${b.url||r?.url?`<a class="b sm" href="${E(b.url||r.url)}" target="_blank" rel="noopener noreferrer">Website</a>`:''}<a class="b sm" href="${mapLink(b)}" target="_blank" rel="noopener">Map</a>${b.stay?`<button class="b sm" data-stay="${b.stay}">Reservation</button>`:`<button class="b sm" data-pbook="${s.k}:${b.i}">Add reservation</button>`}</p></div><button class="b go" data-sopen="1">Choose a different place</button></div>`;
+  return `<div class="spone"><span class="fci" style="background:${KIND[b.c]?.[2]||KIND.hotel[2]}"></span><div><p class="m">Staying at</p><h4>${E(b.n)}</h4>${x?spStars(x):''}<p class="m">${[adrOf(b)?'':b.c==='camp'?'Campground':'Hotel or lodge',n>1?`${n} nights`:'',b.lat!=null?`${crow(p,b).toFixed(1)} miles from ${E(p.n)}`:''].filter(Boolean).join(', ')}</p>${adrHtml(b)}${adrOf(b)&&restOf(b)?`<p class="tx">${E(restOf(b))}</p>`:''}${b.conf?`<p>Confirmation <b>${E(b.conf)}</b></p>`:''}${!b.stay&&b.lat==null?`<p class="m">No pin on the map. <button class="lk" data-opin="${b.i}">Set one</button></p>`:''}<p class="row">${b.url||r?.url?`<a class="b sm" href="${E(b.url||r.url)}" target="_blank" rel="noopener noreferrer">Website</a>`:''}<a class="b sm" href="${mapLink(b)}" target="_blank" rel="noopener">Map</a>${b.stay?`<button class="b sm" data-stay="${b.stay}">Reservation</button>`:`<button class="b sm" data-own="${b.i}">Edit</button><button class="b sm" data-pbook="${s.k}:${b.i}">Add reservation</button>`}</p></div><button class="b go" data-sopen="1">Choose a different place</button></div>`;
 }
 function staysPick(D){
   const b0=spBed(D);if(b0)return stayChosen(D,b0);
   const p=spAt(D),town=p.mid?'':p.n,gx=GO();
-  return `${bedOf(D,plan())&&!bedOf(D,plan()).home?`<p class="goal">Staying at ${E(bedOf(D,plan()).n)} for now. <button class="b sm" data-sopen="0">Keep it</button></p>`:''}<div class="spf"><div class="row" role="group" aria-label="Kind of place">${[['any','All'],['hotel','Hotels'],['camp','Campgrounds']].map(([k,t])=>`<button class="chip${SP.kind===k?' on':''}" type="button" data-skind="${k}" aria-pressed="${SP.kind===k}">${t}</button>`).join('')}<button class="chip${SP.rv?' on':''}" type="button" data-srv="1" aria-pressed="${SP.rv}">RV friendly</button></div><label>Within<select id="sp-mi">${[10,25,50,100].map(m=>`<option value="${m}"${m===SP.mi?' selected':''}>${m} miles</option>`).join('')}</select></label><label>Google rating<select id="sp-rate"${gx?'':' disabled'}>${[[0,'Any'],[3.5,'3.5 and up'],[4,'4 and up'],[4.5,'4.5 and up']].map(([v,t])=>`<option value="${v}"${v===SP.rate&&gx?' selected':''}>${t}</option>`).join('')}</select></label></div>
+  return `${bedOf(D,plan())&&!bedOf(D,plan()).home?`<p class="goal">Staying at ${E(bedOf(D,plan()).n)} for now. <button class="b sm" data-sopen="0">Keep it</button></p>`:''}<p class="row ownr"><button class="b sm" data-own="">Add your own place</button><span class="m">A rental house, a friend's, or anywhere not listed here.</span></p><div class="spf"><div class="row" role="group" aria-label="Kind of place">${[['any','All'],['hotel','Hotels'],['camp','Campgrounds']].map(([k,t])=>`<button class="chip${SP.kind===k?' on':''}" type="button" data-skind="${k}" aria-pressed="${SP.kind===k}">${t}</button>`).join('')}<button class="chip${SP.rv?' on':''}" type="button" data-srv="1" aria-pressed="${SP.rv}">RV friendly</button></div><label>Within<select id="sp-mi">${[10,25,50,100].map(m=>`<option value="${m}"${m===SP.mi?' selected':''}>${m} miles</option>`).join('')}</select></label><label>Google rating<select id="sp-rate"${gx?'':' disabled'}>${[[0,'Any'],[3.5,'3.5 and up'],[4,'4 and up'],[4.5,'4.5 and up']].map(([v,t])=>`<option value="${v}"${v===SP.rate&&gx?' selected':''}>${t}</option>`).join('')}</select></label></div>
   ${gx||HOSTED?'':`<p class="m">${SP.bad==='cap'?'This device reached its monthly limit for Google searches, so these come from OpenStreetMap, without ratings.':SP.bad?'Google didn\'t return places, so these come from OpenStreetMap. Check that Places API (New) is on for your key, then <button class="lk" data-sgo="1">try Google again</button>.':'Star ratings need your Google Maps key. <button class="lk" data-sgo="0">Set it up</button>'}</p>`}
   <div id="smap"></div><div id="spres">${spRes(D)}</div>
   <p class="row">${town?`<a class="b sm" href="https://www.google.com/travel/search?q=${encodeURIComponent('hotels near '+town+(PARKS[D.r.s.id]&&D.kind==='stop'?' National Park':''))}" target="_blank" rel="noopener">Compare prices</a>`:''}<button class="b sm" id="dstay">Add a reservation</button></p><p class="m">${SP.list?.some(x=>x.g)?'<span class="gatt" translate="no">Google Maps</span> ':''}${SP.list?.some(x=>!x.g)?'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. ':''}Call ahead with a big rig, since size limits change.</p>`;
@@ -118,7 +118,46 @@ async function stayAt(id){
   SP.open='';const s=D.r.s,one=D.kind==='stop'&&D.w===0?{}:place4(D);commit(()=>{const q=find(s.k).s,X={...q.x};for(const i in X)if(bed(X[i])&&(one.w===undefined?X[i].w===undefined||X[i].w===0:X[i].w===one.w))delete X[i];q.x={...X,[newId()]:{n:x.n,c:x.c,lat,lon,url:x.u||(x.g?gLink(x):''),...one}}});
   if(spHas(dayNow(),x))toast(`Staying at ${x.n}${one.w===undefined&&s.d>1?`, all ${s.d} nights`:''}.`,true);
 }
+
+/* ---------- a place of your own ---------- */
+// A rental, a friend's house, or anything the search doesn't know. The address is enough, and a pin is a bonus.
+const adrHtml=b=>adrOf(b)?`<p><a href="${E(mapLink(b))}" target="_blank" rel="noopener">${E(adrOf(b))}</a></p>`:'';
+let MY=null;
+function ownOpen(i){
+  const D=dayNow(),s=D.r.s,x=i&&s.x?.[i];MY={i:x?i:'',k:s.k,day:D.id,cur};
+  $('my-t').textContent=x?'Change '+x.n:'Your own place to stay';$('my-n').value=x?.n||'';$('my-a').value=adrOf(x);$('my-c').value=x?.c||'hotel';$('my-u').value=x?.url||'';$('my-x0').value=restOf(x);$('my-err').textContent=$('my-ok').textContent='';
+  const pickN=!x&&D.kind==='stop'&&s.d>1&&D.w>0;$('my-ww').hidden=!pickN;$('my-w').innerHTML=`<option value="on">From ${md(D.d)} on</option><option value="all">Every night at ${E(s.n)}</option>`;$('myd').showModal();$('my-n').focus();
+}
+// Runs the full search and lists the matches under the box
+async function ownLook(q){
+  if(!MY)return;const M=MY;if(noLook()){$('my-ok').textContent=HOSTED?'Search works on your own site. You can still save what you typed.':'You\'re offline. You can still save what you typed.';return}
+  sgShut();$('my-ok').textContent='Looking for it';const s=dayNow().r.s;let L=[],g;try{({L,g}=await seek(q,{lat:s.lat,lon:s.lon}))}catch{}if(MY!==M||$('my-a').value.trim()!==q)return;
+  $('my-ok').textContent=L.length?'Press the right one.':'Nothing found. You can still save it as you typed it.';if(!L.length)return;SGN={id:'my-a',q,pk:[],L:L.slice(0,6),g};sgDraw0();
+}
+async function ownTake(o){
+  const M=MY;if(!M)return;sgShut();if(o.p){$('my-ok').textContent='Getting its location';try{o=await gSpot(o)}catch(e){gfFail(e);if(MY===M)$('my-ok').textContent='Couldn\'t get its location. You can still save what you typed.';return}if(MY!==M)return}
+  const a=o.a||'',n=o.n||'',full=str(!a?n:o.k||plainTxt(a).includes(plainTxt(n))?a:n+', '+a,200);$('my-a').value=full;if(o.k&&!$('my-n').value.trim())$('my-n').value=n;if(o.k==='camp')$('my-c').value='camp';
+  MY.pt=o.lat!=null?{lat:+o.lat.toFixed(5),lon:+o.lon.toFixed(5),...gid(o),a:full}:null;$('my-ok').textContent=MY.pt?'Found. It will be on the map.':'';
+}
+function ownSave(){
+  const M=MY;if(!M)return;const v=f=>$('my-'+f).value.trim(),a=str(v('a').replace(/\s+/g,' '),200),n=str(v('n')||a,80),u=v('u'),say=m=>{$('my-err').textContent=m};
+  if(!n)return say('Add a name or an address.');if(u&&!web(u))return say('The link should start with https://');
+  const D=dayNow();if(cur!==M.cur||D?.id!==M.day){MY=null;$('myd').close();return}
+  const s=D.r.s,old=M.i&&s.x?.[M.i],all=!M.i&&!$('my-ww').hidden&&$('my-w').value==='all',moved=!old||adrOf(old)!==a||M.pt?.a===a,id=old?M.i:newId(),one=D.kind==='stop'&&(D.w===0||all)?{}:place4(D),note=[a&&'Address: '+a,v('x0')].filter(Boolean).join('\n'),fd=M.pt?.a===a&&M.pt,pt=fd||ptOf(a);sgShut();
+  MY=null;$('myd').close();SP.open='';
+  commit(()=>{const q=find(s.k).s,X={...q.x};if(!old)for(const i in X)if(bed(X[i])&&(all?!X[i].rt&&!(X[i].w<0):one.w===undefined?X[i].w===undefined||X[i].w===0:X[i].w===one.w))delete X[i];
+    const o={...(old||one),n,c:$('my-c').value,url:u,note,lat:moved?pt?.lat??null:old.lat,lon:moved?pt?.lon??null:old.lon};if(moved){delete o.g;delete o.gt;if(fd?.g){o.g=fd.g;o.gt=fd.gt}}for(const f of ['url','note'])if(!o[f])delete o[f];q.x={...X,[id]:o}});
+  toast(old?n+' saved.':`Staying at ${n}${one.w===undefined&&s.d>1?`, all ${s.d} nights`:''}.`,true);if(moved&&a&&!pt)ownPin(M.cur,s,id,a);
+}
+// Looks the address up after it's saved. Only a match with the same house number counts, so a wrong pin is never added.
+async function ownPin(pid,s,id,a){
+  if(noLook()||/^https?:/i.test(a))return;let r;try{const no=a.match(/^\s*(\d+[a-z]?)\b/i)?.[1].toLowerCase(),{L}=await seek(a,{lat:s.lat,lon:s.lon});r=L.find(o=>o.lat!=null&&o.d<200&&(no?plainTxt(o.n+' '+o.a).split(/\s+/).includes(no)&&fitOf(a,o)>.35:fitOf(a,o)>.6))}catch{}
+  const p=P[pid],q=p?.trips.flatMap(t=>t.stops).find(z=>z.k===s.k),x=q?.x?.[id];if(!r||!x||x.lat!=null||adrOf(x)!==a)return;
+  q.x={...q.x,[id]:{...x,lat:r.lat,lon:r.lon,...gid(r)}};p.at=Date.now();save(pid);if(cur===pid&&!document.activeElement?.closest?.('.itf,.dnl,.spa'))render();
+}
+function ownDrop(i){const D=dayNow(),k=D.r.s.k,x=D.r.s.x?.[i];if(!x)return;pickNew(x.n,{p:{...x,lat:x.lat??null,lon:x.lon??null},title:'Set the pin for '+x.n,near:{lat:D.r.s.lat,lon:D.r.s.lon},day:[],kind:x.c,put:o=>{putX(k,i,{n:o.n,c:bed(o)?o.c:x.c,lat:o.lat,lon:o.lon,g:o.g||'',gt:o.gt||0});toast(o.n+' saved.',true)}});if(adrOf(x))$('fx-q').value=adrOf(x)}
 function stayClick(b,D){
+  if(D.own!==undefined){ownOpen(D.own);return true}if(D.opin){ownDrop(D.opin);return true}
   if(D.spoff){stayOff();return true}if(D.spin){stayPin(D.spin);return true}if(D.stayat){stayAt(D.stayat);return true}if(D.smz){if(+D.smz)SM.zoom(+D.smz);else{SM.fit();SM.draw()}return true}
   if(D.skind){SP.kind=D.skind;if(D.skind==='hotel')SP.rv=false;spKeep();stayGo();return true}
   if(D.srv){SP.rv=!SP.rv;if(SP.rv&&SP.kind==='hotel')SP.kind='camp';spKeep();SP.fit=true;stayGo();return true}

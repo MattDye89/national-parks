@@ -90,7 +90,7 @@ export function load(){
   })().catch(e=>{loading=null;throw e});
 }
 let cur=null,styleT;export const restyle=()=>{if(!map)return;clearTimeout(styleT);styleT=setTimeout(()=>{map.setStyle(style(),{diff:false})},30)};
-function terrain(v){MV.threeD=v;if(!map)return;const f=()=>{try{if(v&&map.getSource('dem3'))map.setTerrain({source:'dem3',exaggeration:1.35})else map.setTerrain(null)}catch{}};map.isStyleLoaded()?f():map.once('idle',f)}
+function terrain(v){MV.threeD=v;if(!map)return;const f=()=>{try{if(v&&map.getSource('dem3'))map.setTerrain({source:'dem3',exaggeration:1.35});else map.setTerrain(null)}catch{}};map.isStyleLoaded()?f():map.once('idle',f)}
 export const set3D=v=>{terrain(v);map?.easeTo({pitch:v?62:0,bearing:v?map.getBearing()||-18:0,duration:900})};
 const put=(k,g)=>{data[k]=g;const s=map?.getSource(k);if(s)s.setData(g)};
 export const theMap=()=>map;

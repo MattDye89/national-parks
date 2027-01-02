@@ -297,7 +297,7 @@ function join(s){
   else for(const p of Object.values(P)){if(!p.at)continue;const t=shared.get(p.id);if(!t)dirty.add(p.id);else if(!same({...t,at:0},{...p,at:0})&&!p.gone){const n=cl(p);n.id='c'+uid();n.name=p.name.slice(0,25)+' (my copy)';n.order=p.order+.5;n.at=Date.now();P[n.id]=n;dirty.add(n.id)}}
   gset('parks27cloud',FIREBASE_CONFIG.projectId);
 }
-const signUI=()=>{tabUI();pendUI();$('sign').hidden=!CLOUD;$('sign').textContent=user?'Sign out':'Sign in';$('sign').title=user?'Signed in as '+(user.email||''):'Sign in with Google to share trips'};
+const signUI=()=>{document.documentElement.classList.toggle('inn',!!user);tabUI();pendUI();$('sign').hidden=!CLOUD;$('sign').textContent=user?'Sign out':'Sign in';$('sign').title=user?'Signed in as '+(user.email||''):'Sign in with Google to share trips'};
 async function cloud(){
   signUI();if(fb||cloud.on)return;cloud.on=true;clearTimeout(cloud.t);sync('Connecting');
   try{fb=await firebaseConnect(FIREBASE_CONFIG)}catch{sync('Offline. Saved in this browser');cloud.t=setTimeout(cloud,30000);return}finally{cloud.on=false}

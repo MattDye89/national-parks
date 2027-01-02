@@ -20,7 +20,7 @@ A few things exist only here: each person's own words, answers to questions, hea
 - **Two voices** (`duo.js`). Your words sit beside each other's. A question a day stays closed until you've both answered it.
 - **The evening recap and starting from old photos** (`recap.js`).
 - **Story and postcards** (`story.js`). Every trip from the newest back, and a photo as a two-sided card.
-- **Home** (`home2.js`) and **the look** (`look.css`), with light and dark. Gold means ahead, coral means now, green means done.
+- **Home** (`home2.js`) and **the look** (`look.css`), with light and dark. The moon or sun in the top bar switches between them. Gold means ahead, coral means now, green means done.
 
 Everything else is shared with the new look, copied so that changing one never changes the other.
 
@@ -28,4 +28,4 @@ Everything else is shared with the new look, copied so that changing one never c
 
 Deleting this folder removes this version completely. Nothing in the other two depends on it.
 
-The version is `tripv2-1`. Raise it in `sw.js`, `phone.js`, `index.html` and here whenever a file changes. Run the checks with `python v2/tests/site_test.py`.
+The version is `tripv2-2`. Raise it in `sw.js`, `phone.js`, `index.html` and here whenever a file changes. Run the checks with `python v2/tests/site_test.py`.

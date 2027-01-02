@@ -2786,6 +2786,58 @@ def nothing_here_changes_the_other_versions(b):
     p.c.close()
 
 
+@check
+def your_own_place_to_stay(b):
+    """A rental house goes on a day by name and address, found on the map or not, and it survives a reload."""
+    p = Person(b)
+    hit = {'features': []}
+    p.c.route('https://photon.komoot.io/**', lambda r: r.fulfill(json=hit, headers={'access-control-allow-origin': '*'}))
+    p.js("()=>{const x=blank();x.name='Desert';const s=mk(PARKS.zion);s.d=3;x.trips[0].stops=[s];x.at=1;addPlan(x);cur=x.id;dk=s.k+'_0';go('days')}")
+    p.wait(500)
+    bed = "()=>{const A=planDays(plan()).filter(D=>D.kind==='stop');return A.map(D=>bedOf(D)?.n||'')}"
+    first = "()=>Object.values(plan().trips[0].stops[0].x||{}).filter(bed)"
+    p.g.click('.night [data-own=""]')
+    p.g.click('#my-save')
+    assert 'name or an address' in p.g.inner_text('#my-err')
+    p.g.fill('#my-n', 'The red house')
+    p.g.fill('#my-a', '412 Canyon Rd, Springdale, UT')
+    p.g.fill('#my-x0', 'Code is on the fridge')
+    p.g.click('#my-save')
+    p.wait(1200)
+    eq(p.js(bed)[:2], ['The red house'] * 2)
+    x = p.js(first)[0]
+    eq([x['lat'], x['note']], [None, 'Address: 412 Canyon Rd, Springdale, UT\nCode is on the fridge'])
+    assert '412 Canyon Rd' in p.g.inner_text('.night')
+    assert '412%20Canyon' in p.g.get_attribute('.night a', 'href')
+    # A near miss is not good enough for a pin, but the right house number is
+    f = lambda n: {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [-112.99, 37.19]}, 'properties': {'housenumber': n, 'street': 'Canyon Road', 'city': 'Springdale', 'state': 'Utah', 'countrycode': 'US', 'osm_key': 'place', 'osm_value': 'house'}}
+    hit['features'] = [f('99')]
+    p.g.click('.night [data-own]')
+    eq(p.g.input_value('#my-a'), '412 Canyon Rd, Springdale, UT')
+    p.g.fill('#my-a', '414 Canyon Rd, Springdale, UT')
+    p.g.click('#my-save')
+    p.wait(1500)
+    eq(p.js(first)[0]['lat'], None, 'wrong house')
+    hit['features'] = [f('416')]
+    p.g.click('.night [data-own]')
+    p.g.fill('#my-a', '416 Canyon Rd, Springdale, UT')
+    p.g.click('#my-save')
+    p.wait(1500)
+    eq(p.js(first)[0]['lat'], 37.19, 'right house')
+    # A second place from day 2 on leaves the first night alone
+    p.js("()=>openDay(plan().trips[0].stops[0].k+'_1')")
+    p.wait(400)
+    p.js("()=>ownOpen('')")
+    p.g.fill('#my-n', 'A friend\'s')
+    p.g.click('#my-save')
+    p.wait(600)
+    eq(p.js(bed)[:2], ['The red house', 'A friend\'s'])
+    p.wait(700)
+    p.open()
+    eq(p.js("()=>{const q=Object.values(P).find(p=>p.name==='Desert');return Object.values(q.trips[0].stops[0].x).map(x=>x.n).sort()}"), ['A friend\'s', 'The red house'])
+    p.c.close()
+
+
 def main():
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), Server)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

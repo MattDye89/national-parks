@@ -238,7 +238,8 @@ const snap=id=>({id,v:P[id]?cl(P[id]):null});
 // Undo steps remember what your change was, so undoing it leaves the other person's edits alone.
 // A committed trip keeps its plan until you reopen it. Bookings, packing and spending stay open.
 function commit(f,refit){const id=cur,was=snap(id);f(plan());if(same(was.v,plan()))return render(refit);
-  if(was.v.status==='next'&&plan().status==='next'&&!same(was.v.trips,plan().trips)){P[id]=was.v;render();sure('Reopen this trip?',`${was.v.name} is committed, so its plan is locked. Reopen it to make changes, then commit it again from the trip guide.`,()=>{if(cur!==id)return;commit(p=>{delete p.status});try{commit(f,refit)}catch{render()}toast('Reopened, and your change is in.',true)},'Reopen and change it');return}
+  // A trip you're on stays open to changes. Reopening it would take it off Home halfway through.
+  if(was.v.status==='next'&&plan().status==='next'&&!tripNow(was.v)&&!same(was.v.trips,plan().trips)){P[id]=was.v;render();sure('Reopen this trip?',`${was.v.name} is committed, so its plan is locked. Reopen it to make changes, then commit it again from the trip guide.`,()=>{if(cur!==id)return;commit(p=>{delete p.status});try{commit(f,refit)}catch{render()}toast('Reopened, and your change is in.',true)},'Reopen and change it');return}
 plan().at=Date.now();was.w=cl(plan());past.push(was);if(past.length>80)past.shift();next=[];save(id);render(refit)}
 function swap(from,to){const s=from.pop();if(!s)return;const now=snap(s.id);if(s.v){P[s.id]=s.w&&now.v?{...clean(mergePlan(s.w,now.v,s.v)),id:s.id}:s.v;P[s.id].at=Date.now();if(!s.v.gone)cur=s.id;now.w=cl(P[s.id])}else delete P[s.id];to.push(now);ord=null;save(s.id);render(true)}
 let dl=null,toastT;const toast=(m,un)=>{toast.f=typeof un==='function'?un:null;$('toast').textContent=m;if(un){const b=document.createElement('button');b.id='undo';b.textContent='Undo';$('toast').append(b)}$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,un?8000:4000)};
@@ -409,7 +410,7 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('.acts')||e.target.closest('#menu button'))setTimeout(()=>menu(false));
   const b=e.target.closest('button,[data-stab],[data-spin],[data-go],[data-sel],[data-miss],[data-info],[data-day],[data-pin],[data-cday]');if(pop&&!b&&!e.target.closest('#pop')){pop=null;placePop()}if(!b)return;const D=b.dataset;
   if(D.stab){stab=D.stab;if(view==='settings'){if(!b.matches('a'))settings()}}
-  if(D.snext){commitStep();return}if(nxClick(b,D)||rwClick(D)||trClick(D)||wzClick(D)||wayClick(b,D)||stopClick(b,D)||srchClick(D)||binClick(D)||bClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D,b)||journalClick(D)||guideClick(D)||kitClick(b,D)||safeClick(D)||offClick(D)||todayClick(D)||hubClick(b,D)||parkClick(D)||homexClick(D)||pickClick(b,D))return;
+  if(D.snext){commitStep();return}if(nxClick(b,D)||rwClick(D)||trClick(D)||lvClick(D)||wzClick(D)||wayClick(b,D)||stopClick(b,D)||srchClick(D)||binClick(D)||bClick(D)||galClick(b,D)||fixClick(b,D)||sightClick(D,b)||journalClick(D)||guideClick(D)||kitClick(b,D)||safeClick(D)||offClick(D)||todayClick(D)||hubClick(b,D)||parkClick(D)||homexClick(D)||pickClick(b,D))return;
   if(D.ptog){const k=D.ptog;if(t2().stops.some(s=>s.id===k)){commit(()=>{setStops(t2(),t2().stops.filter(x=>x.id!==k));autoSort(t2())},true);toast(PARKS[k].n+' removed.',true)}else if(view!=='plan'){commit(p=>{const x=mk(PARKS[k]),q=p.trips[0];insert(q,spot(q,x),x)});toast(`${PARKS[k].n} added to ${plan().name}.`,true)}else miss(k);return}
   if(D.air){setAir(D.air);return}if(D.rec){commit(()=>{const s=find(D.rec).s;s.d=recDays(s.id)});return}
   if(D.x){askDel(D.x);return}
@@ -426,7 +427,7 @@ document.addEventListener('click',e=>{
   else if(D.r)commit(p=>{const t=p.trips[tr];t.ret=clamp(calc(t).ret+ +D.r,0,20)});
   else if(D.miss){if(!picking)miss(D.miss)}
   else if(D.h!==undefined){picked=hits[D.h];showHits();pos()}
-  else (ACT[b.id]||NXACT[b.id]||RWACT[b.id]||TRACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id]||GVACT[b.id]||FXACT[b.id]||CMACT[b.id]||FDACT[b.id]||SFACT[b.id]||OFACT[b.id]||BACT[b.id]||PKACT[b.id]||SGACT[b.id]||ABACT[b.id]||PHACT[b.id]||PPACT[b.id]||BMACT[b.id])?.();
+  else (ACT[b.id]||NXACT[b.id]||RWACT[b.id]||TRACT[b.id]||LVACT[b.id]||HACT[b.id]||PACT[b.id]||PLACT[b.id]||FACT[b.id]||TACT[b.id]||HKACT[b.id]||GACT[b.id]||KACT[b.id]||JACT[b.id]||GVACT[b.id]||FXACT[b.id]||CMACT[b.id]||FDACT[b.id]||SFACT[b.id]||OFACT[b.id]||BACT[b.id]||PKACT[b.id]||SGACT[b.id]||ABACT[b.id]||PHACT[b.id]||PPACT[b.id]||BMACT[b.id])?.();
 });
 const ACT={cstep:()=>commitStep(),sign:()=>signIn(),undo:()=>{$('toast').hidden=true;const f=toast.f;toast.f=null;f?f():swap(past,next)},popx:()=>{pop=null;placePop()},popd:()=>{const k=pop;pop=null;placePop();select(k);if(!low.matches)$('park').scrollIntoView({block:'nearest'})},
   tight:()=>{commit(p=>{const t=p.trips[tr];t.ret=0;for(const s of t.stops)s.t=0});toast('Extra driving days removed. Check the season and ferry warnings.',true)},
@@ -639,6 +640,6 @@ const start=d=>{let u=d;if(!u?.cur)try{u=JSON.parse(localStorage.getItem('parks2
   if(!HOSTED&&u?.cur){cur=u.cur;tr=0;sel=u.sel}else if(u?.cur&&P[u.cur]){cur=u.cur;tr=0;sel=u.sel}
   if(!P[cur]&&HOSTED)cur=first();if(P[cur]){if(!(tr<P[cur].trips.length))tr=0;if(!sel)sel=P[cur].trips[Math.max(0,tr)]?.stops[0]?.k||null;render(true)}
   let v0=location.hash.slice(1);v0=OLDV[v0]||v0;if(VIEWS[v0]&&v0!==view){setView(v0);render(true)}
-  hubInit();trLoad();rwInit();boot();if(link)fromLink();gAuto()};
+  hubInit();lvInit();trLoad();rwInit();boot();if(link)fromLink();gAuto()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 
